@@ -70,43 +70,49 @@ pub fn due_text(due: NaiveDateTime) -> String {
     text
 }
 
-/// A todo field's value, or `None` for a name todos don't have. A todo
-/// that's gone reads `nil` for every field.
-pub fn todo_field(app: &App, id: Id, name: &str) -> Option<Arg> {
-    if !TODO_FIELDS.contains(&name) {
-        return None;
+/// The fields an item's handle has
+pub fn fields(node: Node) -> &'static [&'static str] {
+    match node {
+        Node::Todo(_) => TODO_FIELDS,
+        Node::Workspace(_) => WORKSPACE_FIELDS,
     }
-    let Some(todo) = app.store.todo(id) else {
-        return Some(Arg::Nil);
-    };
-    let store = &app.store;
-    Some(match name {
-        "todos" => handles(store.children(Node::Todo(id)), Arg::Todo),
-        "parent" => todo.parent_todo.map_or(Arg::Nil, Arg::Todo),
-        "workspace" => store.todo_workspace(id).map_or(Arg::Nil, Arg::Workspace),
-        _ => todo_value(todo, name, app.now()),
-    })
 }
 
-/// A workspace field's value, or `None` for a name workspaces don't have
-pub fn workspace_field(app: &App, id: Id, name: &str) -> Option<Arg> {
-    if !WORKSPACE_FIELDS.contains(&name) {
+/// A field's value, or `None` for a name the item's kind doesn't have. An
+/// item that's gone reads `nil` for every field.
+pub fn field(app: &App, node: Node, name: &str) -> Option<Arg> {
+    if !fields(node).contains(&name) {
         return None;
     }
     let store = &app.store;
-    let Some(workspace) = store.workspace(id).filter(|w| !w.is_root) else {
-        return Some(Arg::Nil);
-    };
-    Some(match name {
-        "id" => Arg::Int(id),
-        "description" => Arg::Text(workspace.description.clone()),
-        "todos" => handles(store.workspace_todos(id), Arg::Todo),
-        "workspaces" => handles(store.children(Node::Workspace(id)), Arg::Workspace),
-        // top-level workspaces have the hidden root as parent
-        _ => workspace
-            .parent
-            .filter(|&p| p != store.root())
-            .map_or(Arg::Nil, Arg::Workspace),
+    Some(match node {
+        Node::Todo(id) => {
+            let Some(todo) = store.todo(id) else {
+                return Some(Arg::Nil);
+            };
+            match name {
+                "todos" => handles(store.children(node), Arg::Todo),
+                "parent" => todo.parent_todo.map_or(Arg::Nil, Arg::Todo),
+                "workspace" => store.todo_workspace(id).map_or(Arg::Nil, Arg::Workspace),
+                _ => todo_value(todo, name, app.now()),
+            }
+        }
+        Node::Workspace(id) => {
+            let Some(workspace) = store.workspace(id).filter(|w| !w.is_root) else {
+                return Some(Arg::Nil);
+            };
+            match name {
+                "id" => Arg::Int(id),
+                "description" => Arg::Text(workspace.description.clone()),
+                "todos" => handles(store.workspace_todos(id), Arg::Todo),
+                "workspaces" => handles(store.children(node), Arg::Workspace),
+                // top-level workspaces have the hidden root as parent
+                _ => workspace
+                    .parent
+                    .filter(|&p| p != store.root())
+                    .map_or(Arg::Nil, Arg::Workspace),
+            }
+        }
     })
 }
 

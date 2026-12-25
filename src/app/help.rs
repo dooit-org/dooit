@@ -97,8 +97,9 @@ impl App {
         if let Some(help) = action_help(action) {
             return help.to_string();
         }
-        let lua_help = self.lua.as_ref().and_then(|s| s.action_help(action));
-        lua_help.flatten().unwrap_or_else(|| action.to_string())
+        let lua = self.lua.as_ref();
+        let lua_help = lua.and_then(|lua| crate::lua::hooks(lua).action(action)?.help.clone());
+        lua_help.unwrap_or_else(|| action.to_string())
     }
 }
 

@@ -1,6 +1,6 @@
 //! `config.lua`: the Lua side of the config
 //!
-//! One Lua 5.4 state (`Script`, on `App::lua`) on the UI thread, loaded after
+//! One Lua 5.4 state (on `App::lua`) on the UI thread, loaded after
 //! `config.toml`. It gets the `dooit` table (`api`) with the live item
 //! handles (`handles`).
 //!
@@ -24,7 +24,7 @@
 //!   rounds, so handlers that set each other off stop).
 //! - What Lua registers (handlers, timers, actions, `dooit.run` callbacks,
 //!   widgets, formatters, the dashboard) lives in the Lua state's app data
-//!   (`Hooks`), not on `App`.
+//!   (`Hooks`, see `hooks`), not on `App`.
 //! - Code that only has `&App` (drawing: formatters and the dashboard, see
 //!   `drawing`) lends it with `lend_ref`: reads work, change methods raise an
 //!   error. Such code can't notify either, so its errors wait in `Hooks`
@@ -36,7 +36,7 @@
 //!
 //! Errors never stop dooit: a load error is a startup problem, a callback
 //! error an error notification. A call running longer than
-//! `TIME_LIMIT` (see `Script::set_time_limit`; `DRAW_TIME_LIMIT` while
+//! `TIME_LIMIT` (see `set_time_limit`; `DRAW_TIME_LIMIT` while
 //! drawing) is stopped with an error.
 
 mod api;
@@ -48,9 +48,7 @@ pub mod values;
 
 pub use drawing::FORMATTERS;
 pub use events::{EVENTS, Event};
-pub use handles::{
-    SETTABLE as SETTABLE_FIELDS, TodoHandle, WorkspaceHandle, to_lua, to_lua_at, toml_to_lua,
-};
+pub use handles::{Handle, to_lua, to_lua_at};
 pub use styled::{Styled, to_markup};
 pub use values::Arg;
 
@@ -58,12 +56,14 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use chrono::{NaiveDateTime, TimeDelta};
-use mlua::{AnyUserData, Function, HookTriggers, Lua, VmState};
+use chrono::TimeDelta;
+use mlua::{AnyUserData, Function, HookTriggers, Lua, Value, VmState};
+use serde::de::DeserializeOwned;
 
 use crate::app::App;
 use crate::bar::LuaWidget;
 use crate::notify::Notice;
+use crate::schedule::{Every, LastError};
 
 /// Where the lent app sits in the Lua registry during a call
 const APP_KEY: &str = "dooit.app";
@@ -112,49 +112,54 @@ impl LuaSource {
     }
 }
 
-/// What Lua registered, kept in the Lua state's app data
+/// What Lua registered, kept in the Lua state's app data (see `hooks`)
 #[derive(Default)]
 pub(crate) struct Hooks {
     /// `dooit.on`, in the order they were added
-    handlers: Vec<(&'static str, Function)>,
-    timers: Vec<Timer>,
-    actions: Vec<LuaAction>,
+    pub handlers: Vec<(&'static str, Function)>,
+    pub timers: Vec<Timer>,
+    /// `dooit.action`, in order
+    pub actions: Vec<LuaAction>,
     /// `dooit.run` callbacks waiting for their command
-    jobs: HashMap<u64, Function>,
-    next_job: u64,
-    /// `dooit.widget`, by name
-    widgets: Vec<WidgetFunction>,
+    pub jobs: HashMap<u64, Function>,
+    pub next_job: u64,
+    /// `dooit.widget`, in order
+    pub widgets: Vec<(LuaWidget, Function)>,
     /// `dooit.formatter`, by key (one of `FORMATTERS`)
-    formatters: HashMap<&'static str, Function>,
+    pub formatters: HashMap<String, Function>,
     /// `dooit.dashboard`
-    dashboard: Option<Function>,
+    pub dashboard: Option<Function>,
     /// Errors from calls made while drawing, waiting to be notified
-    drawing_errors: Vec<String>,
+    pub drawing_errors: Vec<String>,
     /// Every drawing error notified so far: each is shown once, not on
     /// every draw
-    reported: HashSet<String>,
+    pub reported: HashSet<String>,
 }
 
-/// `dooit.widget(name, fn, opts)`
-struct WidgetFunction {
-    widget: LuaWidget,
-    func: Function,
+impl Hooks {
+    pub fn action(&self, name: &str) -> Option<&LuaAction> {
+        self.actions.iter().find(|a| a.name == name)
+    }
 }
 
 /// `dooit.every(secs, fn)`
-struct Timer {
-    every: TimeDelta,
-    next: NaiveDateTime,
-    func: Function,
-    /// The last error notified, so an error repeating every turn shows once
-    last_error: Option<String>,
+pub(crate) struct Timer {
+    pub every: TimeDelta,
+    pub next: Every,
+    pub func: Function,
+    pub last_error: LastError,
 }
 
 /// `dooit.action(name, fn, help)`
-struct LuaAction {
-    name: String,
-    help: Option<String>,
-    func: Function,
+pub(crate) struct LuaAction {
+    pub name: String,
+    pub help: Option<String>,
+    pub func: Function,
+}
+
+/// What `config.lua` registered; never hold it across a Lua call
+pub(crate) fn hooks(lua: &Lua) -> mlua::AppDataRefMut<'_, Hooks> {
+    lua.app_data_mut().expect("hooks are set up")
 }
 
 /// The time limit of the running call
@@ -164,179 +169,39 @@ struct Deadline {
     at: Option<Instant>,
 }
 
-/// The Lua state and what it registered
-pub struct Script {
-    lua: Lua,
+/// A fresh state with the standard library and the `dooit` table
+///
+/// Every standard library but `debug`, which mlua only offers unsafely (it
+/// can break the guarantees handles rely on).
+fn state() -> mlua::Result<Lua> {
+    let lua = Lua::new();
+    lua.set_app_data(Hooks::default());
+    lua.set_app_data(Deadline {
+        limit: TIME_LIMIT,
+        at: None,
+    });
+    lua.set_hook(
+        HookTriggers::new().every_nth_instruction(CHECK_EVERY),
+        |lua, _| {
+            let late = lua
+                .app_data_ref::<Deadline>()
+                .and_then(|d| d.at)
+                .is_some_and(|deadline| Instant::now() > deadline);
+            if late {
+                Err(mlua::Error::runtime(TOO_LONG))
+            } else {
+                Ok(VmState::Continue)
+            }
+        },
+    )?;
+    api::install(&lua)?;
+    Ok(lua)
 }
 
-impl Script {
-    /// A fresh state with the standard library and the `dooit` table
-    ///
-    /// Every standard library but `debug`, which mlua only offers unsafely
-    /// (it can break the guarantees handles rely on).
-    pub fn new() -> mlua::Result<Self> {
-        let lua = Lua::new();
-        lua.set_app_data(Hooks::default());
-        lua.set_app_data(Deadline {
-            limit: TIME_LIMIT,
-            at: None,
-        });
-        lua.set_hook(
-            HookTriggers::new().every_nth_instruction(CHECK_EVERY),
-            |lua, _| {
-                let late = lua
-                    .app_data_ref::<Deadline>()
-                    .and_then(|d| d.at)
-                    .is_some_and(|deadline| Instant::now() > deadline);
-                if late {
-                    Err(mlua::Error::runtime(TOO_LONG))
-                } else {
-                    Ok(VmState::Continue)
-                }
-            },
-        )?;
-        api::install(&lua)?;
-        Ok(Script { lua })
-    }
-
-    /// A handle on the state, to call into it while the app is lent
-    pub(crate) fn lua(&self) -> Lua {
-        self.lua.clone()
-    }
-
-    fn hooks(&self) -> mlua::AppDataRef<'_, Hooks> {
-        self.lua.app_data_ref::<Hooks>().expect("hooks are set up")
-    }
-
-    fn hooks_mut(&self) -> mlua::AppDataRefMut<'_, Hooks> {
-        self.lua.app_data_mut::<Hooks>().expect("hooks are set up")
-    }
-
-    /// The names of the actions `dooit.action` defined, in order
-    pub fn action_names(&self) -> Vec<String> {
-        self.hooks()
-            .actions
-            .iter()
-            .map(|a| a.name.clone())
-            .collect()
-    }
-
-    /// A Lua action's help text: `Some(None)` when it has none, `None` when
-    /// there's no such action
-    pub fn action_help(&self, name: &str) -> Option<Option<String>> {
-        let hooks = self.hooks();
-        let action = hooks.actions.iter().find(|a| a.name == name)?;
-        Some(action.help.clone())
-    }
-
-    pub(crate) fn action(&self, name: &str) -> Option<Function> {
-        let hooks = self.hooks();
-        let action = hooks.actions.iter().find(|a| a.name == name)?;
-        Some(action.func.clone())
-    }
-
-    /// The handlers of an event, in the order they were added
-    pub(crate) fn handlers(&self, event: &str) -> Vec<Function> {
-        let hooks = self.hooks();
-        let found = hooks.handlers.iter().filter(|(name, _)| *name == event);
-        found.map(|(_, f)| f.clone()).collect()
-    }
-
-    /// The timers due at `now`, each moved on to its next time
-    ///
-    /// A clock set back doesn't hold a timer up for longer than its interval;
-    /// a timer that fell behind runs once, not once per missed turn.
-    pub(crate) fn due_timers(&self, now: NaiveDateTime) -> Vec<(usize, Function)> {
-        let mut hooks = self.hooks_mut();
-        let mut due = Vec::new();
-        for (index, timer) in hooks.timers.iter_mut().enumerate() {
-            if timer.next - now > timer.every {
-                timer.next = now + timer.every;
-            }
-            if now >= timer.next {
-                timer.next = now + timer.every;
-                due.push((index, timer.func.clone()));
-            }
-        }
-        due
-    }
-
-    /// The soonest a timer is due, from `now`
-    pub(crate) fn next_timer(&self, now: NaiveDateTime) -> Option<Duration> {
-        let hooks = self.hooks();
-        let next = hooks.timers.iter().map(|t| t.next).min()?;
-        Some((next - now).to_std().unwrap_or_default())
-    }
-
-    /// Records how a timer's call went; whether to notify its error (only
-    /// when it differs from the last one)
-    pub(crate) fn timer_result(&self, index: usize, error: Option<&str>) -> bool {
-        let mut hooks = self.hooks_mut();
-        let Some(timer) = hooks.timers.get_mut(index) else {
-            return false;
-        };
-        let changed = timer.last_error.as_deref() != error;
-        timer.last_error = error.map(String::from);
-        changed && error.is_some()
-    }
-
-    /// The callback of a `dooit.run` command, taken out (it runs once)
-    pub(crate) fn take_job(&self, id: u64) -> Option<Function> {
-        self.hooks_mut().jobs.remove(&id)
-    }
-
-    /// The widget types `dooit.widget` defined, in order
-    pub fn widgets(&self) -> Vec<LuaWidget> {
-        let hooks = self.hooks();
-        hooks.widgets.iter().map(|w| w.widget.clone()).collect()
-    }
-
-    pub(crate) fn widget_function(&self, name: &str) -> Option<Function> {
-        let hooks = self.hooks();
-        let widget = hooks.widgets.iter().find(|w| w.widget.name == name)?;
-        Some(widget.func.clone())
-    }
-
-    /// The formatter for `key` (one of `FORMATTERS`), if one is defined
-    pub(crate) fn formatter(&self, key: &str) -> Option<Function> {
-        self.hooks().formatters.get(key).cloned()
-    }
-
-    pub(crate) fn dashboard(&self) -> Option<Function> {
-        self.hooks().dashboard.clone()
-    }
-
-    /// Stops using a drawing hook that took too long: a formatter (by key) or
-    /// the dashboard (`None`)
-    pub(crate) fn drop_drawing_hook(&self, formatter: Option<&str>) {
-        let mut hooks = self.hooks_mut();
-        match formatter {
-            Some(key) => {
-                hooks.formatters.remove(key);
-            }
-            None => hooks.dashboard = None,
-        }
-    }
-
-    /// Keeps an error from a call made while drawing, to be notified on the
-    /// next tick; one notified before is dropped
-    pub(crate) fn drawing_error(&self, message: String) {
-        let mut hooks = self.hooks_mut();
-        if hooks.reported.insert(message.clone()) {
-            hooks.drawing_errors.push(message);
-        }
-    }
-
-    /// The drawing errors not notified yet
-    pub(crate) fn take_drawing_errors(&self) -> Vec<String> {
-        std::mem::take(&mut self.hooks_mut().drawing_errors)
-    }
-
-    /// Changes how long one call may run (`TIME_LIMIT` by default)
-    pub fn set_time_limit(&self, limit: Duration) {
-        if let Some(mut deadline) = self.lua.app_data_mut::<Deadline>() {
-            deadline.limit = limit;
-        }
+/// Changes how long one call may run (`TIME_LIMIT` by default)
+pub fn set_time_limit(lua: &Lua, limit: Duration) {
+    if let Some(mut deadline) = lua.app_data_mut::<Deadline>() {
+        deadline.limit = limit;
     }
 }
 
@@ -346,14 +211,8 @@ pub(crate) fn lend<R>(
     app: &mut App,
     f: impl FnOnce(&Lua) -> mlua::Result<R>,
 ) -> mlua::Result<R> {
-    with_deadline(lua, || {
-        lua.scope(|scope| {
-            let lent = scope.create_any_userdata_ref_mut(app)?;
-            lua.set_named_registry_value(APP_KEY, &lent)?;
-            let result = f(lua);
-            lua.unset_named_registry_value(APP_KEY)?;
-            result
-        })
+    with_deadline(lua, Duration::MAX, || {
+        lua.scope(|scope| lent(lua, scope.create_any_userdata_ref_mut(app)?, f))
     })
 }
 
@@ -364,24 +223,25 @@ pub(crate) fn lend_ref<R>(
     app: &App,
     f: impl FnOnce(&Lua) -> mlua::Result<R>,
 ) -> mlua::Result<R> {
-    with_deadline_at_most(lua, DRAW_TIME_LIMIT, || {
-        lua.scope(|scope| {
-            let lent = scope.create_any_userdata_ref(app)?;
-            lua.set_named_registry_value(APP_KEY, &lent)?;
-            let result = f(lua);
-            lua.unset_named_registry_value(APP_KEY)?;
-            result
-        })
+    with_deadline(lua, DRAW_TIME_LIMIT, || {
+        lua.scope(|scope| lent(lua, scope.create_any_userdata_ref(app)?, f))
     })
 }
 
-/// Runs `f` with the time limit armed
-fn with_deadline<R>(lua: &Lua, f: impl FnOnce() -> R) -> R {
-    with_deadline_at_most(lua, Duration::MAX, f)
+/// Makes the call with the lent app in the registry
+fn lent<R>(
+    lua: &Lua,
+    app: AnyUserData,
+    f: impl FnOnce(&Lua) -> mlua::Result<R>,
+) -> mlua::Result<R> {
+    lua.set_named_registry_value(APP_KEY, &app)?;
+    let result = f(lua);
+    lua.unset_named_registry_value(APP_KEY)?;
+    result
 }
 
 /// Runs `f` with the time limit armed, `most` at the longest
-fn with_deadline_at_most<R>(lua: &Lua, most: Duration, f: impl FnOnce() -> R) -> R {
+fn with_deadline<R>(lua: &Lua, most: Duration, f: impl FnOnce() -> R) -> R {
     if let Some(mut deadline) = lua.app_data_mut::<Deadline>() {
         deadline.at = Some(Instant::now() + deadline.limit.min(most));
     }
@@ -409,6 +269,27 @@ pub(crate) fn with_app_mut<R>(lua: &Lua, f: impl FnOnce(&mut App) -> R) -> mlua:
     lent_app(lua)?
         .borrow_mut_scoped::<App, R>(f)
         .map_err(|_| raise(lua, "items can't be changed from here"))
+}
+
+/// A table of options read into `T` (`nil`: the defaults); a mistake is an
+/// error in serde's words, like `config.toml`'s, after the option it's in
+/// (`bold: invalid type: integer `1`, expected a boolean`)
+pub(crate) fn from_lua<T: DeserializeOwned + Default>(lua: &Lua, value: Value) -> mlua::Result<T> {
+    if value.is_nil() {
+        return Ok(T::default());
+    }
+    serde_path_to_error::deserialize(mlua::serde::Deserializer::new(value)).map_err(|error| {
+        let path = error.path().to_string();
+        let message = match error.into_inner() {
+            mlua::Error::DeserializeError(message) => message,
+            other => other.to_string(),
+        };
+        if path == "." || message.starts_with("unknown field") {
+            raise(lua, message)
+        } else {
+            raise(lua, format!("{path}: {message}"))
+        }
+    })
 }
 
 /// A Lua error saying where in the script it happened, like Lua's own
@@ -451,12 +332,11 @@ pub fn error_message(error: &mlua::Error) -> String {
 /// Call it after the TOML settings and before binding keys, which may name
 /// Lua actions (`config::apply_with_lua` does it in order).
 pub fn load(app: &mut App, source: &LuaSource) -> Vec<String> {
-    let script = match Script::new() {
-        Ok(script) => script,
+    let lua = match state() {
+        Ok(lua) => lua,
         Err(error) => return vec![format!("couldn't start Lua: {}", error_message(&error))],
     };
-    let lua = script.lua();
-    app.lua = Some(script);
+    app.lua = Some(lua.clone());
     let chunk_name = format!("@{}", source.name);
     let result = lend(&lua, app, |lua| {
         lua.load(&source.text).set_name(chunk_name).exec()
@@ -471,7 +351,7 @@ pub fn load(app: &mut App, source: &LuaSource) -> Vec<String> {
 /// with the app lent, then runs the Lua calls it set off; the first value
 /// as Lua's `tostring` gives it. For tests and debugging.
 pub fn eval(app: &mut App, code: &str) -> Result<String, String> {
-    let lua = app.lua.as_ref().ok_or("there's no config.lua")?.lua();
+    let lua = app.lua.clone().ok_or("there's no config.lua")?;
     let result = lend(&lua, app, |lua| {
         let value: mlua::Value = lua.load(code).set_name("=eval").eval()?;
         lua.globals()
@@ -526,7 +406,7 @@ mod tests {
     #[test]
     fn read_only_lending_reads_but_doesnt_change() {
         let app = app_with_lua();
-        let lua = app.lua.as_ref().unwrap().lua();
+        let lua = app.lua.clone().unwrap();
         let read = lend_ref(&lua, &app, |lua| {
             run(lua, "return dooit.workspaces()[1].description")
         });
@@ -546,7 +426,7 @@ mod tests {
     #[test]
     fn handles_need_a_lent_app() {
         let mut app = app_with_lua();
-        let lua = app.lua.as_ref().unwrap().lua();
+        let lua = app.lua.clone().unwrap();
         let kept = lend(&lua, &mut app, |lua| {
             run(lua, "kept = dooit.workspaces()[1] return kept.description")
         });

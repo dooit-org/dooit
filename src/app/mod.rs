@@ -10,7 +10,7 @@ mod search_sort;
 mod tree_actions;
 
 pub use actions::{Action, action_help};
-pub use commands::{Commands, Job, RUN_ACTION};
+pub use commands::{Job, RUN_ACTION};
 pub use help::{HelpGroup, HelpRow, HelpScreen};
 pub use lua::{LuaCall, MAX_ROUNDS};
 pub use search_sort::SortBar;
@@ -31,9 +31,11 @@ use crate::edit::{EditTarget, Editing, parse_todo_input};
 use crate::format::{Formats, TodoColumn, edit_value};
 use crate::input::Input;
 use crate::keys::{KeyMap, Lookup};
-use crate::lua::{Event, Script};
+use crate::lua::Event;
 use crate::notify::{Level, Notice, Notification};
+use crate::schedule::WidgetRun;
 use crate::search;
+use crate::shell::Runner;
 use crate::store::{
     FieldChange, Id, Removed, Store, TodoCopy, TodoField, TodoParent, WorkspaceCopy,
 };
@@ -41,10 +43,13 @@ use crate::theme::Theme;
 use crate::tree::{Expanded, Node, Row, TreeState};
 
 /// The mode: `NORMAL` as the bar shows it, `normal` in `[[bar]] modes`
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, IntoStaticStr, VariantNames)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize, IntoStaticStr, VariantNames,
+)]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "UPPERCASE")]
 pub enum Mode {
+    #[default]
     Normal,
     Insert,
     Search,
@@ -118,7 +123,7 @@ pub struct App {
     pub ticker: Stopwatch,
     /// Shell commands running in the background (`run` keys, `command`
     /// widgets); dropping the app kills them
-    pub commands: Commands,
+    pub runner: Runner<Job>,
     pub mode: Mode,
     /// The edit in progress, in INSERT mode
     pub editing: Option<Editing>,
@@ -142,13 +147,14 @@ pub struct App {
     /// (OSC 52); see `take_clipboard_text`
     pub clipboard_text: Option<String>,
     /// `config.lua`'s Lua state, if there is one
-    pub lua: Option<Script>,
+    pub lua: Option<mlua::Lua>,
     /// Lua calls waiting for `run_lua`
     pub lua_queue: VecDeque<LuaCall>,
     /// The selection and mode Lua last saw, to notice changes
     lua_seen: lua::Seen,
-    /// When each Lua bar widget runs next
-    widget_runs: lua::WidgetRuns,
+    /// When each Lua or `command` bar widget runs next, and its last
+    /// error, by its index in `bar`
+    widget_runs: HashMap<usize, WidgetRun>,
     pub should_quit: bool,
     pub username: String,
     /// Fixed time for tests; the real clock otherwise
@@ -172,7 +178,7 @@ impl App {
             workspaces_hidden: false,
             bar: Vec::new(),
             ticker: Stopwatch::default(),
-            commands: Commands::default(),
+            runner: Runner::default(),
             mode: Mode::Normal,
             editing: None,
             overlay: None,
@@ -188,7 +194,7 @@ impl App {
             lua: None,
             lua_queue: VecDeque::new(),
             lua_seen: lua::Seen::default(),
-            widget_runs: lua::WidgetRuns::default(),
+            widget_runs: HashMap::new(),
             should_quit: false,
             username: username(),
             fixed_now: None,

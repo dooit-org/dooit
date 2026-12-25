@@ -176,7 +176,11 @@ fn todos_filters_by_status_and_workspace() {
     );
     assert_eq!(
         lua::eval(&mut app, "dooit.todos{status = 'pendng'}"),
-        Err("eval:1: unknown status 'pendng', did you mean 'pending'?".into())
+        Err(
+            "eval:1: status: unknown variant `pendng`, expected one of `pending`, `completed`, \
+             `overdue`"
+                .into()
+        )
     );
 }
 
@@ -430,13 +434,16 @@ fn set_parses_like_the_editor_and_reports_bad_values() {
         ("{recurrence = '1y'}", "Invalid recurrence format"),
         (
             "{descripton = 'x'}",
-            "unknown field 'descripton', did you mean 'description'?",
+            "unknown field `descripton`, expected one of `description`, `due`, `effort`, \
+             `urgency`, `recurrence`",
         ),
         (
             "{status = 'x'}",
-            "unknown field 'status', expected one of: description, due, effort, urgency, \
-             recurrence (use todo:toggle_complete())",
+            "status can't be set; use todo:toggle_complete()",
         ),
+        ("{due = true}", "due: expected text"),
+        ("{effort = {}}", "effort: expected text"),
+        ("{urgency = 2.5}", "urgency: expected text"),
     ] {
         assert_eq!(
             lua::eval(&mut app, &format!("dooit.current_todo():set{code}")),
@@ -670,10 +677,7 @@ fn an_erroring_callback_notifies_and_dooit_keeps_running() {
 #[test]
 fn a_call_that_never_ends_is_stopped() {
     let mut app = started("dooit.action('spin', function() while true do end end)");
-    app.lua
-        .as_ref()
-        .unwrap()
-        .set_time_limit(Duration::from_millis(50));
+    dooit::lua::set_time_limit(app.lua.as_ref().unwrap(), Duration::from_millis(50));
     app.run_action("spin", &[]).unwrap();
     app.run_lua();
     let (level, message) = take_notification(&mut app).unwrap();

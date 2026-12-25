@@ -19,7 +19,7 @@
 
 use std::collections::HashMap;
 
-use super::{Id, Store, Todo, Workspace};
+use super::{Id, Node, Store, Todo, Workspace};
 
 /// An item's life: see the module docs
 pub type Life = u64;
@@ -76,18 +76,16 @@ impl Store {
         self.lives.clock
     }
 
-    /// The life of the todo with this id, if there is one
-    pub fn todo_life(&self, id: Id) -> Option<Life> {
-        self.todo(id)
-            .map(|_| self.lives.todos.get(&id).copied().unwrap_or(0))
-    }
-
-    /// The life of the workspace with this id, if there is one (never the
-    /// hidden root)
-    pub fn workspace_life(&self, id: Id) -> Option<Life> {
-        self.workspace(id)
-            .filter(|w| !w.is_root)
-            .map(|_| self.lives.workspaces.get(&id).copied().unwrap_or(0))
+    /// The life of the item, if it's there (never the hidden root)
+    pub fn life(&self, node: Node) -> Option<Life> {
+        let (there, lives) = match node {
+            Node::Todo(id) => (self.todo(id).is_some(), &self.lives.todos),
+            Node::Workspace(id) => {
+                let there = self.workspace(id).is_some_and(|w| !w.is_root);
+                (there, &self.lives.workspaces)
+            }
+        };
+        there.then(|| lives.get(&node.id()).copied().unwrap_or(0))
     }
 }
 
@@ -101,15 +99,15 @@ mod tests {
         let ws = store.add_workspace(None, "Work").unwrap();
         let a = store.add_todo(TodoParent::Workspace(ws), "a").unwrap();
         let b = store.add_todo(TodoParent::Workspace(ws), "b").unwrap();
-        let (life_a, life_b) = (store.todo_life(a), store.todo_life(b));
+        let (life_a, life_b) = (store.life(Node::Todo(a)), store.life(Node::Todo(b)));
 
         store.remove(Node::Todo(b)).unwrap();
-        assert_eq!(store.todo_life(b), None);
+        assert_eq!(store.life(Node::Todo(b)), None);
         let c = store.add_todo(TodoParent::Workspace(ws), "c").unwrap();
         assert_eq!(c, b, "SQLite reuses the newest id");
-        assert!(store.todo_life(c).is_some());
-        assert_ne!(store.todo_life(c), life_b);
-        assert_eq!(store.todo_life(a), life_a);
+        assert!(store.life(Node::Todo(c)).is_some());
+        assert_ne!(store.life(Node::Todo(c)), life_b);
+        assert_eq!(store.life(Node::Todo(a)), life_a);
     }
 
     #[test]
@@ -121,7 +119,13 @@ mod tests {
         let other_ws = store.add_workspace(None, "Home").unwrap();
         let a = store.add_todo(TodoParent::Workspace(ws), "a").unwrap();
         let b = store.add_todo(TodoParent::Workspace(ws), "b").unwrap();
-        let before = |s: &Store| (s.todo_life(a), s.todo_life(b), s.workspace_life(ws));
+        let before = |s: &Store| {
+            (
+                s.life(Node::Todo(a)),
+                s.life(Node::Todo(b)),
+                s.life(Node::Workspace(ws)),
+            )
+        };
         let lives = before(&store);
 
         let other = rusqlite::Connection::open(&path).unwrap();
@@ -136,7 +140,7 @@ mod tests {
         let after = before(&store);
         assert_eq!((after.0, after.2), (lives.0, lives.2));
         assert_ne!(after.1, lives.1);
-        assert_eq!(store.workspace_life(other_ws), None);
-        assert_eq!(store.workspace_life(store.root()), None);
+        assert_eq!(store.life(Node::Workspace(other_ws)), None);
+        assert_eq!(store.life(Node::Workspace(store.root())), None);
     }
 }

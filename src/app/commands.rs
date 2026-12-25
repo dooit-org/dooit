@@ -8,7 +8,6 @@
 //! The highlighted items reach commands as environment variables
 //! (`command_vars`), never in the command text.
 
-use std::collections::HashMap;
 use std::time::Duration;
 
 use chrono::{NaiveDateTime, TimeDelta};
@@ -18,7 +17,7 @@ use crate::bar::{External, Source, WidgetKind};
 use crate::lua::values::due_text;
 use crate::markup::Markup;
 use crate::notify::Level;
-use crate::shell::{Outcome, Runner};
+use crate::shell::Outcome;
 use crate::store::{Id, Todo};
 
 /// The key map's action for a `run = "..."` key; its one argument is the
@@ -39,25 +38,6 @@ pub enum Job {
     Widget { index: usize, command: String },
     /// `dooit.run(command, callback)`; `id` names the callback, if any
     Lua { id: Option<u64>, command: String },
-}
-
-/// A `command` widget's schedule and its last error
-#[derive(Debug, Default)]
-struct WidgetRun {
-    /// When it runs next; `None` until its first run, which is right away
-    next: Option<NaiveDateTime>,
-    running: bool,
-    /// The last error notified, so a failure that keeps happening is
-    /// reported once
-    last_error: Option<String>,
-}
-
-/// The app's shell commands: the runner and each bar command's state
-#[derive(Default)]
-pub struct Commands {
-    pub runner: Runner<Job>,
-    /// By the widget's index in `App::bar`
-    widgets: HashMap<usize, WidgetRun>,
 }
 
 impl App {
@@ -105,13 +85,13 @@ impl App {
         let job = Job::Key {
             command: command.to_string(),
         };
-        self.commands.runner.start(command.to_string(), vars, job);
+        self.runner.start(command.to_string(), vars, job);
     }
 
     /// Collects finished commands and starts the bar commands that are due;
     /// called by `tick`
     pub(super) fn run_commands(&mut self) {
-        for (job, outcome) in self.commands.runner.finished() {
+        for (job, outcome) in self.runner.finished() {
             self.command_finished(job, outcome);
         }
         self.start_due_widgets();
@@ -133,23 +113,13 @@ impl App {
                 _ => None,
             })
             .collect();
-        if due.is_empty() {
-            return;
-        }
-
         let mut start = Vec::new();
         for (index, command, every) in due {
-            let state = self.commands.widgets.entry(index).or_default();
+            let run = self.widget_runs.entry(index).or_default();
             let every = TimeDelta::seconds(i64::try_from(every).unwrap_or(i64::MAX / 1000));
-            // a clock set back doesn't hold the widget up for longer than `every`
-            let next = state.next.filter(|next| *next - now <= every);
-            if next.is_some_and(|next| now < next) {
-                continue;
-            }
             // like Python's interval timer: a run still going skips this turn
-            state.next = Some(now + every);
-            if !state.running {
-                state.running = true;
+            if run.every.due(now, every) && !run.running {
+                run.running = true;
                 start.push((index, command));
             }
         }
@@ -162,7 +132,7 @@ impl App {
                 index,
                 command: command.clone(),
             };
-            self.commands.runner.start(command, vars.clone(), job);
+            self.runner.start(command, vars.clone(), job);
         }
     }
 
@@ -197,7 +167,7 @@ impl App {
     }
 
     fn widget_finished(&mut self, index: usize, command: &str, outcome: Outcome) {
-        let state = self.commands.widgets.entry(index).or_default();
+        let state = self.widget_runs.entry(index).or_default();
         state.running = false;
         // the bar may have been replaced since the command started
         let Some(WidgetKind::External(External {
@@ -211,20 +181,13 @@ impl App {
             return;
         }
 
-        let error = match outcome {
-            Outcome::Success(output) => {
-                state.last_error = None;
-                // plain text: output is never read as markup
-                *text = Markup::plain(output.lines().next().unwrap_or_default());
-                return;
-            }
-            Outcome::Failure(failure) => {
-                *text = Markup::default();
-                failure.message(command)
-            }
+        // plain text: output is never read as markup
+        let (output, error) = match outcome {
+            Outcome::Success(output) => (output, None),
+            Outcome::Failure(failure) => (String::new(), Some(failure.message(command))),
         };
-        if state.last_error.as_ref() != Some(&error) {
-            state.last_error = Some(error.clone());
+        *text = Markup::plain(output.lines().next().unwrap_or_default());
+        if let Some(error) = state.last_error.check(error) {
             self.notify(Level::Error, error);
         }
     }
@@ -232,7 +195,7 @@ impl App {
     /// Waits for the running commands to finish (at most `max`) and puts
     /// their outcomes in place, as `tick` would; for tests
     pub fn wait_for_commands(&mut self, max: Duration) {
-        for (job, outcome) in self.commands.runner.wait(max) {
+        for (job, outcome) in self.runner.wait(max) {
             self.command_finished(job, outcome);
         }
         self.run_lua();
@@ -241,12 +204,12 @@ impl App {
     /// Kills every running command; called when dooit quits (dropping the
     /// app does it too)
     pub fn stop_commands(&mut self) {
-        self.commands.runner.kill_all();
+        self.runner.kill_all();
     }
 
     /// How soon to look again for finished commands, while any are running
     pub(super) fn commands_wake(&self) -> Option<Duration> {
-        (self.commands.runner.in_flight() > 0).then_some(RUNNING_WAKE)
+        (self.runner.in_flight() > 0).then_some(RUNNING_WAKE)
     }
 }
 
@@ -436,26 +399,26 @@ mod tests {
     fn widgets_run_on_their_schedule_and_never_twice_at_once() {
         let mut app = app();
         app.bar = vec![command_widget("echo ok", 5)];
-        let running = |app: &App| app.commands.widgets[&0].running;
+        let running = |app: &App| app.widget_runs[&0].running;
 
         app.tick();
         assert!(running(&app));
-        assert_eq!(app.commands.runner.in_flight(), 1);
+        assert_eq!(app.runner.in_flight(), 1);
 
         // due again while still running (results not collected): skipped
         app.fixed_now = Some(now() + TimeDelta::seconds(5));
         app.start_due_widgets();
-        assert_eq!(app.commands.runner.in_flight(), 1);
+        assert_eq!(app.runner.in_flight(), 1);
 
         app.wait_for_commands(Duration::from_secs(5));
         assert!(!running(&app));
         // not due until 10s after the first run
         app.fixed_now = Some(now() + TimeDelta::seconds(9));
         app.tick();
-        assert_eq!(app.commands.runner.in_flight(), 0);
+        assert_eq!(app.runner.in_flight(), 0);
         app.fixed_now = Some(now() + TimeDelta::seconds(10));
         app.tick();
-        assert_eq!(app.commands.runner.in_flight(), 1);
+        assert_eq!(app.runner.in_flight(), 1);
         app.wait_for_commands(Duration::from_secs(5));
     }
 
@@ -467,7 +430,7 @@ mod tests {
         app.wait_for_commands(Duration::from_secs(5));
         app.fixed_now = Some(now() - TimeDelta::hours(1));
         app.tick();
-        assert_eq!(app.commands.runner.in_flight(), 1);
+        assert_eq!(app.runner.in_flight(), 1);
         app.wait_for_commands(Duration::from_secs(5));
     }
 }

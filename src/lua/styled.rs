@@ -13,13 +13,13 @@
 //!   pieces (`{"due ", dooit.styled(...)}`) is joined the same way wherever
 //!   text is expected.
 
-use mlua::{AnyUserData, Lua, MetaMethod, Table, UserData, UserDataMethods, Value};
+use mlua::{AnyUserData, Lua, MetaMethod, UserData, UserDataMethods, Value};
 use ratatui::style::Modifier;
+use serde::Deserialize;
 
-use super::raise;
-use crate::config::problems::unknown_message;
+use super::{from_lua, raise};
+use crate::config::values::Color;
 use crate::markup::{Markup, TextStyle};
-use crate::theme::{COLOR_NAMES, parse_hex};
 
 /// A styled text value in Lua
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -96,38 +96,10 @@ fn piece(lua: &Lua, value: Value) -> mlua::Result<Markup> {
     }
 }
 
-/// The style keys `dooit.styled` takes
-pub const STYLE_KEYS: &[&str] = &[
-    "color",
-    "bg",
-    "bold",
-    "italic",
-    "underline",
-    "strike",
-    "dim",
-    "reverse",
-];
-
-fn modifier(key: &str) -> Option<Modifier> {
-    Some(match key {
-        "bold" => Modifier::BOLD,
-        "italic" => Modifier::ITALIC,
-        "underline" => Modifier::UNDERLINED,
-        "strike" => Modifier::CROSSED_OUT,
-        "dim" => Modifier::DIM,
-        "reverse" => Modifier::REVERSED,
-        _ => return None,
-    })
-}
-
 /// `dooit.styled(text, style)`
-pub fn styled(lua: &Lua, (text, style): (Value, Option<Table>)) -> mlua::Result<Styled> {
+pub fn styled(lua: &Lua, (text, style): (Value, Value)) -> mlua::Result<Styled> {
     let markup = piece(lua, text)?;
-    let style = match style {
-        Some(table) => text_style(lua, &table)?,
-        None => TextStyle::default(),
-    };
-    Ok(Styled(markup.over(&style)))
+    Ok(Styled(markup.over(&text_style(from_lua(lua, style)?))))
 }
 
 /// `dooit.markup(text)`: colour markup as `config.toml` reads it; a mistake
@@ -139,56 +111,46 @@ pub fn markup(lua: &Lua, text: String) -> mlua::Result<Styled> {
     Ok(Styled(Markup::parse(&text)))
 }
 
-/// `{color = ..., bg = ..., bold = ...}` as a style; `false` turns an
-/// attribute off (over a style that has it)
-fn text_style(lua: &Lua, table: &Table) -> mlua::Result<TextStyle> {
-    let mut style = TextStyle::default();
-    for pair in table.pairs::<Value, Value>() {
-        let (key, value) = pair?;
-        let Some(key) = key.as_string().map(|k| k.to_string_lossy()) else {
-            return Err(raise(lua, "style keys must be text"));
-        };
-        match (key.as_str(), value) {
-            ("color" | "bg", Value::String(color)) => {
-                let color = color.to_string_lossy().to_lowercase();
-                if !COLOR_NAMES.contains(&color.as_str()) && parse_hex(&color).is_none() {
-                    let mut message = unknown_message("color", &color, COLOR_NAMES);
-                    if color.starts_with('#') {
-                        message = format!("unknown color '{color}', colors look like '#88C0D0'");
-                    }
-                    return Err(raise(lua, format!("{key}: {message}")));
-                }
-                if key == "color" {
-                    style.fg = Some(color);
-                } else {
-                    style.bg = Some(color);
-                }
+/// `dooit.styled`'s style: `false` turns an attribute off (over a style
+/// that has it)
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Style {
+    color: Option<Color>,
+    bg: Option<Color>,
+    bold: Option<bool>,
+    italic: Option<bool>,
+    underline: Option<bool>,
+    strike: Option<bool>,
+    dim: Option<bool>,
+    reverse: Option<bool>,
+}
+
+fn text_style(s: Style) -> TextStyle {
+    let mut style = TextStyle {
+        fg: s.color.map(|c| c.0),
+        bg: s.bg.map(|c| c.0),
+        ..TextStyle::default()
+    };
+    let attributes = [
+        (s.bold, Modifier::BOLD),
+        (s.italic, Modifier::ITALIC),
+        (s.underline, Modifier::UNDERLINED),
+        (s.strike, Modifier::CROSSED_OUT),
+        (s.dim, Modifier::DIM),
+        (s.reverse, Modifier::REVERSED),
+    ];
+    for (on, modifier) in attributes {
+        match on {
+            Some(true) => style = style.with(modifier),
+            Some(false) => {
+                style.add.remove(modifier);
+                style.sub |= modifier;
             }
-            ("color" | "bg", other) => {
-                let message = format!("{key}: expected a color name, got {}", other.type_name());
-                return Err(raise(lua, message));
-            }
-            (name, value) => {
-                let Some(modifier) = modifier(name) else {
-                    let message = unknown_message("style", name, STYLE_KEYS.iter().copied());
-                    return Err(raise(lua, message));
-                };
-                match value {
-                    Value::Boolean(true) => style = style.with(modifier),
-                    Value::Boolean(false) => {
-                        style.add.remove(modifier);
-                        style.sub |= modifier;
-                    }
-                    other => {
-                        let message =
-                            format!("{name}: expected true or false, got {}", other.type_name());
-                        return Err(raise(lua, message));
-                    }
-                }
-            }
+            None => {}
         }
     }
-    Ok(style)
+    style
 }
 
 #[cfg(test)]
@@ -307,15 +269,16 @@ mod tests {
         let error = |code| markup_of(code).unwrap_err();
         assert_eq!(
             error("return dooit.styled('x', {color = 'gren'})"),
-            "test:1: color: unknown color 'gren', did you mean 'green'?"
+            "test:1: color: expected a theme color name or a color like '#88C0D0', got 'gren'"
         );
         assert_eq!(
             error("return dooit.styled('x', {bolt = true})"),
-            "test:1: unknown style 'bolt', did you mean 'bold'?"
+            "test:1: unknown field `bolt`, expected one of `color`, `bg`, `bold`, `italic`, \
+             `underline`, `strike`, `dim`, `reverse`"
         );
         assert_eq!(
             error("return dooit.styled('x', {bold = 1})"),
-            "test:1: bold: expected true or false, got integer"
+            "test:1: bold: invalid type: integer `1`, expected a boolean"
         );
         assert_eq!(
             error("return dooit.markup('[gren]x')"),

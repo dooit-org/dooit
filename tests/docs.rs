@@ -163,18 +163,34 @@ fn every_action_is_documented_with_its_arguments() {
     assert_names(&toml, TOML_PAGE, Level::VARIANTS.iter());
 }
 
-/// The names in the global `dooit` table
-fn lua_functions() -> Vec<String> {
-    let mut app = app(Store::open_in_memory().unwrap());
+/// An app with an empty `config.lua` and a workspace
+fn lua_app() -> App {
+    let mut store = Store::open_in_memory().unwrap();
+    store.add_workspace(None, "Work").unwrap();
+    let mut app = app(store);
     let problems = lua::load(&mut app, &LuaSource::new("config.lua", ""));
     assert!(problems.is_empty(), "{problems:?}");
+    app
+}
+
+/// The names in the global `dooit` table
+fn lua_functions() -> Vec<String> {
     let names = lua::eval(
-        &mut app,
+        &mut lua_app(),
         "local names = {} for name in pairs(dooit) do names[#names + 1] = name end \
          table.sort(names) return table.concat(names, ' ')",
     )
     .unwrap();
     names.split(' ').map(str::to_string).collect()
+}
+
+/// The keys an option table takes, from the error for an unknown one in
+/// `code` (`unknown field `x`, expected one of `a`, `b``)
+fn option_keys(code: &str) -> Vec<String> {
+    let error = lua::eval(&mut lua_app(), code).unwrap_err();
+    let names: Vec<&str> = error.split('`').skip(1).step_by(2).collect();
+    assert!(names.len() > 2, "{error}");
+    names[1..].iter().map(|n| n.to_string()).collect()
 }
 
 #[test]
@@ -193,8 +209,10 @@ fn every_lua_event_and_function_is_documented() {
     assert_names(&lua, LUA_PAGE, FORMATTERS);
     assert_names(&lua, LUA_PAGE, lua::values::TODO_FIELDS);
     assert_names(&lua, LUA_PAGE, lua::values::WORKSPACE_FIELDS);
-    assert_names(&lua, LUA_PAGE, lua::styled::STYLE_KEYS);
-    assert_names(&lua, LUA_PAGE, lua::SETTABLE_FIELDS);
+    let style = option_keys("dooit.styled('x', {unknown = 1})");
+    assert_names(&lua, LUA_PAGE, style);
+    let settable = option_keys("dooit.workspaces()[1]:add_todo{unknown = 1}");
+    assert_names(&lua, LUA_PAGE, settable);
     // handle methods: their names aren't listed anywhere in the code
     for method in [
         "todo:toggle_complete()",

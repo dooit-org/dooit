@@ -204,7 +204,7 @@ mod unix {
     #[test]
     fn a_slow_bar_command_times_out_and_is_reported() {
         let mut app = started("[[bar]]\ntype = \"command\"\nrun = \"sleep 30\"\n");
-        app.commands.runner.timeout = Duration::from_millis(200);
+        app.runner.timeout = Duration::from_millis(200);
         app.tick();
         app.wait_for_commands(WAIT);
         let (_, message) = take_notification(&mut app).unwrap();
@@ -262,7 +262,7 @@ mod unix {
         let mut app = started(&toml);
         press(&mut app, &["o"]);
         app.wait_for_commands(WAIT);
-        assert_eq!(app.commands.runner.in_flight(), 0);
+        assert_eq!(app.runner.in_flight(), 0);
         let pid = std::fs::read_to_string(&pid_file)
             .unwrap()
             .trim()

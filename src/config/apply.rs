@@ -54,7 +54,14 @@ pub fn apply_bindings(app: &mut App, config: &Config, problems: &mut Problems) {
 /// (none written, or every entry rejected). After the keys: tickers bind
 /// theirs only where `[keys]` left room.
 pub fn apply_bar(app: &mut App, config: &Config, problems: &mut Problems) {
-    let lua_widgets = app.lua.as_ref().map(|s| s.widgets()).unwrap_or_default();
+    let lua_widgets: Vec<_> = app.lua.as_ref().map_or_else(Vec::new, |lua| {
+        let hooks = crate::lua::hooks(lua);
+        hooks
+            .widgets
+            .iter()
+            .map(|(widget, _)| widget.clone())
+            .collect()
+    });
     let (mut widgets, mut ticker_keys) = bar::build(&config.bar, &lua_widgets, problems);
     if widgets.is_empty() {
         (widgets, ticker_keys) = bar::build(&super::defaults().bar, &[], problems);

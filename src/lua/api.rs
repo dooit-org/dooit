@@ -8,25 +8,25 @@
 use chrono::TimeDelta;
 use mlua::{Function, Lua, Table, Value};
 use ratatui::style::Color;
+use serde::Deserialize;
 
 use super::drawing::FORMATTERS;
 use super::events::EVENTS;
-use super::handles::{WorkspaceHandle, to_lua, workspace_handle};
+use super::handles::{self, Handle, to_lua};
 use super::values::{Arg, all_todos};
-use super::{Hooks, LuaAction, Timer, WidgetFunction, raise, styled, with_app, with_app_mut};
+use super::{LuaAction, Timer, from_lua, hooks, raise, styled, with_app, with_app_mut};
 use crate::app::{Action, Job, RUN_ACTION};
 use crate::bar::{LuaWidget, widget_types};
 use crate::config::keys::UNBIND;
 use crate::config::problems::unknown_message;
 use crate::notify::Level;
+use crate::schedule::Every;
 use crate::store::{Node, Status};
 use crate::theme::COLOR_NAMES;
 
 /// The shortest interval `dooit.every` takes, so a timer can't keep the
 /// event loop spinning
 const SHORTEST_EVERY: f64 = 0.1;
-
-const STATUSES: &[&str] = <crate::store::Status as strum::VariantNames>::VARIANTS;
 
 /// Puts the `dooit` table in the globals
 pub fn install(lua: &Lua) -> mlua::Result<()> {
@@ -47,21 +47,23 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     dooit.set("current_todo", lua.create_function(current_todo)?)?;
     dooit.set("workspaces", lua.create_function(workspaces)?)?;
     dooit.set("todos", lua.create_function(todos)?)?;
-    lua.globals().set("dooit", dooit)
+    lua.globals().set("dooit", dooit)?;
+    handles::install(lua)
 }
 
-fn hooks(lua: &Lua) -> mlua::Result<mlua::AppDataRefMut<'_, Hooks>> {
-    lua.app_data_mut::<Hooks>()
-        .ok_or_else(|| raise(lua, "dooit isn't set up"))
+/// One of `EVENTS`; `what` goes before the error
+fn event(lua: &Lua, what: &str, name: &str) -> mlua::Result<&'static str> {
+    let known = EVENTS.iter().find(|e| **e == name).copied();
+    known.ok_or_else(|| {
+        let message = unknown_message("event", name, EVENTS.iter().copied());
+        raise(lua, format!("{what}{message}"))
+    })
 }
 
 /// `dooit.on(event, fn)`
-fn on(lua: &Lua, (event, func): (String, Function)) -> mlua::Result<()> {
-    let Some(&name) = EVENTS.iter().find(|e| **e == event) else {
-        let message = unknown_message("event", &event, EVENTS.iter().copied());
-        return Err(raise(lua, message));
-    };
-    hooks(lua)?.handlers.push((name, func));
+fn on(lua: &Lua, (name, func): (String, Function)) -> mlua::Result<()> {
+    let name = event(lua, "", &name)?;
+    hooks(lua).handlers.push((name, func));
     Ok(())
 }
 
@@ -80,11 +82,13 @@ fn interval(lua: &Lua, what: &str, secs: f64) -> mlua::Result<TimeDelta> {
 fn every(lua: &Lua, (secs, func): (f64, Function)) -> mlua::Result<()> {
     let every = interval(lua, "dooit.every", secs)?;
     let now = with_app(lua, |app| app.ticker_now())?;
-    hooks(lua)?.timers.push(Timer {
+    hooks(lua).timers.push(Timer {
         every,
-        next: now + every,
+        next: Every {
+            next: Some(now + every),
+        },
         func,
-        last_error: None,
+        last_error: Default::default(),
     });
     Ok(())
 }
@@ -99,10 +103,19 @@ fn action(lua: &Lua, (name, func, help): (String, Function, Option<String>)) -> 
         let message = format!("'{name}' is a built-in action; pick another name");
         return Err(raise(lua, message));
     }
-    let mut hooks = hooks(lua)?;
+    let mut hooks = hooks(lua);
     hooks.actions.retain(|a| a.name != name);
     hooks.actions.push(LuaAction { name, help, func });
     Ok(())
+}
+
+/// `dooit.widget`'s options
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WidgetOptions {
+    #[serde(default)]
+    on: Vec<String>,
+    every: Option<f64>,
 }
 
 /// `dooit.widget(name, fn, {on = {events}, every = secs})`: a bar widget
@@ -111,7 +124,7 @@ fn action(lua: &Lua, (name, func, help): (String, Function, Option<String>)) -> 
 /// `fn(options)` gets the entry's own settings and returns its text (`nil`
 /// for none). It runs once at startup, then after each event in `on` and
 /// every `every` seconds; with neither, after every key press.
-fn widget(lua: &Lua, (name, func, options): (String, Function, Option<Table>)) -> mlua::Result<()> {
+fn widget(lua: &Lua, (name, func, options): (String, Function, Value)) -> mlua::Result<()> {
     if name.trim().is_empty() {
         return Err(raise(lua, "a widget needs a name"));
     }
@@ -119,53 +132,19 @@ fn widget(lua: &Lua, (name, func, options): (String, Function, Option<Table>)) -
         let message = format!("'{name}' is a built-in widget type; pick another name");
         return Err(raise(lua, message));
     }
-    let mut on = Vec::new();
-    let mut every = None;
-    let options = options.map_or_else(|| lua.create_table(), Ok)?;
-    for pair in options.pairs::<Value, Value>() {
-        let (key, value) = pair?;
-        let key = key.as_string().map(|k| k.to_string_lossy());
-        match (key.as_deref(), value) {
-            (Some("on"), Value::Table(events)) => {
-                for event in events.sequence_values::<Value>() {
-                    let event = event?;
-                    let Some(text) = event.as_string().map(|e| e.to_string_lossy()) else {
-                        let message =
-                            format!("on: expected event names, got {}", event.type_name());
-                        return Err(raise(lua, message));
-                    };
-                    let Some(&known) = EVENTS.iter().find(|e| **e == text) else {
-                        let message = unknown_message("event", &text, EVENTS.iter().copied());
-                        return Err(raise(lua, format!("on: {message}")));
-                    };
-                    on.push(known);
-                }
-            }
-            (Some("on"), other) => {
-                let message = format!("on: expected a list of events, got {}", other.type_name());
-                return Err(raise(lua, message));
-            }
-            (Some("every"), Value::Integer(n)) => {
-                every = Some(interval(lua, "every", n as f64)?);
-            }
-            (Some("every"), Value::Number(n)) => every = Some(interval(lua, "every", n)?),
-            (Some("every"), other) => {
-                let message = format!("every: expected seconds, got {}", other.type_name());
-                return Err(raise(lua, message));
-            }
-            (key, _) => {
-                let key = key.unwrap_or("?");
-                let message = unknown_message("option", key, ["on", "every"]);
-                return Err(raise(lua, message));
-            }
-        }
-    }
-    let mut hooks = hooks(lua)?;
-    hooks.widgets.retain(|w| w.widget.name != name);
-    hooks.widgets.push(WidgetFunction {
-        widget: LuaWidget { name, on, every },
-        func,
-    });
+    let options: WidgetOptions = from_lua(lua, options)?;
+    let on = options.on.iter().map(|e| event(lua, "on: ", e));
+    let widget = LuaWidget {
+        name,
+        on: on.collect::<mlua::Result<_>>()?,
+        every: options
+            .every
+            .map(|secs| interval(lua, "every", secs))
+            .transpose()?,
+    };
+    let mut hooks = hooks(lua);
+    hooks.widgets.retain(|(w, _)| w.name != widget.name);
+    hooks.widgets.push((widget, func));
     Ok(())
 }
 
@@ -173,14 +152,14 @@ fn widget(lua: &Lua, (name, func, options): (String, Function, Option<Table>)) -
 /// while drawing; `nil` falls through to the TOML formatting. Defining a key
 /// again replaces it; `nil` for `fn` removes it.
 fn formatter(lua: &Lua, (key, func): (String, Option<Function>)) -> mlua::Result<()> {
-    let Some(&known) = FORMATTERS.iter().find(|k| **k == key) else {
+    if !FORMATTERS.contains(&key.as_str()) {
         let message = unknown_message("formatter", &key, FORMATTERS.iter().copied());
         return Err(raise(lua, message));
-    };
-    let mut hooks = hooks(lua)?;
+    }
+    let mut hooks = hooks(lua);
     match func {
-        Some(func) => hooks.formatters.insert(known, func),
-        None => hooks.formatters.remove(known),
+        Some(func) => hooks.formatters.insert(key, func),
+        None => hooks.formatters.remove(&key),
     };
     Ok(())
 }
@@ -188,7 +167,7 @@ fn formatter(lua: &Lua, (key, func): (String, Option<Function>)) -> mlua::Result
 /// `dooit.dashboard(fn)`: `fn(counts)` gives the dashboard's lines, run
 /// every time it's drawn; `nil` (returned, or for `fn`) uses `[dashboard]`
 fn dashboard(lua: &Lua, func: Option<Function>) -> mlua::Result<()> {
-    hooks(lua)?.dashboard = func;
+    hooks(lua).dashboard = func;
     Ok(())
 }
 
@@ -198,7 +177,7 @@ fn dashboard(lua: &Lua, func: Option<Function>) -> mlua::Result<()> {
 fn run(lua: &Lua, (command, callback): (String, Option<Function>)) -> mlua::Result<()> {
     let id = match callback {
         Some(callback) => {
-            let mut hooks = hooks(lua)?;
+            let mut hooks = hooks(lua);
             let id = hooks.next_job;
             hooks.next_job += 1;
             hooks.jobs.insert(id, callback);
@@ -212,7 +191,7 @@ fn run(lua: &Lua, (command, callback): (String, Option<Function>)) -> mlua::Resu
             id,
             command: command.clone(),
         };
-        app.commands.runner.start(command, vars, job);
+        app.runner.start(command, vars, job);
     })
 }
 
@@ -279,45 +258,30 @@ fn workspaces(lua: &Lua, (): ()) -> mlua::Result<Value> {
     )
 }
 
+/// `dooit.todos`'s filter
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Filter {
+    status: Option<Status>,
+    workspace: Option<Handle>,
+}
+
 /// `dooit.todos{status = ..., workspace = ...}`: every todo at any depth,
 /// in tree order; `workspace` keeps that workspace's own todos, `status`
 /// those with it (`"pending"` includes overdue ones, like `is_pending`)
-fn todos(lua: &Lua, filter: Option<Table>) -> mlua::Result<Value> {
-    let mut status = None;
-    let mut workspace = None;
-    if let Some(filter) = filter {
-        for pair in filter.pairs::<String, Value>() {
-            let (key, value) = pair?;
-            match key.as_str() {
-                "status" => {
-                    let name = value
-                        .as_string()
-                        .and_then(|s| s.to_str().ok().map(|s| s.to_string()));
-                    match name.as_deref() {
-                        Some(name) if STATUSES.contains(&name) => status = Some(name.to_string()),
-                        Some(name) => {
-                            let message = unknown_message("status", name, STATUSES.iter().copied());
-                            return Err(raise(lua, message));
-                        }
-                        None => return Err(raise(lua, "status: expected text")),
-                    }
-                }
-                "workspace" => match workspace_handle(&value) {
-                    Some(handle) => workspace = Some(handle),
-                    None => return Err(raise(lua, "workspace: expected a workspace")),
-                },
-                other => {
-                    let message = unknown_message("filter", other, ["status", "workspace"]);
-                    return Err(raise(lua, message));
-                }
-            }
-        }
+fn todos(lua: &Lua, filter: Value) -> mlua::Result<Value> {
+    let filter: Filter = from_lua(lua, filter)?;
+    if filter
+        .workspace
+        .is_some_and(|w| !matches!(w.node, Node::Workspace(_)))
+    {
+        return Err(raise(lua, "workspace: expected a workspace"));
     }
     let ids = with_app(lua, |app| {
         // a removed workspace has no todos
-        let workspace = match workspace {
+        let workspace = match filter.workspace {
             Some(handle) if !handle.live(&app.store) => return Vec::new(),
-            other => other.map(|w: WorkspaceHandle| w.id),
+            other => other.map(|w| w.node.id()),
         };
         let now = app.now();
         all_todos(&app.store, workspace)
@@ -326,10 +290,10 @@ fn todos(lua: &Lua, filter: Option<Table>) -> mlua::Result<Value> {
                 let Some(todo) = app.store.todo(id) else {
                     return false;
                 };
-                match status.as_deref() {
-                    Some("pending") => todo.pending,
-                    Some("completed") => !todo.pending,
-                    Some(_) => todo.status(now) == Status::Overdue,
+                match filter.status {
+                    Some(Status::Pending) => todo.pending,
+                    Some(Status::Completed) => !todo.pending,
+                    Some(Status::Overdue) => todo.status(now) == Status::Overdue,
                     None => true,
                 }
             })

@@ -49,8 +49,11 @@ pub struct Todo {
 }
 
 /// What a todo's status column shows
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::VariantNames)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::VariantNames, serde::Deserialize,
+)]
 #[strum(serialize_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
 pub enum Status {
     Pending,
     Completed,
@@ -545,7 +548,7 @@ impl TodoField {
 }
 
 /// One item in either tree
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Node {
     Workspace(Id),
     Todo(Id),

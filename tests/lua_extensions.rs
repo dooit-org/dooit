@@ -157,6 +157,23 @@ type = "greeting"
 }
 
 #[test]
+fn a_lua_widget_gets_its_options_as_plain_lua_values() {
+    let toml = r#"
+[[bar]]
+type = "probe"
+day = 2026-12-31
+list = [1, "a"]
+nested = { n = 2.5 }
+"#;
+    let lua = "dooit.widget('probe', function(o) \
+               return o.day .. ' ' .. #o.list .. o.list[2] .. ' ' .. o.nested.n \
+               .. ' ' .. tostring(getmetatable(o.list)) end)";
+    let mut app = started(toml, lua);
+    let buffer = screen(&mut app);
+    line_with(&buffer, "2026-12-31 2a 2.5 nil");
+}
+
+#[test]
 fn a_polled_widget_runs_at_startup_then_every_interval() {
     // dooit-extras' Custom(api, function=..., interval=5)
     let lua = "n = 0
@@ -307,11 +324,11 @@ fn widget_names_and_options_are_checked() {
     );
     assert_eq!(
         problems("", "dooit.widget('w', function() end, {evry = 5})"),
-        ["config.lua:1: unknown option 'evry', did you mean 'every'?"]
+        ["config.lua:1: unknown field `evry`, expected `on` or `every`"]
     );
     assert_eq!(
         problems("", "dooit.widget('w', function() end, {on = 'startup'})"),
-        ["config.lua:1: on: expected a list of events, got string"]
+        ["config.lua:1: on: invalid type: string, expected table"]
     );
 }
 
@@ -450,10 +467,7 @@ fn a_formatter_that_takes_too_long_is_stopped_and_dropped() {
     let lua = "calls = 0
                dooit.formatter('todo.due', function() calls = calls + 1; while true do end end)";
     let mut app = started("", lua);
-    app.lua
-        .as_ref()
-        .unwrap()
-        .set_time_limit(Duration::from_millis(50));
+    dooit::lua::set_time_limit(app.lua.as_ref().unwrap(), Duration::from_millis(50));
     select_a(&mut app);
     let buffer = screen(&mut app);
     assert!(line_with(&buffer, " a ").contains("2026-12-31"));

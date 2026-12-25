@@ -16,6 +16,7 @@ pub mod markup;
 pub mod notify;
 pub mod paths;
 pub mod runtime;
+pub mod schedule;
 pub mod search;
 pub mod shell;
 pub mod store;

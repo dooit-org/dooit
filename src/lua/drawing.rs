@@ -6,18 +6,18 @@
 //! quick; a call is stopped after `DRAW_TIME_LIMIT`, and a hook stopped that
 //! way isn't used again. Any failure falls back to the `config.toml` look
 //! for that draw, and its message is notified on the next tick, once per
-//! distinct message (drawing can't notify, see `Script::drawing_error`).
+//! distinct message (drawing can't notify; see `Hooks::drawing_errors`).
 
 use mlua::{Function, MultiValue, Value};
 
 use super::styled::to_markup;
-use super::values::{Arg, todo_field};
-use super::{TOO_LONG, error_message, lend_ref, to_lua};
+use super::values::{Arg, field};
+use super::{TOO_LONG, error_message, hooks, lend_ref, to_lua};
 use crate::app::App;
 use crate::dashboard::{Entry, Stats};
 use crate::format::TodoColumn;
 use crate::markup::Markup;
-use crate::store::{Todo, Workspace};
+use crate::store::{Node, Todo, Workspace};
 
 /// What `dooit.formatter` can format: `<model>.<column>`
 pub const FORMATTERS: &[&str] = &[
@@ -30,18 +30,6 @@ pub const FORMATTERS: &[&str] = &[
     "workspace.description",
 ];
 
-/// The formatter key of a todo column
-fn todo_key(column: TodoColumn) -> &'static str {
-    match column {
-        TodoColumn::Status => "todo.status",
-        TodoColumn::Description => "todo.description",
-        TodoColumn::Due => "todo.due",
-        TodoColumn::Urgency => "todo.urgency",
-        TodoColumn::Effort => "todo.effort",
-        TodoColumn::Recurrence => "todo.recurrence",
-    }
-}
-
 /// A todo's column as `config.lua`'s formatter gives it: `None` when there's
 /// no formatter, it returned `nil` or it failed (use the TOML formatting)
 ///
@@ -49,24 +37,32 @@ fn todo_key(column: TodoColumn) -> &'static str {
 /// `"pending"`, the description, `"2026-12-25 10:30:00"` or `nil`, a number,
 /// `"1w"` or `nil`) and the todo's handle.
 pub fn format_todo(app: &App, todo: &Todo, column: TodoColumn) -> Option<Markup> {
-    let key = todo_key(column);
-    let func = app.lua.as_ref()?.formatter(key)?;
-    let value = todo_field(app, todo.id, column.name()).unwrap_or(Arg::Nil);
-    let result = call(app, &func, vec![value, Arg::Todo(todo.id)]);
-    markup_or_report(app, Some(key), result)
+    format(app, &format!("todo.{}", column.name()), || {
+        let value = field(app, Node::Todo(todo.id), column.name());
+        vec![value.unwrap_or(Arg::Nil), Arg::Todo(todo.id)]
+    })
 }
 
 /// A workspace's description as `config.lua`'s `workspace.description`
 /// formatter gives it (`None`: use the TOML formatting)
 pub fn format_workspace(app: &App, workspace: &Workspace) -> Option<Markup> {
-    let key = "workspace.description";
-    let func = app.lua.as_ref()?.formatter(key)?;
-    let args = vec![
-        Arg::Text(workspace.description.clone()),
-        Arg::Workspace(workspace.id),
-    ];
-    let result = call(app, &func, args);
-    markup_or_report(app, Some(key), result)
+    format(app, "workspace.description", || {
+        let description = Arg::Text(workspace.description.clone());
+        vec![description, Arg::Workspace(workspace.id)]
+    })
+}
+
+/// Calls the formatter for `key` (one of `FORMATTERS`) with `args`, if
+/// there's one; its failure reported
+fn format(app: &App, key: &str, args: impl FnOnce() -> Vec<Arg>) -> Option<Markup> {
+    let func = hooks(app.lua.as_ref()?).formatters.get(key).cloned()?;
+    match call(app, &func, args()).and_then(to_markup) {
+        Ok(markup) => markup,
+        Err(message) => {
+            report(app, Some(key), message);
+            None
+        }
+    }
 }
 
 /// The dashboard as `config.lua`'s `dooit.dashboard` function gives it, run
@@ -79,7 +75,7 @@ pub fn format_workspace(app: &App, workspace: &Workspace) -> Option<Markup> {
 /// newlines keeps its shape, like a TOML multi-line entry. A single text is
 /// one line.
 pub fn dashboard(app: &App) -> Option<Vec<Entry>> {
-    let func = app.lua.as_ref()?.dashboard()?;
+    let func = hooks(app.lua.as_ref()?).dashboard.clone()?;
     let stats = Stats::count(&app.store, app.now());
     let count = |n: usize| Arg::Int(n as i64);
     let stats = Arg::Record(vec![
@@ -113,10 +109,10 @@ pub fn dashboard(app: &App) -> Option<Vec<Entry>> {
 
 /// Calls a drawing hook with the app lent read-only
 fn call(app: &App, func: &Function, args: Vec<Arg>) -> Result<Value, String> {
-    let Some(lua) = app.lua.as_ref().map(|s| s.lua()) else {
+    let Some(lua) = &app.lua else {
         return Ok(Value::Nil);
     };
-    lend_ref(&lua, app, |lua| {
+    lend_ref(lua, app, |lua| {
         let args = args
             .into_iter()
             .map(|arg| to_lua(lua, arg))
@@ -126,36 +122,27 @@ fn call(app: &App, func: &Function, args: Vec<Arg>) -> Result<Value, String> {
     .map_err(|e| error_message(&e))
 }
 
-/// A formatter's value as text, its failure reported
-fn markup_or_report(
-    app: &App,
-    formatter: Option<&str>,
-    result: Result<Value, String>,
-) -> Option<Markup> {
-    match result.and_then(to_markup) {
-        Ok(markup) => markup,
-        Err(message) => {
-            report(app, formatter, message);
-            None
-        }
-    }
-}
-
 /// Keeps a drawing hook's error for the next tick; a hook that took too long
 /// isn't called again
 fn report(app: &App, formatter: Option<&str>, message: String) {
-    let Some(script) = &app.lua else {
+    let Some(lua) = &app.lua else {
         return;
     };
+    let mut hooks = hooks(lua);
     let name = match formatter {
         Some(key) => format!("the {key} formatter"),
         None => "the dashboard".to_string(),
     };
     let message = if message.ends_with(TOO_LONG) {
-        script.drop_drawing_hook(formatter);
+        match formatter {
+            Some(key) => drop(hooks.formatters.remove(key)),
+            None => hooks.dashboard = None,
+        }
         format!("{name} in config.lua took too long, so dooit stopped using it")
     } else {
         format!("{name} failed: {message}")
     };
-    script.drawing_error(message);
+    if hooks.reported.insert(message.clone()) {
+        hooks.drawing_errors.push(message);
+    }
 }
