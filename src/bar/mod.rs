@@ -13,13 +13,14 @@
 //! name) never does.
 //!
 //! Widgets whose text comes from outside the bar (a shell command, run by
-//! `app::commands`; a Lua function, ticket 14) are `WidgetKind::External`:
-//! the bar shows whatever text was last stored in them.
+//! `app::commands`; a `dooit.widget` function, run by `app::lua`) are
+//! `WidgetKind::External`: the bar shows whatever text was last stored in
+//! them, so drawing never runs a command or Lua.
 
 pub mod platform;
 pub mod stopwatch;
 
-use chrono::NaiveDateTime;
+use chrono::{NaiveDateTime, TimeDelta};
 
 use crate::app::Mode;
 use crate::format::strftime;
@@ -141,6 +142,33 @@ pub enum Source {
     /// The first line of a shell command's output, every `every` seconds
     /// (run by `app::commands`)
     Command { run: String, every: u64 },
+    /// A `dooit.widget` function (run by `app::lua`), called with the
+    /// entry's own settings
+    Lua {
+        widget: LuaWidget,
+        /// The entry's settings other than the common ones (`type`, `width`,
+        /// `format`, `color`, `bg`, `bold`), as written
+        options: toml::Table,
+    },
+}
+
+/// A widget type `config.lua` defined with `dooit.widget(name, fn, opts)`
+///
+/// When its function runs: once at startup, then on each event in `on` and
+/// every `every`; with neither, after every key press.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LuaWidget {
+    pub name: String,
+    /// Event names (from `lua::EVENTS`)
+    pub on: Vec<&'static str>,
+    pub every: Option<TimeDelta>,
+}
+
+impl LuaWidget {
+    /// Runs only after key presses: neither events nor an interval
+    pub fn on_keys(&self) -> bool {
+        self.on.is_empty() && self.every.is_none()
+    }
 }
 
 /// What widgets read when drawn

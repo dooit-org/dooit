@@ -2,8 +2,10 @@
 //!
 //! The one place that turns a todo's or workspace's fields into styled cell
 //! text, following the `[todo.*]` and `[workspace.description]` settings
-//! (`options`). Lua formatters (ticket 14) will hook in here so every pane
-//! picks them up.
+//! (`options`). `config.lua`'s formatters (`dooit.formatter`) are tried
+//! first here, so every pane picks them up; one returning `nil` (or failing)
+//! falls through to the TOML formatting. A Lua formatter's text replaces
+//! the TOML look of that cell entirely.
 
 mod description;
 mod options;
@@ -14,10 +16,15 @@ pub use options::{
     UrgencyFormat,
 };
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use chrono::{Datelike, NaiveDateTime, TimeDelta, Timelike};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
+use crate::app::App;
+use crate::lua::drawing;
 use crate::markup::{Markup, TextStyle};
 use crate::store::{Id, Status, Store, Todo, Workspace};
 use crate::theme::Theme;
@@ -69,13 +76,46 @@ pub const DEFAULT_TODO_LAYOUT: [TodoColumn; 4] = [
 
 /// Formats cells with the column settings and theme in effect
 ///
-/// Built for each draw from `App`'s fields; Lua formatters (ticket 14) will
-/// be tried here first, falling back to these.
+/// Built for each draw (`for_app`); `config.lua`'s formatters are tried
+/// first, falling back to the settings.
 pub struct Formatter<'a> {
     pub theme: &'a Theme,
     pub formats: &'a Formats,
     pub store: &'a Store,
     pub now: NaiveDateTime,
+    /// The app, for `config.lua`'s formatters; `None` formats with the
+    /// settings only
+    app: Option<&'a App>,
+    /// What the Lua formatters gave in this draw (columns are sized and
+    /// then drawn, so each cell is asked for twice)
+    from_lua: RefCell<HashMap<(Id, TodoColumn), Option<Markup>>>,
+}
+
+impl<'a> Formatter<'a> {
+    /// Formatting with these settings only, no Lua
+    pub fn new(
+        theme: &'a Theme,
+        formats: &'a Formats,
+        store: &'a Store,
+        now: NaiveDateTime,
+    ) -> Self {
+        Formatter {
+            theme,
+            formats,
+            store,
+            now,
+            app: None,
+            from_lua: RefCell::default(),
+        }
+    }
+
+    /// The app's settings and theme, and its `config.lua` formatters
+    pub fn for_app(app: &'a App) -> Self {
+        Formatter {
+            app: Some(app),
+            ..Formatter::new(&app.theme, &app.formats, &app.store, app.now())
+        }
+    }
 }
 
 impl Formatter<'_> {
@@ -84,8 +124,32 @@ impl Formatter<'_> {
         self.todo_markup(todo, column).line(self.theme)
     }
 
-    /// A column's value before colours are looked up
+    /// A column's value before colours are looked up: the Lua formatter's,
+    /// or else the settings'
     pub fn todo_markup(&self, todo: &Todo, column: TodoColumn) -> Markup {
+        match self.lua_markup(todo, column) {
+            Some(markup) => markup,
+            None => self.toml_markup(todo, column),
+        }
+    }
+
+    /// The Lua formatter's text for a cell, asked for once per draw
+    fn lua_markup(&self, todo: &Todo, column: TodoColumn) -> Option<Markup> {
+        let app = self.app?;
+        if !drawing::formats_todo_column(app, column) {
+            return None;
+        }
+        let key = (todo.id, column);
+        if let Some(known) = self.from_lua.borrow().get(&key) {
+            return known.clone();
+        }
+        let markup = drawing::format_todo(app, todo, column);
+        self.from_lua.borrow_mut().insert(key, markup.clone());
+        markup
+    }
+
+    /// A column's value as the settings format it
+    fn toml_markup(&self, todo: &Todo, column: TodoColumn) -> Markup {
         let formats = self.formats;
         match column {
             TodoColumn::Status => styled(match todo.status(self.now) {
@@ -124,6 +188,12 @@ impl Formatter<'_> {
 
     /// A workspace's description column
     pub fn workspace_description(&self, workspace: &Workspace) -> Line<'static> {
+        if let Some(markup) = self
+            .app
+            .and_then(|app| drawing::format_workspace(app, workspace))
+        {
+            return markup.line(self.theme);
+        }
         self.formats
             .workspace_description
             .render(&workspace.description, false, || {
@@ -325,12 +395,7 @@ mod tests {
     }
 
     fn formatter<'a>(theme: &'a Theme, formats: &'a Formats, store: &'a Store) -> Formatter<'a> {
-        Formatter {
-            theme,
-            formats,
-            store,
-            now: now(),
-        }
+        Formatter::new(theme, formats, store, now())
     }
 
     fn todo_cell(_: &Theme, todo: &Todo, column: TodoColumn, _: NaiveDateTime) -> Line<'static> {

@@ -5,7 +5,9 @@
 //! `background3`), no title, no padding, text in Textual's default foreground,
 //! the whole thing centred vertically (top-aligned and cut at the bottom when
 //! it's too tall). Each entry is a block whose lines share a left edge (see
-//! `crate::dashboard`); `align` places each block across the pane.
+//! `crate::dashboard`); `align` places each block across the pane. A
+//! `dooit.dashboard` function in `config.lua` gives the entries instead of
+//! `[dashboard] lines` (`lua::drawing::dashboard`), laid out the same way.
 
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
@@ -36,7 +38,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
         return;
     }
 
-    let entries = app.dashboard.entries(&app.store, app.now());
+    // config.lua's dashboard, re-run on every draw, or else `[dashboard]`
+    let entries = crate::lua::drawing::dashboard(app)
+        .unwrap_or_else(|| app.dashboard.entries(&app.store, app.now()));
     let lines = layout(&entries, theme, inner.width as usize, app.dashboard.align);
     let spare = (inner.height as usize).saturating_sub(lines.len());
     let top = inner.y + (spare / 2) as u16;

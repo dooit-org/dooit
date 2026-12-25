@@ -68,25 +68,26 @@ pub fn draw_workspaces(frame: &mut Frame, area: Rect, app: &mut App, focused: bo
     let rows = app.workspace_rows();
     app.workspace_tree.fix(&rows);
 
-    let formatter = Formatter {
-        theme: &app.theme,
-        formats: &app.formats,
-        store: &app.store,
-        now: app.now(),
-    };
-    let editing = app.editing.as_ref();
-    let cells = |row: &Row| workspace_cells(&formatter, row, editing);
-    draw_tree(
-        frame,
-        area,
-        &app.theme,
-        &app.appearance,
-        "Workspaces",
-        focused,
-        &rows,
-        &mut app.workspace_tree,
-        cells,
-    );
+    // a copy to scroll, so the formatters can read the app (and its cursor)
+    let mut state = app.workspace_tree.clone();
+    {
+        let app = &*app;
+        let formatter = Formatter::for_app(app);
+        let editing = app.editing.as_ref();
+        let cells = |row: &Row| workspace_cells(&formatter, row, editing);
+        draw_tree(
+            frame,
+            area,
+            &app.theme,
+            &app.appearance,
+            "Workspaces",
+            focused,
+            &rows,
+            &mut state,
+            cells,
+        );
+    }
+    app.workspace_tree = state;
 }
 
 fn workspace_cells(formatter: &Formatter, row: &Row, editing: Option<&Editing>) -> Vec<Cell> {
@@ -126,34 +127,34 @@ pub fn draw_right(frame: &mut Frame, area: Rect, app: &mut App) {
 
 pub fn draw_todos(frame: &mut Frame, area: Rect, app: &mut App, workspace: Id, focused: bool) {
     let rows = app.todo_rows();
-    let now = app.now();
     let state = app.todo_trees.entry(workspace).or_default();
     state.fix(&rows);
 
-    let columns = TodoColumns {
-        formatter: Formatter {
-            theme: &app.theme,
-            formats: &app.formats,
-            store: &app.store,
-            now,
-        },
-        layout: &app.todo_layout,
-        editing: app.editing.as_ref(),
-        widths: Vec::new(),
+    // a copy to scroll, so the formatters can read the app (and its cursor)
+    let mut state = state.clone();
+    {
+        let app = &*app;
+        let columns = TodoColumns {
+            formatter: Formatter::for_app(app),
+            layout: &app.todo_layout,
+            editing: app.editing.as_ref(),
+            widths: Vec::new(),
+        }
+        .sized_for(&rows);
+        let cells = |row: &Row| columns.cells(row);
+        draw_tree(
+            frame,
+            area,
+            &app.theme,
+            &app.appearance,
+            "Todos",
+            focused,
+            &rows,
+            &mut state,
+            cells,
+        );
     }
-    .sized_for(&rows);
-    let cells = |row: &Row| columns.cells(row);
-    draw_tree(
-        frame,
-        area,
-        &app.theme,
-        &app.appearance,
-        "Todos",
-        focused,
-        &rows,
-        state,
-        cells,
-    );
+    app.todo_trees.insert(workspace, state);
 }
 
 /// The todo pane's columns, sized for the rows being shown

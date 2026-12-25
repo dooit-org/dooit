@@ -6,7 +6,7 @@
 //!
 //! The order with a `config.lua`: the TOML settings (`apply_settings`), then
 //! the Lua, then what may name things the Lua defines (`apply_bindings`:
-//! `[keys]` can bind Lua actions, ticket 14's `[[bar]]` Lua widgets).
+//! `[keys]` can bind Lua actions, `[[bar]]` can use Lua widget types).
 
 use super::{Config, Problems, bar, keys};
 use crate::app::App;
@@ -55,7 +55,8 @@ pub fn apply_bindings(app: &mut App, config: &Config, problems: &mut Problems) {
 /// (none written, or every entry rejected). After the keys: tickers bind
 /// theirs only where `[keys]` left room.
 pub fn apply_bar(app: &mut App, config: &Config, problems: &mut Problems) {
-    let (widgets, ticker_keys) = bar::build(&config.bar_entries(), problems);
+    let lua_widgets = app.lua.as_ref().map(|s| s.widgets()).unwrap_or_default();
+    let (widgets, ticker_keys) = bar::build(&config.bar_entries(), &lua_widgets, problems);
     app.bar = if widgets.is_empty() {
         default_bar()
     } else {

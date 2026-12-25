@@ -1,19 +1,21 @@
 //! The `dooit` table: what `config.lua` can call
 //!
-//! Registering (`on`, `every`, `action`) writes to the state's `Hooks`;
-//! reading (`current_todo`, `todos`, `mode`, `theme`, ...) and doing
-//! (`notify`, `run`) go through the lent app. Ticket 14 adds `widget`,
-//! `formatter` and `dashboard` here.
+//! Registering (`on`, `every`, `action`, `widget`, `formatter`,
+//! `dashboard`) writes to the state's `Hooks`; reading (`current_todo`,
+//! `todos`, `mode`, `theme`, ...) and doing (`notify`, `run`) go through the
+//! lent app. `styled` and `markup` make styled text (`styled`).
 
 use chrono::TimeDelta;
 use mlua::{Function, Lua, Table, Value};
 use ratatui::style::Color;
 
+use super::drawing::FORMATTERS;
 use super::events::EVENTS;
 use super::handles::{to_lua, workspace_id};
 use super::values::{Arg, all_todos};
-use super::{Hooks, LuaAction, Timer, raise, with_app, with_app_mut};
+use super::{Hooks, LuaAction, Timer, WidgetFunction, raise, styled, with_app, with_app_mut};
 use crate::app::{ACTIONS, Job, RUN_ACTION};
+use crate::bar::{LuaWidget, WIDGET_TYPES};
 use crate::config::keys::UNBIND;
 use crate::config::problems::unknown_message;
 use crate::notify::Level;
@@ -32,6 +34,11 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     dooit.set("on", lua.create_function(on)?)?;
     dooit.set("every", lua.create_function(every)?)?;
     dooit.set("action", lua.create_function(action)?)?;
+    dooit.set("widget", lua.create_function(widget)?)?;
+    dooit.set("formatter", lua.create_function(formatter)?)?;
+    dooit.set("dashboard", lua.create_function(dashboard)?)?;
+    dooit.set("styled", lua.create_function(styled::styled)?)?;
+    dooit.set("markup", lua.create_function(styled::markup)?)?;
     dooit.set("run", lua.create_function(run)?)?;
     dooit.set("notify", lua.create_function(notify)?)?;
     dooit.set("mode", lua.create_function(mode)?)?;
@@ -58,18 +65,20 @@ fn on(lua: &Lua, (event, func): (String, Function)) -> mlua::Result<()> {
     Ok(())
 }
 
-/// `dooit.every(secs, fn)`: first after `secs`, then every `secs`
-fn every(lua: &Lua, (secs, func): (f64, Function)) -> mlua::Result<()> {
+/// An interval in seconds, at least `SHORTEST_EVERY`; `what` names the
+/// caller in errors
+fn interval(lua: &Lua, what: &str, secs: f64) -> mlua::Result<TimeDelta> {
     if !secs.is_finite() || secs < SHORTEST_EVERY {
-        let message = format!("dooit.every needs at least {SHORTEST_EVERY} seconds, got {secs}");
+        let message = format!("{what} needs at least {SHORTEST_EVERY} seconds, got {secs}");
         return Err(raise(lua, message));
     }
-    let Some(every) = TimeDelta::try_milliseconds((secs * 1000.0).round() as i64) else {
-        return Err(raise(
-            lua,
-            format!("dooit.every: {secs} seconds is too long"),
-        ));
-    };
+    TimeDelta::try_milliseconds((secs * 1000.0).round() as i64)
+        .ok_or_else(|| raise(lua, format!("{what}: {secs} seconds is too long")))
+}
+
+/// `dooit.every(secs, fn)`: first after `secs`, then every `secs`
+fn every(lua: &Lua, (secs, func): (f64, Function)) -> mlua::Result<()> {
+    let every = interval(lua, "dooit.every", secs)?;
     let now = with_app(lua, |app| app.ticker_now())?;
     hooks(lua)?.timers.push(Timer {
         every,
@@ -93,6 +102,93 @@ fn action(lua: &Lua, (name, func, help): (String, Function, Option<String>)) -> 
     let mut hooks = hooks(lua)?;
     hooks.actions.retain(|a| a.name != name);
     hooks.actions.push(LuaAction { name, help, func });
+    Ok(())
+}
+
+/// `dooit.widget(name, fn, {on = {events}, every = secs})`: a bar widget
+/// type for `[[bar]]`'s `type`; defining a name again replaces it
+///
+/// `fn(options)` gets the entry's own settings and returns its text (`nil`
+/// for none). It runs once at startup, then after each event in `on` and
+/// every `every` seconds; with neither, after every key press.
+fn widget(lua: &Lua, (name, func, options): (String, Function, Option<Table>)) -> mlua::Result<()> {
+    if name.trim().is_empty() {
+        return Err(raise(lua, "a widget needs a name"));
+    }
+    if WIDGET_TYPES.contains(&name.as_str()) {
+        let message = format!("'{name}' is a built-in widget type; pick another name");
+        return Err(raise(lua, message));
+    }
+    let mut on = Vec::new();
+    let mut every = None;
+    let options = options.map_or_else(|| lua.create_table(), Ok)?;
+    for pair in options.pairs::<Value, Value>() {
+        let (key, value) = pair?;
+        let key = key.as_string().map(|k| k.to_string_lossy());
+        match (key.as_deref(), value) {
+            (Some("on"), Value::Table(events)) => {
+                for event in events.sequence_values::<Value>() {
+                    let event = event?;
+                    let Some(text) = event.as_string().map(|e| e.to_string_lossy()) else {
+                        let message =
+                            format!("on: expected event names, got {}", event.type_name());
+                        return Err(raise(lua, message));
+                    };
+                    let Some(&known) = EVENTS.iter().find(|e| **e == text) else {
+                        let message = unknown_message("event", &text, EVENTS.iter().copied());
+                        return Err(raise(lua, format!("on: {message}")));
+                    };
+                    on.push(known);
+                }
+            }
+            (Some("on"), other) => {
+                let message = format!("on: expected a list of events, got {}", other.type_name());
+                return Err(raise(lua, message));
+            }
+            (Some("every"), Value::Integer(n)) => {
+                every = Some(interval(lua, "every", n as f64)?);
+            }
+            (Some("every"), Value::Number(n)) => every = Some(interval(lua, "every", n)?),
+            (Some("every"), other) => {
+                let message = format!("every: expected seconds, got {}", other.type_name());
+                return Err(raise(lua, message));
+            }
+            (key, _) => {
+                let key = key.unwrap_or("?");
+                let message = unknown_message("option", key, ["on", "every"]);
+                return Err(raise(lua, message));
+            }
+        }
+    }
+    let mut hooks = hooks(lua)?;
+    hooks.widgets.retain(|w| w.widget.name != name);
+    hooks.widgets.push(WidgetFunction {
+        widget: LuaWidget { name, on, every },
+        func,
+    });
+    Ok(())
+}
+
+/// `dooit.formatter("todo.due", fn)`: `fn(value, item)` formats that column
+/// while drawing; `nil` falls through to the TOML formatting. Defining a key
+/// again replaces it; `nil` for `fn` removes it.
+fn formatter(lua: &Lua, (key, func): (String, Option<Function>)) -> mlua::Result<()> {
+    let Some(&known) = FORMATTERS.iter().find(|k| **k == key) else {
+        let message = unknown_message("formatter", &key, FORMATTERS.iter().copied());
+        return Err(raise(lua, message));
+    };
+    let mut hooks = hooks(lua)?;
+    match func {
+        Some(func) => hooks.formatters.insert(known, func),
+        None => hooks.formatters.remove(known),
+    };
+    Ok(())
+}
+
+/// `dooit.dashboard(fn)`: `fn(counts)` gives the dashboard's lines, run
+/// every time it's drawn; `nil` (returned, or for `fn`) uses `[dashboard]`
+fn dashboard(lua: &Lua, func: Option<Function>) -> mlua::Result<()> {
+    hooks(lua)?.dashboard = func;
     Ok(())
 }
 

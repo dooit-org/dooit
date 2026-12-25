@@ -154,6 +154,8 @@ pub struct App {
     pub lua_queue: VecDeque<LuaCall>,
     /// The selection and mode Lua last saw, to notice changes
     lua_seen: lua::Seen,
+    /// When each Lua bar widget runs next
+    widget_runs: lua::WidgetRuns,
     pub should_quit: bool,
     pub username: String,
     /// Fixed time for tests; the real clock otherwise
@@ -191,6 +193,7 @@ impl App {
             lua: None,
             lua_queue: VecDeque::new(),
             lua_seen: lua::Seen::default(),
+            widget_runs: lua::WidgetRuns::default(),
             should_quit: false,
             username: username(),
             fixed_now: None,
@@ -340,9 +343,10 @@ impl App {
     }
 
     /// Handles one key press, by its dooit name, then runs the Lua it set
-    /// off
+    /// off (and the Lua widgets that catch up after every key)
     pub fn handle_key(&mut self, key: &str) {
         self.key(key);
+        self.queue_key_widgets();
         self.run_lua();
     }
 

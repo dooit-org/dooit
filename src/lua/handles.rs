@@ -49,6 +49,32 @@ pub fn to_lua(lua: &Lua, arg: Arg) -> mlua::Result<Value> {
     })
 }
 
+/// A setting from `config.toml` as a Lua value (a Lua widget's options);
+/// dates become text
+pub fn toml_to_lua(lua: &Lua, value: &toml::Value) -> mlua::Result<Value> {
+    Ok(match value {
+        toml::Value::String(text) => Value::String(lua.create_string(text)?),
+        toml::Value::Integer(n) => Value::Integer(*n),
+        toml::Value::Float(n) => Value::Number(*n),
+        toml::Value::Boolean(b) => Value::Boolean(*b),
+        toml::Value::Datetime(d) => Value::String(lua.create_string(d.to_string())?),
+        toml::Value::Array(items) => {
+            let table = lua.create_table_with_capacity(items.len(), 0)?;
+            for item in items {
+                table.raw_push(toml_to_lua(lua, item)?)?;
+            }
+            Value::Table(table)
+        }
+        toml::Value::Table(fields) => {
+            let table = lua.create_table_with_capacity(0, fields.len())?;
+            for (key, value) in fields {
+                table.raw_set(key.as_str(), toml_to_lua(lua, value)?)?;
+            }
+            Value::Table(table)
+        }
+    })
+}
+
 /// `item.<key>`, or an error naming the closest field
 fn read_field(
     lua: &Lua,

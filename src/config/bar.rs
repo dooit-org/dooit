@@ -2,16 +2,16 @@
 //!
 //! The schema has already checked every setting, so building can't fail on a
 //! value; what's left for here is what the schema can't know: whether a type
-//! exists (`config.lua` may define more, ticket 14) and whether the ticker's
-//! keys are free.
+//! exists (`config.lua` may define more with `dooit.widget`) and whether the
+//! ticker's keys are free.
 
 use toml::{Table, Value};
 
 use super::{Config, Problems};
 use crate::app::Mode;
 use crate::bar::{
-    BarWidget, DEFAULT_DATE_FORMAT, DEFAULT_TIME_FORMAT, External, ModeLook, POWERLINE_GLYPHS,
-    PlatformInfo, Source, WIDGET_TYPES, WidgetKind, Width,
+    BarWidget, DEFAULT_DATE_FORMAT, DEFAULT_TIME_FORMAT, External, LuaWidget, ModeLook,
+    POWERLINE_GLYPHS, PlatformInfo, Source, WIDGET_TYPES, WidgetKind, Width,
 };
 use crate::keys::{Binding, KeyMap, parse_sequence};
 use crate::markup::{Markup, TextStyle};
@@ -70,16 +70,34 @@ impl Config {
     }
 }
 
-/// The widgets the entries describe, and the keys their tickers bind
+/// Settings every widget takes; the rest of a Lua widget's entry is its
+/// function's options
+const COMMON: &[&str] = &["type", "width", "format", "color", "bg", "bold"];
+
+/// The widgets the entries describe, and the keys their tickers bind;
+/// `lua_widgets` are the types `config.lua` defined
 ///
 /// An unknown type is reported and skipped.
-pub fn build(entries: &[BarEntry], problems: &mut Problems) -> (Vec<BarWidget>, Vec<TickerKey>) {
+pub fn build(
+    entries: &[BarEntry],
+    lua_widgets: &[LuaWidget],
+    problems: &mut Problems,
+) -> (Vec<BarWidget>, Vec<TickerKey>) {
     let mut widgets = Vec::new();
     let mut keys = Vec::new();
     for entry in entries {
         let kind_name = entry.text("type").unwrap_or_default();
-        let Some(kind) = kind(entry, kind_name, &mut keys) else {
-            problems.unknown(&entry.path("type"), kind_name, WIDGET_TYPES.iter().copied());
+        let lua_widget = lua_widgets.iter().find(|w| w.name == kind_name);
+        let kind = match lua_widget {
+            Some(widget) => Some(lua_kind(entry, widget)),
+            None => kind(entry, kind_name, &mut keys),
+        };
+        let Some(kind) = kind else {
+            let names = WIDGET_TYPES
+                .iter()
+                .copied()
+                .chain(lua_widgets.iter().map(|w| w.name.as_str()));
+            problems.unknown(&entry.path("type"), kind_name, names.collect::<Vec<_>>());
             continue;
         };
         let mut widget = BarWidget::new(kind);
@@ -181,6 +199,23 @@ fn kind(entry: &BarEntry, name: &str, keys: &mut Vec<TickerKey>) -> Option<Widge
             text: Markup::default(),
         }),
         _ => return None,
+    })
+}
+
+/// A `dooit.widget` type: its function gets the entry's own settings
+fn lua_kind(entry: &BarEntry, widget: &LuaWidget) -> WidgetKind {
+    let options = entry
+        .table
+        .iter()
+        .filter(|(key, _)| !COMMON.contains(&key.as_str()))
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
+    WidgetKind::External(External {
+        source: Source::Lua {
+            widget: widget.clone(),
+            options,
+        },
+        text: Markup::default(),
     })
 }
 

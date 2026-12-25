@@ -22,25 +22,37 @@
 //! - Changes from Lua go through the same `App` methods as keys, which queue
 //!   their events; `run_lua` keeps draining the queue (at most `MAX_ROUNDS`
 //!   rounds, so handlers that set each other off stop).
-//! - What Lua registers (handlers, timers, actions, `dooit.run` callbacks)
-//!   lives in the Lua state's app data (`Hooks`), not on `App`.
-//! - Code that only has `&App` (drawing; ticket 14's formatters) lends it
-//!   with `lend_ref`: reads work, change methods raise an error.
+//! - What Lua registers (handlers, timers, actions, `dooit.run` callbacks,
+//!   widgets, formatters, the dashboard) lives in the Lua state's app data
+//!   (`Hooks`), not on `App`.
+//! - Code that only has `&App` (drawing: formatters and the dashboard, see
+//!   `drawing`) lends it with `lend_ref`: reads work, change methods raise an
+//!   error. Such code can't notify either, so its errors wait in `Hooks`
+//!   until `run_lua` (on the next tick) shows them.
+//! - Bar widgets don't run while drawing: `run_lua` calls their functions
+//!   (at startup, on their events, every so often, or after key presses)
+//!   and stores the text in the widget, so drawing stays cheap and has no
+//!   side effects.
 //!
 //! Errors never stop dooit: a load error is a startup problem, a callback
 //! error an error notification. A call running longer than
-//! `TIME_LIMIT` (see `Script::set_time_limit`) is stopped with an error.
+//! `TIME_LIMIT` (see `Script::set_time_limit`; `DRAW_TIME_LIMIT` while
+//! drawing) is stopped with an error.
 
 mod api;
+pub mod drawing;
 pub mod events;
 mod handles;
+pub mod styled;
 pub mod values;
 
+pub use drawing::FORMATTERS;
 pub use events::{EVENTS, Event};
-pub use handles::{TodoHandle, WorkspaceHandle, to_lua};
+pub use handles::{TodoHandle, WorkspaceHandle, to_lua, toml_to_lua};
+pub use styled::{Styled, to_markup};
 pub use values::Arg;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -48,6 +60,7 @@ use chrono::{NaiveDateTime, TimeDelta};
 use mlua::{AnyUserData, Function, HookTriggers, Lua, VmState};
 
 use crate::app::App;
+use crate::bar::LuaWidget;
 use crate::notify::Notice;
 
 /// Where the lent app sits in the Lua registry during a call
@@ -55,6 +68,13 @@ const APP_KEY: &str = "dooit.app";
 
 /// How long one Lua call may run before it's stopped
 pub const TIME_LIMIT: Duration = Duration::from_secs(5);
+
+/// How long one call made while drawing (a formatter, the dashboard) may
+/// run: the screen waits for it
+pub const DRAW_TIME_LIMIT: Duration = Duration::from_secs(1);
+
+/// The error of a call stopped by the time limit
+pub const TOO_LONG: &str = "took too long, so dooit stopped it";
 
 /// How often (in Lua instructions) a running call checks the time limit
 const CHECK_EVERY: u32 = 10_000;
@@ -100,6 +120,23 @@ pub(crate) struct Hooks {
     /// `dooit.run` callbacks waiting for their command
     jobs: HashMap<u64, Function>,
     next_job: u64,
+    /// `dooit.widget`, by name
+    widgets: Vec<WidgetFunction>,
+    /// `dooit.formatter`, by key (one of `FORMATTERS`)
+    formatters: HashMap<&'static str, Function>,
+    /// `dooit.dashboard`
+    dashboard: Option<Function>,
+    /// Errors from calls made while drawing, waiting to be notified
+    drawing_errors: Vec<String>,
+    /// Every drawing error notified so far: each is shown once, not on
+    /// every draw
+    reported: HashSet<String>,
+}
+
+/// `dooit.widget(name, fn, opts)`
+struct WidgetFunction {
+    widget: LuaWidget,
+    func: Function,
 }
 
 /// `dooit.every(secs, fn)`
@@ -150,7 +187,7 @@ impl Script {
                     .and_then(|d| d.at)
                     .is_some_and(|deadline| Instant::now() > deadline);
                 if late {
-                    Err(mlua::Error::runtime("took too long, so dooit stopped it"))
+                    Err(mlua::Error::runtime(TOO_LONG))
                 } else {
                     Ok(VmState::Continue)
                 }
@@ -246,6 +283,53 @@ impl Script {
         self.hooks_mut().jobs.remove(&id)
     }
 
+    /// The widget types `dooit.widget` defined, in order
+    pub fn widgets(&self) -> Vec<LuaWidget> {
+        let hooks = self.hooks();
+        hooks.widgets.iter().map(|w| w.widget.clone()).collect()
+    }
+
+    pub(crate) fn widget_function(&self, name: &str) -> Option<Function> {
+        let hooks = self.hooks();
+        let widget = hooks.widgets.iter().find(|w| w.widget.name == name)?;
+        Some(widget.func.clone())
+    }
+
+    /// The formatter for `key` (one of `FORMATTERS`), if one is defined
+    pub(crate) fn formatter(&self, key: &str) -> Option<Function> {
+        self.hooks().formatters.get(key).cloned()
+    }
+
+    pub(crate) fn dashboard(&self) -> Option<Function> {
+        self.hooks().dashboard.clone()
+    }
+
+    /// Stops using a drawing hook that took too long: a formatter (by key) or
+    /// the dashboard (`None`)
+    pub(crate) fn drop_drawing_hook(&self, formatter: Option<&str>) {
+        let mut hooks = self.hooks_mut();
+        match formatter {
+            Some(key) => {
+                hooks.formatters.remove(key);
+            }
+            None => hooks.dashboard = None,
+        }
+    }
+
+    /// Keeps an error from a call made while drawing, to be notified on the
+    /// next tick; one notified before is dropped
+    pub(crate) fn drawing_error(&self, message: String) {
+        let mut hooks = self.hooks_mut();
+        if hooks.reported.insert(message.clone()) {
+            hooks.drawing_errors.push(message);
+        }
+    }
+
+    /// The drawing errors not notified yet
+    pub(crate) fn take_drawing_errors(&self) -> Vec<String> {
+        std::mem::take(&mut self.hooks_mut().drawing_errors)
+    }
+
     /// Changes how long one call may run (`TIME_LIMIT` by default)
     pub fn set_time_limit(&self, limit: Duration) {
         if let Some(mut deadline) = self.lua.app_data_mut::<Deadline>() {
@@ -271,15 +355,14 @@ pub(crate) fn lend<R>(
     })
 }
 
-/// `lend` for code that only has `&App`: handle reads work, changes raise
-/// an error (ticket 14: formatters and widgets run while drawing)
-#[allow(dead_code)]
+/// `lend` for code that only has `&App`, while drawing: handle reads work,
+/// changes raise an error, and the time limit is at most `DRAW_TIME_LIMIT`
 pub(crate) fn lend_ref<R>(
     lua: &Lua,
     app: &App,
     f: impl FnOnce(&Lua) -> mlua::Result<R>,
 ) -> mlua::Result<R> {
-    with_deadline(lua, || {
+    with_deadline_at_most(lua, DRAW_TIME_LIMIT, || {
         lua.scope(|scope| {
             let lent = scope.create_any_userdata_ref(app)?;
             lua.set_named_registry_value(APP_KEY, &lent)?;
@@ -292,8 +375,13 @@ pub(crate) fn lend_ref<R>(
 
 /// Runs `f` with the time limit armed
 fn with_deadline<R>(lua: &Lua, f: impl FnOnce() -> R) -> R {
+    with_deadline_at_most(lua, Duration::MAX, f)
+}
+
+/// Runs `f` with the time limit armed, `most` at the longest
+fn with_deadline_at_most<R>(lua: &Lua, most: Duration, f: impl FnOnce() -> R) -> R {
     if let Some(mut deadline) = lua.app_data_mut::<Deadline>() {
-        deadline.at = Some(Instant::now() + deadline.limit);
+        deadline.at = Some(Instant::now() + deadline.limit.min(most));
     }
     let result = f();
     if let Some(mut deadline) = lua.app_data_mut::<Deadline>() {
