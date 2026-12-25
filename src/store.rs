@@ -442,6 +442,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn status_is_derived_like_python() {
+        let now = decode_datetime("2026-12-25 10:30:00.000000").unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        let ws = store.add_workspace(None, "w").unwrap();
+        let id = store.add_todo(TodoParent::Workspace(ws), "t").unwrap();
+        let mut todo = store.todo(id).unwrap().clone();
+
+        assert_eq!(todo.status(now), Status::Pending);
+        todo.due = Some(now + TimeDelta::minutes(1));
+        assert_eq!(todo.status(now), Status::Pending);
+        todo.due = Some(now - TimeDelta::minutes(1));
+        assert_eq!(todo.status(now), Status::Overdue);
+        // completed wins over overdue
+        todo.pending = false;
+        assert_eq!(todo.status(now), Status::Completed);
+    }
+
+    #[test]
     fn datetimes_round_trip_in_sqlalchemy_format() {
         let dt = decode_datetime("2025-08-19 12:22:53.181727").unwrap();
         assert_eq!(encode_datetime(dt), "2025-08-19 12:22:53.181727");

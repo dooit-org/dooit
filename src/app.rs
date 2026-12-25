@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use chrono::{Local, NaiveDateTime};
 
+use crate::format::{DEFAULT_TODO_LAYOUT, TodoColumn};
 use crate::keys::{KeyMap, Lookup, default_keymap};
 use crate::store::{Id, Store};
 use crate::theme::Theme;
@@ -58,6 +59,10 @@ pub struct App {
     pub theme: Theme,
     pub keys: KeyMap,
     pub settings: Settings,
+    /// The todo pane's columns, in order
+    pub todo_layout: Vec<TodoColumn>,
+    /// What the right pane shows while no workspace is highlighted
+    pub dashboard: Vec<String>,
     pub mode: Mode,
     pub focus: Focus,
     pub expanded: Expanded,
@@ -77,6 +82,8 @@ impl App {
             theme: Theme::default(),
             keys: default_keymap(),
             settings: Settings::default(),
+            todo_layout: DEFAULT_TODO_LAYOUT.to_vec(),
+            dashboard: DEFAULT_DASHBOARD.iter().map(|l| l.to_string()).collect(),
             mode: Mode::Normal,
             focus: Focus::Workspaces,
             expanded: Expanded::default(),
@@ -188,6 +195,13 @@ impl App {
     }
 }
 
+/// The Python default `[dashboard] lines`
+pub const DEFAULT_DASHBOARD: [&str; 3] = [
+    "Welcome to Dooit!",
+    "",
+    "If you're stuck, press '?' for help.",
+];
+
 /// Every action a key can run, with the help text the help screen shows
 pub const ACTIONS: &[(&str, &str)] = &[
     (
@@ -285,6 +299,40 @@ mod tests {
         assert_eq!(app.focus, Focus::Todos);
         press(&mut app, &["tab"]);
         assert_eq!(app.focus, Focus::Workspaces);
+    }
+
+    #[test]
+    fn each_workspace_keeps_its_own_todo_cursor() {
+        use crate::store::TodoParent;
+
+        let mut app = app_with(&["a", "b"]);
+        let [a, b] = app.store.child_workspaces(app.store.root())[..] else {
+            unreachable!()
+        };
+        for ws in [a, b] {
+            for name in ["1", "2", "3"] {
+                app.store.add_todo(TodoParent::Workspace(ws), name).unwrap();
+            }
+        }
+        let cursor = |app: &App| {
+            app.current_todo()
+                .map(|id| app.store.todo(id).unwrap().description.clone())
+        };
+
+        // third todo of a
+        press(&mut app, &["j", "tab", "j", "j", "j", "tab"]);
+        assert_eq!(cursor(&app).as_deref(), Some("3"));
+
+        // first todo of b
+        press(&mut app, &["j"]);
+        assert_eq!(app.current_workspace(), Some(b));
+        assert_eq!(cursor(&app), None);
+        press(&mut app, &["tab", "j", "tab"]);
+        assert_eq!(cursor(&app).as_deref(), Some("1"));
+
+        // back to a, still on its third todo
+        press(&mut app, &["k"]);
+        assert_eq!(cursor(&app).as_deref(), Some("3"));
     }
 
     #[test]

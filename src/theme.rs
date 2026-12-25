@@ -139,6 +139,19 @@ fn hex(value: &str) -> Color {
     parse_hex(value).expect("built-in colours are valid")
 }
 
+/// How far Textual blends dim text towards the background (its `DIM_FACTOR`)
+///
+/// Textual draws Rich's `dim` style as the text colour at 66% over
+/// `background1` rather than sending the terminal's dim attribute.
+pub const DIM_FACTOR: f32 = 0.66;
+
+/// Textual's own default foreground, `#e0e0e0`
+///
+/// The Python version shows this, whatever the dooit theme, where its CSS sets
+/// no colour of its own: the dashboard text and an unfocused pane's highlighted
+/// row.
+pub const TEXTUAL_FOREGROUND: Color = Color::Rgb(0xE0, 0xE0, 0xE0);
+
 /// Mixes `color` over `background`; `alpha` 1.0 is all `color`
 ///
 /// Textual shows "colour at N%" this way, and dooit uses it for dim text and
@@ -146,7 +159,8 @@ fn hex(value: &str) -> Color {
 pub fn blend(color: Color, background: Color, alpha: f32) -> Color {
     match (color, background) {
         (Color::Rgb(r1, g1, b1), Color::Rgb(r2, g2, b2)) => {
-            let mix = |a: u8, b: u8| (a as f32 * alpha + b as f32 * (1.0 - alpha)).round() as u8;
+            // Truncated like Textual's `Color.blend`, so colours match exactly
+            let mix = |a: u8, b: u8| (b as f64 + (a as f64 - b as f64) * alpha as f64) as u8;
             Color::Rgb(mix(r1, r2), mix(g1, g2), mix(b1, b2))
         }
         _ => color,
@@ -169,8 +183,19 @@ mod tests {
     fn blending_mixes_towards_the_background() {
         let white = Color::Rgb(255, 255, 255);
         let black = Color::Rgb(0, 0, 0);
-        assert_eq!(blend(white, black, 0.5), Color::Rgb(128, 128, 128));
+        assert_eq!(blend(white, black, 0.5), Color::Rgb(127, 127, 127));
         assert_eq!(blend(white, black, 1.0), white);
+        assert_eq!(blend(black, white, 0.5), Color::Rgb(127, 127, 127));
+        // nord's focused highlight, as Textual draws it
+        let theme = Theme::nord();
+        assert_eq!(
+            blend(theme.secondary, theme.background1, 0.4),
+            Color::Rgb(0x4F, 0x5F, 0x73)
+        );
+        assert_eq!(
+            blend(theme.foreground3, theme.background1, DIM_FACTOR),
+            Color::Rgb(0xAB, 0xAF, 0xB6)
+        );
     }
 
     #[test]

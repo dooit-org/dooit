@@ -6,9 +6,9 @@ expression: text(&buffer)
 ┃                  ┃┃                                                                              ┃
 ┃  Work            ┃┃                                                                              ┃
 ┃     Dooit        ┃┃                                                                              ┃
-┃  Home            ┃┃                                                                              ┃
+┃  Home            ┃┃                              Welcome to Dooit!                               ┃
 ┃                  ┃┃                                                                              ┃
-┃                  ┃┃                                                                              ┃
+┃                  ┃┃                     If you're stuck, press '?' for help.                     ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃

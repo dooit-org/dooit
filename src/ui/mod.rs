@@ -1,6 +1,7 @@
 //! Drawing the screen
 
 pub mod bar;
+pub mod dashboard;
 pub mod pane;
 pub mod rows;
 

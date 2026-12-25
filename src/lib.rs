@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod cli;
+pub mod format;
 pub mod keys;
 pub mod paths;
 pub mod runtime;
