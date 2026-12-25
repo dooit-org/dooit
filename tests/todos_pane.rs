@@ -244,22 +244,63 @@ fn dashboard_lines_come_from_the_app() {
 }
 
 #[test]
+fn tree_guides_go_on_past_wrapped_descriptions() {
+    let mut store = Store::open_in_memory().unwrap();
+    let ws = store.add_workspace(None, "Home").unwrap();
+    let parent = add(
+        &mut store,
+        TodoParent::Workspace(ws),
+        "A parent whose words wrap",
+        |_| {},
+    );
+    let first = TodoParent::Todo(parent);
+    let child = add(&mut store, first, "A first child that wraps too", |_| {});
+    add(&mut store, TodoParent::Todo(child), "Grandchild", |_| {});
+    add(&mut store, first, "Last", |_| {});
+    let mut app = app(store);
+    app.settings.expand_todos = true;
+    press(&mut app, &["j"]);
+    let screen = text(&render(&mut app, 40, 12));
+    let rows: Vec<&str> = screen.lines().skip(2).take(6).collect();
+    assert_eq!(
+        rows,
+        [
+            "┃  Ho  ┃┃  o  A parent whose     - !1  ┃",
+            "┃  me  ┃┃  │  words wrap               ┃",
+            "┃      ┃┃  ├─ o  A first child   - !1  ┃",
+            "┃      ┃┃  │ │   that wraps too        ┃",
+            "┃      ┃┃  │ └─ o  Grandchild    - !1  ┃",
+            "┃      ┃┃  └─ o  Last            - !1  ┃",
+        ]
+    );
+    // faint, and so are the guides on wrapped lines
+    let buffer = render(&mut app, 40, 12);
+    let faint = Theme::nord().background3;
+    assert_eq!((buffer[(11, 4)].symbol(), buffer[(11, 4)].fg), ("├", faint));
+    assert_eq!((buffer[(13, 5)].symbol(), buffer[(13, 5)].fg), ("│", faint));
+}
+
+#[test]
 fn nested_rows_move_right_as_a_whole_like_python() {
     let mut app = app(sample());
     app.settings.expand_todos = true;
     press(&mut app, &["j"]);
     let screen = text(&render(&mut app, 100, 14));
     let rows: Vec<&str> = screen.lines().skip(2).take(3).collect();
-    // the status moves with the description, 2 per level and a gap
+    // the status moves with the description, 2 per level and a gap that
+    // the tree guides draw in
     assert!(rows[0].contains("┃  o  Pending with time"), "{}", rows[0]);
-    assert!(rows[1].contains("┃     x  Child done"), "{}", rows[1]);
+    assert!(rows[1].contains("┃  └─ x  Child done"), "{}", rows[1]);
     assert!(
-        rows[2].contains("┃       !  Grandchild overdue"),
+        rows[2].contains("┃    └─ !  Grandchild overdue"),
         "{}",
         rows[2]
     );
     // the columns on the right stay lined up
-    let due = |row: &str| row.find("!1").or_else(|| row.find("!2")).unwrap();
+    let due = |row: &str| {
+        let byte = row.find("!1").or_else(|| row.find("!2")).unwrap();
+        row[..byte].chars().count()
+    };
     assert_eq!(due(rows[0]), due(rows[1]));
     assert_eq!(due(rows[1]), due(rows[2]));
 }

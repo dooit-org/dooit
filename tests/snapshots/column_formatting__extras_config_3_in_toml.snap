@@ -5,8 +5,8 @@ expression: style_dump(&buffer)
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
 ┃  Work (2)        ┃┃  󱓼   Plan the trip 󰌪 travel  1/2                          󱢗 Dec 25 (18:00)  ┃
-┃     Meetings     ┃┃     󱓻   Book flights                                              -          ┃
-┃     Reports      ┃┃     󱓼   Pack 󰌪 bags                                        󱢗 Jan 02 '27      ┃
+┃  ├─ Meetings     ┃┃  ├─ 󱓻   Book flights                                              -          ┃
+┃  └─ Reports      ┃┃  └─ 󱓼   Pack 󰌪 bags                                        󱢗 Jan 02 '27      ┃
 ┃  Home            ┃┃  󱓼   Fix [x] in the [b]report[/b]                          󱐚 Dec 20          ┃
 ┃  Empty           ┃┃  󱓻   Send the 󰌪 weekly notes                               󰐅 Dec 01 (09:00)  ┃
 ┃                  ┃┃  󱓼   Someday                                                      -          ┃
@@ -29,28 +29,29 @@ j #DBBC7F on #5C6B55
 k #83C092 on #5C6B55 bold
 l #A7C080 on #5C6B55 bold
 m #DBBC7F on #5C6B55 bold
-n #A7C080 on #2B3339
-o #FDF6E3 on #2B3339 strike dim
-p #FDF6E3 on #2B3339 dim
-q #DBBC7F on #2B3339
-r #E67E80 on #2B3339
-s #83C092 on #2B3339 strike dim
-t #2B3339 on #83C092 bold
-u #83C092 on #323D43
-v #FDF6E3 on #323D43
-w #DBBC7F on #83C092
-x #2B3339 on #DBBC7F
+n #3A454A on #2B3339
+o #A7C080 on #2B3339
+p #FDF6E3 on #2B3339 strike dim
+q #FDF6E3 on #2B3339 dim
+r #DBBC7F on #2B3339
+s #E67E80 on #2B3339
+t #83C092 on #2B3339 strike dim
+u #2B3339 on #83C092 bold
+v #83C092 on #323D43
+w #FDF6E3 on #323D43
+x #DBBC7F on #83C092
+y #2B3339 on #DBBC7F
 
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
 aeggggghhhhhggggggeacfijjiiiiiiiiiiiiiiiikkkkkkkklllllliiiiiiiiiiiiiiiiiiiiiiiiiimmiiiiiiiiiiiiiiifc
-aeeeeeeeeeeeeeeeeeeacfffffnnffooooooooooooffffffffffffffffffffffffffffffffffffffffffffffpffffffffffc
-aeeeeeeeeeeeeeeeeeeacfffffqqfffffffccccccffffffffffffffffffffffffffffffffffffffffqqffffffffffffffffc
-aeeeeeeeeeeeeeeeeeeacffrrffffffffffffffffffffffffffffffffffffffffffffffffffffffffrrffffffffffffffffc
-aeeeeeeeeeeeeeeeeeeacffnnffooooooooossssssssoooooofffffffffffffffffffffffffffffffnnffffffffffffffffc
-aeeeeeeeeeeeeeeeeeeacffqqfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffpffffffffffc
+aeeaaaeeeeeeeeeeeeeacffnnnooffppppppppppppffffffffffffffffffffffffffffffffffffffffffffffqffffffffffc
+aeeaaaeeeeeeeeeeeeeacffnnnrrfffffffccccccffffffffffffffffffffffffffffffffffffffffrrffffffffffffffffc
+aeeeeeeeeeeeeeeeeeeacffssffffffffffffffffffffffffffffffffffffffffffffffffffffffffssffffffffffffffffc
+aeeeeeeeeeeeeeeeeeeacffooffpppppppppttttttttppppppfffffffffffffffffffffffffffffffooffffffffffffffffc
+aeeeeeeeeeeeeeeeeeeacffrrfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffqffffffffffc
 aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
 aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
 aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
 aaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-ttttttuvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvudddddddddddddwxxxxxxxxx
+uuuuuuvwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwvdddddddddddddxyyyyyyyyy

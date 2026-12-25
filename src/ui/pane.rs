@@ -188,10 +188,11 @@ fn draw_tree(
             0 => placeholder(),
             _ => line,
         };
-        let texts: Vec<Vec<Text>> = (rows.iter().zip(cells))
-            .map(|(row, cells)| {
+        let faint = Style::new().fg(theme.background3);
+        let texts: Vec<Vec<Text>> = (cells.into_iter().zip(guides(rows)))
+            .map(|(cells, (guide, rest))| {
                 let mut cells = cells.into_iter();
-                let mut lead = vec![Span::raw(" ".repeat(indent(row)))];
+                let mut lead = vec![Span::styled(guide, faint)];
                 for &width in &widths[..d] {
                     let line = empty(cells.next().unwrap_or_default());
                     let gap = width.saturating_sub(line.width()) + 1;
@@ -199,7 +200,16 @@ fn draw_tree(
                     lead.push(Span::raw(" ".repeat(gap)));
                 }
                 let first = empty(cells.next().unwrap_or_default());
-                let first = hanging(Line::from(lead), &first, lead_width + widths[d]);
+                let lead = Line::from(lead);
+                let indent = lead.width();
+                let mut first = hanging(lead, &first, lead_width + widths[d]);
+                // the guides go on past the lines a description wraps onto
+                if let Some(pad) = indent.checked_sub(rest.width()) {
+                    for line in &mut first[1..] {
+                        line.spans[0] = Span::raw(" ".repeat(pad));
+                        line.spans.insert(0, Span::styled(rest.clone(), faint));
+                    }
+                }
                 let rest = cells
                     .zip(&widths[d + 1..])
                     .map(|(line, &width)| match line.width() {
@@ -266,6 +276,33 @@ fn draw_tree(
     offset
 }
 
+/// Tree guides for each row's indent, on its first line (`│ ├─ `) and on
+/// the lines it wraps onto (`│ │ │`, the last joining it to its children)
+fn guides(rows: &[Row]) -> Vec<(String, String)> {
+    // more[k]: a later row at depth k comes before any shallower one
+    let mut more: Vec<bool> = Vec::new();
+    let mut guides: Vec<_> = (rows.iter().enumerate().rev())
+        .map(|(i, row)| {
+            let d = row.depth;
+            more.resize(d + 1, false);
+            let line = |k: usize| if more[k] { "│ " } else { "  " };
+            let ancestors: String = (1..d).map(line).collect();
+            let child = rows.get(i + 1).is_some_and(|r| r.depth > d);
+            let first = match (d, more[d]) {
+                (0, _) => String::new(),
+                (_, true) => format!("{ancestors}├─ "),
+                (_, false) => format!("{ancestors}└─ "),
+            };
+            let own = if d > 0 { line(d) } else { "" };
+            let rest = format!("{ancestors}{own}{}", if child { '│' } else { ' ' });
+            more[d] = true;
+            (first, rest)
+        })
+        .collect();
+    guides.reverse();
+    guides
+}
+
 /// `line` with the query's matches in `style`
 fn mark_matches(line: &Line, query: &str, style: Style) -> Line<'static> {
     let mut chars = styled_chars(line);
@@ -323,5 +360,24 @@ pub fn fade(buffer: &mut Buffer, area: Rect, background: Color, opacity: f32) {
         let cell = &mut buffer[position];
         cell.fg = blend(cell.fg, background, opacity);
         cell.bg = blend(cell.bg, background, opacity);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::Node;
+
+    #[test]
+    fn guides_join_each_row_to_its_parent_and_siblings() {
+        let rows: Vec<Row> = [0, 1, 2, 2, 1, 0, 1]
+            .iter()
+            .enumerate()
+            .map(|(i, &depth)| Row::new(Node::Todo(i as i64), depth))
+            .collect();
+        let (first, rest): (Vec<String>, Vec<String>) = guides(&rows).into_iter().unzip();
+        assert_eq!(first, ["", "├─ ", "│ ├─ ", "│ └─ ", "└─ ", "", "└─ "]);
+        // the lines a row wraps onto carry on the lines that go past it
+        assert_eq!(rest, ["│", "│ │", "│ │  ", "│    ", "   ", "│", "   "]);
     }
 }

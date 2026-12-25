@@ -4,7 +4,7 @@ A short tour of using dooit. Every key here is the default; you can change any o
 
 ## The screen
 
-Workspaces are on the left, the highlighted workspace's todos on the right, and the bar at the bottom. While no workspace is highlighted, the right side shows the dashboard. Workspaces and todos can be nested as deep as you like. An empty pane says which key adds the first item (`No todos yet: press a to add one`).
+Workspaces are on the left, the highlighted workspace's todos on the right, and the bar at the bottom. While no workspace is highlighted, the right side shows the dashboard. Workspaces and todos can be nested as deep as you like; faint guide lines show what's inside what. An empty pane says which key adds the first item (`No todos yet: press a to add one`).
 
 Press `?` for the help screen, which lists every key (`j`/`k` scroll it, `escape` closes it). `ctrl+q` quits, and so does `ctrl+c`, always.
 
