@@ -393,10 +393,12 @@ fn y_queues_the_description_for_the_system_clipboard() {
     press(&mut app, &["j", "y"]);
     assert_eq!(app.take_clipboard_text().as_deref(), Some("Alpha"));
     assert_eq!(app.take_clipboard_text(), None);
+    assert_eq!(
+        notification(&app),
+        Some((Level::Info, "Copied to clipboard".into()))
+    );
     press(&mut app, &["tab", "j", "j", "y"]);
     assert_eq!(app.take_clipboard_text().as_deref(), Some("buy Bread"));
-    // no notification, like Python
-    assert_eq!(notification(&app), None);
 }
 
 #[test]

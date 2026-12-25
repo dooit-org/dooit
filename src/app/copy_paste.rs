@@ -19,6 +19,7 @@ impl App {
     pub(super) fn copy_description(&mut self) -> Result<(), String> {
         let node = self.focused_node().ok_or(NO_ITEM)?;
         self.clipboard_text = Some(self.store.description(node).to_string());
+        self.notify(Level::Info, "Copied to clipboard".to_string());
         Ok(())
     }
 
