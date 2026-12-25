@@ -41,7 +41,6 @@ export default defineConfig({
         items: [
           { text: "Migrating to v4", link: "/extra/migrating_to_v4" },
           { text: "Dooit Extras", link: "/extra/dooit_extras" },
-          { text: "Moving from v2", link: "/extra/moving_from_v2" },
         ],
       },
     ],

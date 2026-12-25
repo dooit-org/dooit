@@ -362,17 +362,6 @@ pub fn eval(app: &mut App, code: &str) -> Result<String, String> {
     result.map_err(|e| error_message(&e))
 }
 
-/// The startup problem for a Python `config.py` with no `config.lua` (dooit
-/// v4 doesn't read Python)
-pub fn config_py_problem(config_dir: &Path, lua_file: &Path) -> Option<String> {
-    let python = config_dir.join("config.py");
-    (python.exists() && !lua_file.exists()).then(|| {
-        "config.py isn't read by dooit v4; write it as config.toml and config.lua instead \
-         (migration guide: https://dooit-org.github.io/dooit/extra/migrating_to_v4)"
-            .to_string()
-    })
-}
-
 /// The startup notice for problems in several files: `(file name, messages)`
 /// in order, files without problems left out
 pub fn startup_notice(files: &[(&str, Vec<String>)]) -> Option<Notice> {
@@ -452,17 +441,5 @@ mod tests {
         assert_eq!(notice.messages, ["a", "b"]);
         let notice = startup_notice(&[("config.lua", vec!["c".into()])]).unwrap();
         assert_eq!(notice.title, "Problems in config.lua");
-    }
-
-    #[test]
-    fn config_py_warns_only_without_config_lua() {
-        let dir = tempfile::tempdir().unwrap();
-        let lua = dir.path().join("config.lua");
-        assert_eq!(config_py_problem(dir.path(), &lua), None);
-        std::fs::write(dir.path().join("config.py"), "").unwrap();
-        let message = config_py_problem(dir.path(), &lua).unwrap();
-        assert!(message.contains("migrating_to_v4"), "{message}");
-        std::fs::write(&lua, "").unwrap();
-        assert_eq!(config_py_problem(dir.path(), &lua), None);
     }
 }

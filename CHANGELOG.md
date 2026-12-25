@@ -26,7 +26,8 @@ dooit is rewritten in Rust: one fast binary for Linux, macOS and Windows, with t
 
 ### Changed
 
-- `config.py` isn't read any more; dooit says so at startup while it's there and there's no `config.lua`. dooit-extras isn't needed
+- `config.py` isn't read any more; dooit says so at startup while it's there. dooit-extras isn't needed
+- No support for older versions: dooit v2's `todo.yaml` is no longer detected (v2 data needs dooit v3's `dooit migrate`)
 - No CSS, and no mouse support
 - No scrollbars: a pane whose items don't fit shows where the cursor is on its bottom border (`11/100`), and a help screen that doesn't fit shows how far down you are (`40%`)
 - Due dates take relative English: `tomorrow at 5pm`, `next fri 9am`, `in 3 days`, `+3d`, `2w`, `noon`, as well as written dates like `31 jan` and `2026-01-31 14:30`. Slashed dates are month first unless the first number can only be a day (`31/01/2026`)

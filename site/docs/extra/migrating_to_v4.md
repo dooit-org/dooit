@@ -14,7 +14,7 @@ Coming from dooit v2? Run dooit v3 once first to move your data (`dooit migrate`
 
 1. Run `dooit config init` for a commented `config.toml` with every setting.
 2. Go through your `config.py` and move each part over, using the sections below.
-3. Once you're done, rename or remove `config.py`. While it's there and there's no `config.lua`, dooit reminds you at startup that it doesn't read it.
+3. Once you're done, rename or remove `config.py`. While it's there, dooit reminds you at startup that it doesn't read it.
 
 As you go, dooit tells you about any mistake when it starts (with the line and a suggestion) and keeps running on the defaults for that setting.
 
@@ -754,18 +754,3 @@ lines = [
 [appearance]
 unfocused_opacity = 60
 ```
-
-## If you tried the Python config.toml
-
-The Python version's unreleased `config.toml` support was the starting point for v4's. A few settings changed:
-
-| Before | v4 |
-|---|---|
-| `[todo.due] format = "%b %d"` | `[todo.due] date_format = "%b %d"` (`format` is always a template now) |
-| a clock's or date's `format = "%H:%M"` | `time_format = "%H:%M"` / `date_format = "..."`; `format` is the text around it, like `" {} "` |
-| `[appearance] css` | gone (no CSS) |
-| Rich color names like `bright_red` | theme color names or hex values |
-| the `date` mode in a mode widget's `modes` | gone (no DATE mode) |
-| `config.py` with `@widget` and `@action` | `config.lua` with `dooit.widget` and `dooit.action` |
-
-Labels, texts, icons and `format` templates take color markup now, and a workspace uses `format_with_children` when it has todos or sub-workspaces (`[workspace.description] children = "todos"` brings back counting only todos).

@@ -92,11 +92,6 @@ fn launch(cli: Cli) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    if let Some(message) = v2_data_message(&paths::data_dir()) {
-        eprintln!("{message}");
-        return ExitCode::FAILURE;
-    }
-
     let db = cli.db.map(expand_home).unwrap_or_else(paths::database_file);
     let store = match Store::open(&db) {
         Ok(store) => store,
@@ -120,9 +115,7 @@ fn launch(cli: Cli) -> ExitCode {
         &mut problems,
         source.as_ref(),
     ));
-    let python: Vec<String> = lua::config_py_problem(&config_dir, &files.lua)
-        .into_iter()
-        .collect();
+    let python: Vec<String> = config_py_warning(&config_dir).into_iter().collect();
     let lua_name = files.lua.file_name().map_or_else(
         || "config.lua".to_string(),
         |n| n.to_string_lossy().into_owned(),
@@ -146,20 +139,12 @@ fn launch(cli: Cli) -> ExitCode {
     }
 }
 
-/// What to say when dooit v2's `todo.yaml` is still in the data folder
-/// (decision H)
-///
-/// Like Python, dooit doesn't start then: v2 data has to go through dooit
-/// v3's `dooit migrate` first, which also moves `todo.yaml` out of the way.
-pub fn v2_data_message(data_dir: &Path) -> Option<String> {
-    let old = data_dir.join("todo.yaml");
-    old.exists().then(|| {
-        format!(
-            "[-] Found todos from dooit v2 in {}.\n    \
-             Migrate them with dooit v3 first: install dooit 3.x and run `dooit migrate`, \
-             then start this version again.",
-            old.display()
-        )
+/// The startup warning while a v3 `config.py` is in the config folder
+pub fn config_py_warning(config_dir: &Path) -> Option<String> {
+    config_dir.join("config.py").exists().then(|| {
+        "config.py isn't read by dooit v4; write it as config.toml and config.lua instead \
+         (migration guide: https://dooit-org.github.io/dooit/extra/migrating_to_v4)"
+            .to_string()
     })
 }
 
@@ -176,14 +161,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn v2_data_stops_dooit_with_a_way_forward() {
+    fn config_py_gets_a_warning_while_it_is_there() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(v2_data_message(dir.path()), None);
-
-        std::fs::write(dir.path().join("todo.yaml"), "").unwrap();
-        let message = v2_data_message(dir.path()).unwrap();
-        assert!(message.contains("todo.yaml"), "{message}");
-        assert!(message.contains("dooit migrate"), "{message}");
-        assert!(message.contains("v3"), "{message}");
+        assert_eq!(config_py_warning(dir.path()), None);
+        std::fs::write(dir.path().join("config.py"), "").unwrap();
+        let message = config_py_warning(dir.path()).unwrap();
+        assert!(message.contains("migrating_to_v4"), "{message}");
+        // even next to a config.lua
+        std::fs::write(dir.path().join("config.lua"), "").unwrap();
+        assert!(config_py_warning(dir.path()).is_some());
     }
 }
