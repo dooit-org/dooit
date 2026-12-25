@@ -26,7 +26,7 @@ dooit is rewritten in Rust: one fast binary for Linux, macOS and Windows, with t
 
 ### Changed
 
-- `config.py` isn't read any more; dooit says so at startup while it's there. dooit-extras isn't needed
+- `config.py` isn't read any more; dooit says so once, the first time it finds one, and ignores it after that. dooit-extras isn't needed
 - No support for older versions: dooit v2's `todo.yaml` is no longer detected (v2 data needs dooit v3's `dooit migrate`)
 - No CSS, and no mouse support
 - No scrollbars: a pane whose items don't fit shows where the cursor is on its bottom border (`11/100`), and a help screen that doesn't fit shows how far down you are (`40%`)

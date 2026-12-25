@@ -115,7 +115,9 @@ fn launch(cli: Cli) -> ExitCode {
         &mut problems,
         source.as_ref(),
     ));
-    let python: Vec<String> = config_py_warning(&config_dir).into_iter().collect();
+    let python: Vec<String> = config_py_warning(&config_dir, &paths::data_dir())
+        .into_iter()
+        .collect();
     let lua_name = files.lua.file_name().map_or_else(
         || "config.lua".to_string(),
         |n| n.to_string_lossy().into_owned(),
@@ -139,13 +141,22 @@ fn launch(cli: Cli) -> ExitCode {
     }
 }
 
-/// The startup warning while a v3 `config.py` is in the config folder
-pub fn config_py_warning(config_dir: &Path) -> Option<String> {
-    config_dir.join("config.py").exists().then(|| {
+/// The startup warning the first time a v3 `config.py` is in the config
+/// folder; a marker in the data folder keeps it from showing again, after
+/// which `config.py` is simply ignored
+pub fn config_py_warning(config_dir: &Path, data_dir: &Path) -> Option<String> {
+    let marker = data_dir.join("config_py_warned");
+    if !config_dir.join("config.py").exists() || marker.exists() {
+        return None;
+    }
+    // if the marker can't be written, the warning shows again next time
+    let _ = std::fs::create_dir_all(data_dir).and_then(|()| std::fs::write(&marker, ""));
+    Some(
         "config.py isn't read by dooit v4; write it as config.toml and config.lua instead \
-         (migration guide: https://dooit-org.github.io/dooit/extra/migrating_to_v4)"
-            .to_string()
-    })
+         (migration guide: https://dooit-org.github.io/dooit/extra/migrating_to_v4). \
+         This is shown once."
+            .to_string(),
+    )
 }
 
 /// Expands a leading `~` like the Python version does
@@ -161,14 +172,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn config_py_gets_a_warning_while_it_is_there() {
-        let dir = tempfile::tempdir().unwrap();
-        assert_eq!(config_py_warning(dir.path()), None);
-        std::fs::write(dir.path().join("config.py"), "").unwrap();
-        let message = config_py_warning(dir.path()).unwrap();
+    fn config_py_is_warned_about_once() {
+        let config = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let data = data.path().join("dooit");
+        assert_eq!(config_py_warning(config.path(), &data), None);
+        std::fs::write(config.path().join("config.py"), "").unwrap();
+        let message = config_py_warning(config.path(), &data).unwrap();
         assert!(message.contains("migrating_to_v4"), "{message}");
-        // even next to a config.lua
-        std::fs::write(dir.path().join("config.lua"), "").unwrap();
-        assert!(config_py_warning(dir.path()).is_some());
+        // after that, config.py is just ignored
+        assert_eq!(config_py_warning(config.path(), &data), None);
     }
 }
