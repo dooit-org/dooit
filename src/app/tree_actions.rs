@@ -7,8 +7,8 @@
 
 use super::{App, BarOverlay, Focus, Mode};
 use crate::notify::Level;
-use crate::store::{Id, Removed, TodoField, TodoParent};
-use crate::tree::{Node, Row, TreeState, todo_rows};
+use crate::store::{Removed, TodoField, TodoParent};
+use crate::tree::Node;
 
 /// Python's `NoNodeError` message
 pub const NO_ITEM: &str = "No item selected";
@@ -169,21 +169,6 @@ impl App {
             self.focus = Focus::Workspaces;
         }
         Ok(removed)
-    }
-
-    /// Rows of the workspace tree (`None`) or of a workspace's todo tree
-    fn tree_rows(&self, todo_workspace: Option<Id>) -> Vec<Row> {
-        match todo_workspace {
-            None => self.workspace_rows(),
-            Some(ws) => todo_rows(&self.store, ws, &self.expanded, self.settings.expand_todos),
-        }
-    }
-
-    fn tree_state(&mut self, todo_workspace: Option<Id>) -> &mut TreeState {
-        match todo_workspace {
-            None => &mut self.workspace_tree,
-            Some(ws) => self.todo_trees.entry(ws).or_default(),
-        }
     }
 
     /// `K`/`J`: swaps the highlighted item with its sibling above/below

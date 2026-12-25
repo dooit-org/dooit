@@ -6,7 +6,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Padding, Paragraph};
 
-use crate::app::{App, BarOverlay, Mode};
+use crate::app::{App, BarOverlay, Mode, SortBar};
 use crate::notify::{Level, Notification};
 use crate::theme::Theme;
 
@@ -32,14 +32,43 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
             draw_notification(frame, area, &app.theme, notification)
         }
         Some(BarOverlay::Confirm(_)) => draw_confirm(frame, area, &app.theme),
+        Some(BarOverlay::Search { input, .. }) => {
+            let text = Line::from(format!("/{}", input.draw()));
+            frame.render_widget(Paragraph::new(text).style(base_style(&app.theme)), area);
+        }
+        Some(BarOverlay::Sort(bar)) => draw_sort(frame, area, &app.theme, bar),
         None => {
-            let base = Style::new()
-                .bg(app.theme.background2)
-                .fg(app.theme.foreground3);
-            frame.render_widget(Paragraph::new("").style(base), area);
+            frame.render_widget(Paragraph::new("").style(base_style(&app.theme)), area);
             draw_segments(frame, area, &default_segments(app));
         }
     }
+}
+
+/// Every bar's colours, from Python's `BarBase`
+fn base_style(theme: &Theme) -> Style {
+    Style::new().bg(theme.background2).fg(theme.foreground3)
+}
+
+/// Python's sort bar: each option as ` name `, the selected one on `secondary`
+pub fn draw_sort(frame: &mut Frame, area: Rect, theme: &Theme, bar: &SortBar) {
+    let selected = Style::new().bg(theme.secondary);
+    let spans: Vec<Span> = bar
+        .options
+        .iter()
+        .enumerate()
+        .map(|(index, option)| {
+            let text = format!(" {} ", option.name());
+            if index == bar.selected {
+                Span::styled(text, selected)
+            } else {
+                Span::raw(text)
+            }
+        })
+        .collect();
+    frame.render_widget(
+        Paragraph::new(Line::from(spans)).style(base_style(theme)),
+        area,
+    );
 }
 
 /// The message on the level's colour, with a space of padding at each end

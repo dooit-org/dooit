@@ -1,7 +1,9 @@
 //! Tree navigation shared by the workspace and todo panes
 //!
 //! A pane shows a flattened list of its visible items. The cursor is tracked by
-//! item id, so it survives reloads and reordering.
+//! item id, so it survives reloads and reordering. While a search filter is
+//! active, rows that don't match are dimmed (never hidden) and the cursor skips
+//! them, like Textual's disabled options.
 
 use std::collections::HashSet;
 
@@ -22,11 +24,24 @@ impl Node {
     }
 }
 
-/// A visible row: the item and how deep it is nested
+/// A visible row: the item, how deep it is nested, and whether a search
+/// filtered it out
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Row {
     pub node: Node,
     pub depth: usize,
+    /// Doesn't match the tree's search: drawn faded, skipped by the cursor
+    pub dimmed: bool,
+}
+
+impl Row {
+    pub fn new(node: Node, depth: usize) -> Self {
+        Row {
+            node,
+            depth,
+            dimmed: false,
+        }
+    }
 }
 
 /// Which items are expanded, shared by every tree for the session
@@ -80,7 +95,7 @@ pub fn workspace_rows(store: &Store, expanded: &Expanded, expand_all: bool) -> V
 
     while let Some((id, depth)) = stack.pop() {
         let node = Node::Workspace(id);
-        rows.push(Row { node, depth });
+        rows.push(Row::new(node, depth));
         if expand_all || expanded.is_expanded(node) {
             for child in store.child_workspaces(id).into_iter().rev() {
                 stack.push((child, depth + 1));
@@ -103,7 +118,7 @@ pub fn todo_rows(store: &Store, workspace: Id, expanded: &Expanded, expand_all: 
 
     while let Some((id, depth)) = stack.pop() {
         let node = Node::Todo(id);
-        rows.push(Row { node, depth });
+        rows.push(Row::new(node, depth));
         if expand_all || expanded.is_expanded(node) {
             for child in store.child_todos(id).into_iter().rev() {
                 stack.push((child, depth + 1));
@@ -114,12 +129,15 @@ pub fn todo_rows(store: &Store, workspace: Id, expanded: &Expanded, expand_all: 
     rows
 }
 
-/// Cursor and scroll position of one tree
+/// Cursor, scroll position and search filter of one tree
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TreeState {
     pub cursor: Option<Node>,
     /// First visible row
     pub offset: usize,
+    /// The search query; empty when there's no filter. Each tree keeps its
+    /// own, like Python's per-tree `set_filter`.
+    pub filter: String,
 }
 
 impl TreeState {
@@ -135,29 +153,57 @@ impl TreeState {
         }
     }
 
+    /// Moves to the next row that isn't dimmed; stays put when there's none
     pub fn move_down(&mut self, rows: &[Row]) {
         let next = match self.index(rows) {
-            Some(i) => (i + 1).min(rows.len().saturating_sub(1)),
-            None => 0,
+            Some(i) => rows.iter().enumerate().skip(i + 1).find(|(_, r)| !r.dimmed),
+            None => rows.iter().enumerate().find(|(_, r)| !r.dimmed),
         };
-        self.cursor = rows.get(next).map(|r| r.node);
+        if let Some((_, row)) = next {
+            self.cursor = Some(row.node);
+        }
     }
 
+    /// Moves to the previous row that isn't dimmed; stays put when there's none
     pub fn move_up(&mut self, rows: &[Row]) {
-        let next = match self.index(rows) {
-            Some(i) => i.saturating_sub(1),
+        let previous = match self.index(rows) {
+            Some(i) => rows[..i].iter().rev().find(|r| !r.dimmed),
             // Like Textual's option list, moving up from nothing goes to the end
-            None => rows.len().saturating_sub(1),
+            None => rows.iter().rev().find(|r| !r.dimmed),
         };
-        self.cursor = rows.get(next).map(|r| r.node);
+        if let Some(row) = previous {
+            self.cursor = Some(row.node);
+        }
     }
 
+    /// Leaves a row the search just dimmed for the next one that isn't,
+    /// wrapping round to the top; stays when every row is dimmed
+    ///
+    /// Textual does this when the highlighted option gets disabled.
+    pub fn leave_dimmed(&mut self, rows: &[Row]) {
+        let Some(i) = self.index(rows) else {
+            return;
+        };
+        if !rows[i].dimmed {
+            return;
+        }
+        if let Some(row) = rows[i + 1..].iter().chain(&rows[..i]).find(|r| !r.dimmed) {
+            self.cursor = Some(row.node);
+        }
+    }
+
+    /// The first row that isn't dimmed
     pub fn go_to_top(&mut self, rows: &[Row]) {
-        self.cursor = rows.first().map(|r| r.node);
+        if let Some(row) = rows.iter().find(|r| !r.dimmed) {
+            self.cursor = Some(row.node);
+        }
     }
 
+    /// The last row that isn't dimmed
     pub fn go_to_bottom(&mut self, rows: &[Row]) {
-        self.cursor = rows.last().map(|r| r.node);
+        if let Some(row) = rows.iter().rev().find(|r| !r.dimmed) {
+            self.cursor = Some(row.node);
+        }
     }
 
     /// Scrolls so the cursor stays inside a view `height` rows tall
@@ -207,18 +253,9 @@ mod tests {
         assert_eq!(
             rows,
             [
-                Row {
-                    node: Node::Workspace(work),
-                    depth: 0
-                },
-                Row {
-                    node: Node::Workspace(sub),
-                    depth: 1
-                },
-                Row {
-                    node: Node::Workspace(home),
-                    depth: 0
-                },
+                Row::new(Node::Workspace(work), 0),
+                Row::new(Node::Workspace(sub), 1),
+                Row::new(Node::Workspace(home), 0),
             ]
         );
     }
@@ -229,13 +266,7 @@ mod tests {
         let a = store.add_todo(TodoParent::Workspace(work), "a").unwrap();
         let b = store.add_todo(TodoParent::Todo(a), "b").unwrap();
         let rows = todo_rows(&store, work, &Expanded::default(), true);
-        assert_eq!(
-            rows[1],
-            Row {
-                node: Node::Todo(b),
-                depth: 1
-            }
-        );
+        assert_eq!(rows[1], Row::new(Node::Todo(b), 1));
     }
 
     #[test]
@@ -281,20 +312,78 @@ mod tests {
 
     #[test]
     fn scrolling_keeps_the_cursor_visible() {
-        let rows: Vec<Row> = (0..10)
-            .map(|i| Row {
-                node: Node::Todo(i),
-                depth: 0,
-            })
-            .collect();
+        let rows: Vec<Row> = (0..10).map(|i| Row::new(Node::Todo(i), 0)).collect();
         let mut state = TreeState {
             cursor: Some(Node::Todo(7)),
-            offset: 0,
+            ..TreeState::default()
         };
         state.scroll_into_view(&rows, 3);
         assert_eq!(state.offset, 5);
         state.cursor = Some(Node::Todo(1));
         state.scroll_into_view(&rows, 3);
         assert_eq!(state.offset, 1);
+    }
+
+    #[test]
+    fn the_cursor_skips_dimmed_rows() {
+        let mut rows: Vec<Row> = (0..5).map(|i| Row::new(Node::Todo(i), 0)).collect();
+        for i in [0, 2, 4] {
+            rows[i].dimmed = true;
+        }
+        let mut state = TreeState::default();
+        state.move_down(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(1)));
+        state.move_down(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(3)));
+        // nothing below: stays (Textual would wrap around)
+        state.move_down(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(3)));
+        state.move_up(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(1)));
+        state.move_up(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(1)));
+
+        state.go_to_bottom(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(3)));
+        state.go_to_top(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(1)));
+
+        // from a dimmed row, the next match in that direction
+        state.cursor = Some(Node::Todo(2));
+        state.move_up(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(1)));
+
+        // with every row dimmed the cursor stays where it is
+        for row in &mut rows {
+            row.dimmed = true;
+        }
+        state.go_to_top(&rows);
+        state.move_down(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(1)));
+    }
+
+    #[test]
+    fn a_dimmed_cursor_moves_to_the_next_match_wrapping_round() {
+        let mut rows: Vec<Row> = (0..4).map(|i| Row::new(Node::Todo(i), 0)).collect();
+        rows[1].dimmed = true;
+        rows[2].dimmed = true;
+        let mut state = TreeState {
+            cursor: Some(Node::Todo(1)),
+            ..TreeState::default()
+        };
+        state.leave_dimmed(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(3)));
+
+        rows[3].dimmed = true;
+        state.leave_dimmed(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(0)));
+
+        // a row that matches keeps the cursor
+        state.leave_dimmed(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(0)));
+
+        rows[0].dimmed = true;
+        state.leave_dimmed(&rows);
+        assert_eq!(state.cursor, Some(Node::Todo(0)));
     }
 }

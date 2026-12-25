@@ -237,6 +237,9 @@ pub fn draw_tree(
     } else {
         Style::new().bg(theme.background3).fg(TEXTUAL_FOREGROUND)
     };
+    // rows a search filtered out; Textual draws a disabled option this way
+    // even when it's highlighted
+    let dimmed = Style::new().fg(blend(theme.foreground1, theme.background1, 0.5));
     let cursor = state.index(rows);
 
     let mut y = inner.y;
@@ -247,7 +250,9 @@ pub fn draw_tree(
             }
             let area = Rect::new(inner.x, y, inner.width, 1);
             let mut paragraph = Paragraph::new(line.clone());
-            if Some(index) == cursor {
+            if rows[index].dimmed {
+                paragraph = paragraph.style(dimmed);
+            } else if Some(index) == cursor {
                 paragraph = paragraph.style(highlight);
             }
             frame.render_widget(paragraph, area);

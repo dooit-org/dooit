@@ -36,12 +36,17 @@ impl Input {
         self.value.is_empty()
     }
 
-    /// The value with the cursor drawn in, trimmed like Python's `render()`
-    pub fn render(&self) -> String {
+    /// The value with the cursor drawn in, like Python's `draw()`
+    pub fn draw(&self) -> String {
         let mut text: String = self.value[..self.cursor].iter().collect();
         text.push(CURSOR);
         text.extend(&self.value[self.cursor..]);
-        text.trim().to_string()
+        text
+    }
+
+    /// The value with the cursor drawn in, trimmed like Python's `render()`
+    pub fn render(&self) -> String {
+        self.draw().trim().to_string()
     }
 
     /// Inserts text where the cursor is

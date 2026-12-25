@@ -9,9 +9,13 @@ use std::path::{Path, PathBuf};
 use chrono::{NaiveDate, NaiveDateTime, TimeDelta};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+mod copy;
+mod sort;
 mod status;
 mod structure;
 
+pub use copy::{TodoCopy, WorkspaceCopy};
+pub use sort::{SortKey, TODO_SORT_KEYS, WORKSPACE_SORT_KEYS};
 pub use status::FieldChange;
 pub use structure::Removed;
 

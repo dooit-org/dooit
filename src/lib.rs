@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod cli;
+pub mod clipboard;
 pub mod dateparse;
 pub mod edit;
 pub mod format;
@@ -10,6 +11,7 @@ pub mod keys;
 pub mod notify;
 pub mod paths;
 pub mod runtime;
+pub mod search;
 pub mod store;
 pub mod theme;
 pub mod tree;

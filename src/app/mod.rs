@@ -1,6 +1,10 @@
 //! Application state and actions
 
+mod copy_paste;
+mod search_sort;
 mod tree_actions;
+
+pub use search_sort::SortBar;
 
 use std::collections::HashMap;
 
@@ -13,7 +17,8 @@ use crate::format::{DEFAULT_TODO_LAYOUT, TodoColumn, edit_value};
 use crate::input::Input;
 use crate::keys::{KeyMap, Lookup, default_keymap};
 use crate::notify::{Level, Notification};
-use crate::store::{FieldChange, Id, Store, TodoField};
+use crate::search;
+use crate::store::{FieldChange, Id, Store, TodoCopy, TodoField, WorkspaceCopy};
 use crate::theme::Theme;
 use crate::tree::{Expanded, Node, Row, TreeState, todo_rows, workspace_rows};
 
@@ -64,12 +69,21 @@ impl Default for Settings {
 /// What replaces the default bar for a while
 ///
 /// One slot, like Python's bar switcher: a new notification replaces whatever
-/// is shown. Ticket 05 adds the search and sort bars.
+/// is shown (and dismisses a search, sort or confirm bar without acting).
 #[derive(Clone, Debug, PartialEq)]
 pub enum BarOverlay {
     Notification(Notification),
     /// "Are you sure?" before removing this item, in CONFIRM mode
     Confirm(Node),
+    /// The search query being typed, in SEARCH mode
+    Search {
+        input: Input,
+        /// The tree it filters: the workspace tree (`None`) or a
+        /// workspace's todo tree
+        tree: Option<Id>,
+    },
+    /// The sort options, in SORT mode
+    Sort(SortBar),
 }
 
 pub struct App {
@@ -91,6 +105,13 @@ pub struct App {
     pub workspace_tree: TreeState,
     /// One todo tree per workspace, so each keeps its own cursor
     pub todo_trees: HashMap<Id, TreeState>,
+    /// The last todo copied with `Y`, shared by every todo tree (decision D)
+    pub todo_clipboard: Option<TodoCopy>,
+    /// The last workspace copied with `Y`
+    pub workspace_clipboard: Option<WorkspaceCopy>,
+    /// Text for the system clipboard, waiting for the runtime to send it
+    /// (OSC 52); see `take_clipboard_text`
+    pub clipboard_text: Option<String>,
     pub should_quit: bool,
     pub username: String,
     /// Fixed time for tests; the real clock otherwise
@@ -113,6 +134,9 @@ impl App {
             expanded: Expanded::default(),
             workspace_tree: TreeState::default(),
             todo_trees: HashMap::new(),
+            todo_clipboard: None,
+            workspace_clipboard: None,
+            clipboard_text: None,
             should_quit: false,
             username: username(),
             fixed_now: None,
@@ -124,7 +148,7 @@ impl App {
     }
 
     pub fn workspace_rows(&self) -> Vec<Row> {
-        workspace_rows(&self.store, &self.expanded, self.settings.expand_workspaces)
+        self.tree_rows(None)
     }
 
     /// The highlighted workspace, whose todos the right pane shows
@@ -137,8 +161,59 @@ impl App {
 
     pub fn todo_rows(&self) -> Vec<Row> {
         match self.current_workspace() {
-            Some(ws) => todo_rows(&self.store, ws, &self.expanded, self.settings.expand_todos),
+            Some(ws) => self.tree_rows(Some(ws)),
             None => Vec::new(),
+        }
+    }
+
+    /// Rows of the workspace tree (`None`) or of a workspace's todo tree
+    ///
+    /// While the tree has a search filter every node shows expanded and rows
+    /// that don't match are dimmed (decision E).
+    pub fn tree_rows(&self, todo_workspace: Option<Id>) -> Vec<Row> {
+        let (mut rows, filter) = match todo_workspace {
+            None => {
+                let filter = self.workspace_tree.filter.as_str();
+                let expand = self.settings.expand_workspaces || !filter.is_empty();
+                (workspace_rows(&self.store, &self.expanded, expand), filter)
+            }
+            Some(ws) => {
+                let filter = self.todo_trees.get(&ws).map_or("", |t| t.filter.as_str());
+                let expand = self.settings.expand_todos || !filter.is_empty();
+                (todo_rows(&self.store, ws, &self.expanded, expand), filter)
+            }
+        };
+        if !filter.is_empty() {
+            for row in &mut rows {
+                row.dimmed = !search::matches(filter, self.description(row.node));
+            }
+        }
+        rows
+    }
+
+    /// An item's description, empty if it's gone
+    pub fn description(&self, node: Node) -> &str {
+        match node {
+            Node::Workspace(id) => self.store.workspace(id).map(|w| w.description.as_str()),
+            Node::Todo(id) => self.store.todo(id).map(|t| t.description.as_str()),
+        }
+        .unwrap_or("")
+    }
+
+    /// The state of the workspace tree (`None`) or of a workspace's todo tree
+    pub fn tree_state(&mut self, todo_workspace: Option<Id>) -> &mut TreeState {
+        match todo_workspace {
+            None => &mut self.workspace_tree,
+            Some(ws) => self.todo_trees.entry(ws).or_default(),
+        }
+    }
+
+    /// Which tree has focus: the workspace tree (`None`) or the highlighted
+    /// workspace's todo tree
+    fn focused_tree(&self) -> Option<Option<Id>> {
+        match self.focus {
+            Focus::Workspaces => Some(None),
+            Focus::Todos => self.current_workspace().map(Some),
         }
     }
 
@@ -180,13 +255,16 @@ impl App {
         }
 
         match self.mode {
-            Mode::Normal => {
-                if let Lookup::Run(binding) = self.keys.feed(key)
-                    && let Err(message) = self.run_action(&binding.action, &binding.args)
-                {
-                    self.notify(Level::Error, message);
+            Mode::Normal => match self.keys.feed(key) {
+                Lookup::Run(binding) => {
+                    if let Err(message) = self.run_action(&binding.action, &binding.args) {
+                        self.notify(Level::Error, message);
+                    }
                 }
-            }
+                // an unbound escape clears the focused tree's search, like Python
+                Lookup::NoMatch if key == "escape" => self.clear_search(),
+                _ => {}
+            },
             Mode::Insert => match key {
                 // there's no cancel: both save (decision A)
                 "escape" | "enter" => self.stop_edit(),
@@ -197,21 +275,30 @@ impl App {
                 }
             },
             Mode::Confirm => self.answer_confirm(key),
-            Mode::Search | Mode::Sort => {}
+            Mode::Search => self.search_key(key),
+            Mode::Sort => self.sort_key(key),
         }
     }
 
-    /// Handles pasted text: it goes into the editor, if one is open
+    /// Handles pasted text: it goes into the editor or the search bar, if
+    /// one is open
     pub fn handle_paste(&mut self, text: &str) {
+        // both are a single line
+        let text = text.replace("\r\n", " ").replace(['\n', '\r'], " ");
         if let Some(editing) = &mut self.editing {
-            // the editor is a single line
-            let text = text.replace("\r\n", " ").replace(['\n', '\r'], " ");
             editing.input.insert(&text);
+        } else if let Some(BarOverlay::Search { input, .. }) = &mut self.overlay {
+            input.insert(&text);
+            self.apply_search();
         }
     }
 
     /// Shows a notification in the bar for a second
     pub fn notify(&mut self, level: Level, message: impl Into<Line<'static>>) {
+        // a bar waiting for keys is dismissed, as Python's bar switcher did
+        if matches!(self.mode, Mode::Search | Mode::Sort | Mode::Confirm) {
+            self.mode = Mode::Normal;
+        }
         self.overlay = Some(BarOverlay::Notification(Notification {
             level,
             message: message.into(),
@@ -247,6 +334,12 @@ impl App {
             "toggle_complete" => self.toggle_complete()?,
             "increase_urgency" => self.change_urgency(1)?,
             "decrease_urgency" => self.change_urgency(-1)?,
+            "copy_description_to_clipboard" => self.copy_description()?,
+            "copy_model" => self.copy_model()?,
+            "paste_model_below" => self.paste_model(true)?,
+            "paste_model_above" => self.paste_model(false)?,
+            "start_search" => self.start_search()?,
+            "start_sort" => self.start_sort()?,
             _ if ACTIONS.iter().any(|(n, _)| *n == name) => {}
             _ => return Err(format!("Unknown action: {name}")),
         }

@@ -120,7 +120,7 @@ impl Store {
 
     /// Deletes the rows in one transaction, then forgets them
     fn delete(&mut self, removed: &Removed) -> Result<()> {
-        let tx = self.conn.unchecked_transaction()?;
+        let tx = self.conn.savepoint()?;
         // children before parents, in case foreign keys are enforced
         for todo in removed.todos.iter().rev() {
             tx.execute("DELETE FROM todo WHERE id = ?1", params![todo.id])?;
@@ -140,8 +140,8 @@ impl Store {
     }
 
     /// Saves `order_index = position` for every listed workspace whose index changes
-    fn renumber_workspaces(&mut self, order: &[Id]) -> Result<()> {
-        let tx = self.conn.unchecked_transaction()?;
+    pub(super) fn renumber_workspaces(&mut self, order: &[Id]) -> Result<()> {
+        let tx = self.conn.savepoint()?;
         for (index, &id) in order.iter().enumerate() {
             let index = index as i64;
             if let Some(w) = self.workspaces.get_mut(&id)
@@ -158,8 +158,8 @@ impl Store {
     }
 
     /// Saves `order_index = position` for every listed todo whose index changes
-    fn renumber_todos(&mut self, order: &[Id]) -> Result<()> {
-        let tx = self.conn.unchecked_transaction()?;
+    pub(super) fn renumber_todos(&mut self, order: &[Id]) -> Result<()> {
+        let tx = self.conn.savepoint()?;
         for (index, &id) in order.iter().enumerate() {
             let index = index as i64;
             if let Some(t) = self.todos.get_mut(&id)
@@ -175,14 +175,15 @@ impl Store {
         tx.commit()
     }
 
-    fn workspace_parent(&self, id: Id) -> Result<Id> {
+    pub(super) fn workspace_parent(&self, id: Id) -> Result<Id> {
         self.workspace(id)
             .filter(|w| !w.is_root)
             .and_then(|w| w.parent)
             .ok_or(missing())
     }
 
-    fn workspace_position(&self, id: Id) -> Result<usize> {
+    /// Where a workspace is among its siblings, from 0
+    pub fn workspace_position(&self, id: Id) -> Result<usize> {
         let parent = self.workspace_parent(id)?;
         self.child_workspaces(parent)
             .iter()
@@ -190,7 +191,8 @@ impl Store {
             .ok_or(missing())
     }
 
-    fn todo_position(&self, id: Id) -> Result<usize> {
+    /// Where a todo is among its siblings, from 0
+    pub fn todo_position(&self, id: Id) -> Result<usize> {
         let parent = self.todo_parent(id).ok_or(missing())?;
         self.todo_children(parent)
             .iter()
@@ -208,7 +210,7 @@ fn shifted(position: usize, count: usize, up: bool) -> Option<usize> {
     }
 }
 
-fn missing() -> rusqlite::Error {
+pub(super) fn missing() -> rusqlite::Error {
     rusqlite::Error::QueryReturnedNoRows
 }
 

@@ -1,6 +1,6 @@
 //! The terminal event loop
 
-use std::io;
+use std::io::{self, Write};
 use std::time::Duration;
 
 use chrono::{Local, Timelike};
@@ -11,6 +11,7 @@ use ratatui::crossterm::event::{
 use ratatui::crossterm::execute;
 
 use crate::app::App;
+use crate::clipboard;
 use crate::keys::key_name;
 use crate::ui;
 
@@ -40,6 +41,11 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> io::Result<()> {
                 Event::Paste(text) => app.handle_paste(&text),
                 _ => {}
             }
+        }
+        if let Some(text) = app.take_clipboard_text() {
+            let backend = terminal.backend_mut();
+            backend.write_all(clipboard::osc52(&text).as_bytes())?;
+            backend.flush()?;
         }
         app.tick();
     }
