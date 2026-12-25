@@ -288,7 +288,7 @@ fn removing_a_workspace_shows_the_next_one_then_the_dashboard() {
     assert_eq!(app.store.todos().count(), 0);
     let screen = text(&render(&mut app, 100, 10));
     assert!(screen.contains("Welcome to Dooit!"), "{screen}");
-    assert!(screen.contains("No items to disp"), "{screen}");
+    assert!(screen.contains("No workspaces"), "{screen}");
 }
 
 #[test]

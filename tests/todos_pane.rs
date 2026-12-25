@@ -2,7 +2,8 @@ mod common;
 
 use chrono::NaiveDateTime;
 use common::{app, press, render, text};
-use dooit::app::Focus;
+use dooit::app::{App, Focus};
+use dooit::keys::Binding;
 use dooit::store::{Id, Store, Todo, TodoParent};
 use dooit::theme::{Theme, blend};
 use ratatui::buffer::Buffer;
@@ -187,6 +188,27 @@ fn a_workspace_without_todos() {
     press(&mut app, &["j", "j"]);
     let buffer = render(&mut app, 100, 14);
     insta::assert_snapshot!(text(&buffer));
+}
+
+#[test]
+fn empty_panes_say_which_key_adds_an_item() {
+    let screen = |app: &mut App| text(&render(app, 120, 14));
+    // wrapped in a narrow pane
+    let mut app = app(Store::open_in_memory().unwrap());
+    let shown = screen(&mut app);
+    assert!(shown.contains("┃  No workspaces yet:  ┃"), "{shown}");
+    assert!(shown.contains("┃  press a to add one  ┃"), "{shown}");
+
+    let mut app = App::new(sample());
+    press(&mut app, &["j", "j"]);
+    assert!(screen(&mut app).contains(" No todos yet: press a to add one "));
+    // the key the user bound, or none
+    app.keys.unbind("a");
+    app.keys.bind("<ctrl+n>", Binding::action("add_sibling"));
+    assert!(screen(&mut app).contains(" No todos yet: press <ctrl+n> to add one "));
+    app.keys.unbind("<ctrl+n>");
+    assert!(screen(&mut app).contains("   No todos yet   "));
+    assert!(!screen(&mut app).contains("press"));
 }
 
 #[test]

@@ -16,7 +16,7 @@ use crate::input::Input;
 use crate::store::Id;
 use crate::theme::{Theme, blend};
 use crate::tree::{Row, TreeState};
-use crate::ui::wrap::hanging;
+use crate::ui::wrap::{hanging, wrap};
 use crate::ui::{dashboard, ellipsis};
 
 /// The pill a pane's title (and its counter) is drawn in
@@ -130,11 +130,16 @@ fn draw_tree(
 
     let mut offset = state.offset;
     if rows.is_empty() {
+        // what to press to add the first one, wrapped in a narrow pane
         let style = Style::new().fg(blend(theme.foreground3, theme.background1, 0.5));
-        let y = inner.y + inner.height.saturating_sub(1) / 2;
-        let empty = Paragraph::new(Line::styled("No items to display", style)).centered();
-        let height = inner.height.min(1);
-        frame.render_widget(empty, Rect { y, height, ..inner });
+        let add = app.keys.bindings().find(|(_, b)| b.action == "add_sibling");
+        let add = add.map_or(String::new(), |(k, _)| format!(": press {k} to add one"));
+        let text = format!("No {} yet{add}", title.to_lowercase());
+        let lines = wrap(&Line::styled(text, style), inner.width.into());
+        let height = (lines.len() as u16).min(inner.height);
+        let y = inner.y + (inner.height - height) / 2;
+        let area = Rect { y, height, ..inner };
+        frame.render_widget(Paragraph::new(lines).centered(), area);
     } else {
         let cells: Vec<Vec<Line>> = cells.collect();
         let description = columns.iter().position(|&c| c == TodoColumn::Description);
