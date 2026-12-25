@@ -66,10 +66,16 @@ impl Store {
         if !exists {
             return Err(missing());
         }
-        let mut removed = Removed::default();
-        self.collect(node, &mut removed);
+        let removed = self.subtree(node);
         self.delete(&removed)?;
         Ok(removed)
+    }
+
+    /// An item and everything under it
+    pub fn subtree(&self, node: Node) -> Removed {
+        let mut removed = Removed::default();
+        self.collect(node, &mut removed);
+        removed
     }
 
     fn collect(&self, node: Node, removed: &mut Removed) {

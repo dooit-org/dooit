@@ -159,6 +159,63 @@ fn a_new_child_of_a_completed_todo_reopens_it() {
     assert!(app.store.todo(parent).unwrap().pending);
 }
 
+/// The bar's text while asking before removing the item under the cursor
+fn prompt(app: &mut App, width: u16) -> String {
+    press(app, &["x", "x"]);
+    let screen = text(&render(app, width, 10));
+    press(app, &["n"]);
+    screen.lines().last().unwrap().trim().to_string()
+}
+
+#[test]
+fn the_remove_prompt_names_the_item_and_counts_what_is_inside() {
+    let mut store = Store::open_in_memory().unwrap();
+    let work = store.add_workspace(None, "Work").unwrap();
+    store.add_workspace(Some(work), "Reports").unwrap();
+    let deep = store.add_workspace(Some(work), "Deep").unwrap();
+    store.add_workspace(None, "Empty").unwrap();
+    store
+        .add_todo(TodoParent::Workspace(work), "Buy milk")
+        .unwrap();
+    let trip = store
+        .add_todo(TodoParent::Workspace(work), "Plan trip")
+        .unwrap();
+    let flights = store
+        .add_todo(TodoParent::Todo(trip), "Book flights")
+        .unwrap();
+    store
+        .add_todo(TodoParent::Todo(flights), "Pick seats")
+        .unwrap();
+    store.add_todo(TodoParent::Todo(trip), "Pack").unwrap();
+    store.add_todo(TodoParent::Workspace(deep), "Read").unwrap();
+    let mut app = app(store);
+
+    press(&mut app, &["j"]);
+    assert_eq!(
+        prompt(&mut app, 100),
+        r#"Remove "Work" and its 2 workspaces and 6 todos? [y/N]"#
+    );
+    press(&mut app, &["G"]);
+    assert_eq!(prompt(&mut app, 100), r#"Remove "Empty"? [y/N]"#);
+    press(&mut app, &["g", "g", "tab", "j"]);
+    assert_eq!(prompt(&mut app, 100), r#"Remove "Buy milk"? [y/N]"#);
+    press(&mut app, &["j"]);
+    assert_eq!(
+        prompt(&mut app, 100),
+        r#"Remove "Plan trip" and its 3 todos? [y/N]"#
+    );
+    // a long description is cut short to fit the bar
+    assert_eq!(
+        prompt(&mut app, 39),
+        r#"Remove "Plan…" and its 3 todos? [y/N]"#
+    );
+    press(&mut app, &["z", "j"]);
+    assert_eq!(
+        prompt(&mut app, 100),
+        r#"Remove "Book flights" and its 1 todo? [y/N]"#
+    );
+}
+
 #[test]
 fn xx_asks_before_removing() {
     let (store, _) = sample();
@@ -172,7 +229,7 @@ fn xx_asks_before_removing() {
     assert_eq!(buffer[(0, 9)].bg, theme.red);
     assert!(!buffer[(0, 9)].modifier.contains(Modifier::BOLD));
     let first = &buffer[(1, 9)];
-    assert_eq!(first.symbol(), "A");
+    assert_eq!(first.symbol(), "R");
     assert_eq!((first.fg, first.bg), (theme.background1, theme.red));
     assert!(first.modifier.contains(Modifier::BOLD));
     assert_eq!(buffer[(99, 9)].bg, theme.red);

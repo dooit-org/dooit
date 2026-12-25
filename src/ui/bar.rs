@@ -14,7 +14,10 @@ use unicode_width::UnicodeWidthStr;
 use crate::app::{App, BarOverlay, SortBar};
 use crate::bar::Width;
 use crate::notify::{Level, Notification};
+use crate::store::Store;
 use crate::theme::Theme;
+use crate::tree::Node;
+use crate::ui::ellipsis;
 
 /// One widget of the bar, ready to place
 pub struct Segment {
@@ -31,7 +34,10 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
         Some(BarOverlay::Notification(notification)) => {
             draw_notification(frame, area, &app.theme, notification)
         }
-        Some(BarOverlay::Confirm(_)) => draw_confirm(frame, area, &app.theme),
+        Some(BarOverlay::Confirm(node)) => {
+            let text = confirm_text(&app.store, *node, area.width.saturating_sub(2).into());
+            draw_confirm(frame, area, &app.theme, text);
+        }
         Some(BarOverlay::Search { input, .. }) => {
             let value = input.value();
             frame.render_widget(
@@ -100,12 +106,12 @@ pub fn draw_notification(
 
 /// Python's confirm bar: the question in bold `background1` on red, with a
 /// space of padding at each end
-pub fn draw_confirm(frame: &mut Frame, area: Rect, theme: &Theme) {
+pub fn draw_confirm(frame: &mut Frame, area: Rect, theme: &Theme, text: String) {
     let block = Block::new()
         .padding(Padding::horizontal(1))
         .style(Style::new().bg(theme.red));
     let text = Span::styled(
-        CONFIRM_MESSAGE,
+        text,
         Style::new()
             .fg(theme.background1)
             .add_modifier(Modifier::BOLD),
@@ -113,7 +119,29 @@ pub fn draw_confirm(frame: &mut Frame, area: Rect, theme: &Theme) {
     frame.render_widget(Paragraph::new(Line::from(text)).block(block), area);
 }
 
-pub const CONFIRM_MESSAGE: &str = "Are you sure? [y/N]";
+/// `Remove "Plan trip" and its 3 todos? [y/N]`, counting everything inside
+/// and cutting the description short to fit `width`
+fn confirm_text(store: &Store, node: Node, width: usize) -> String {
+    let inside = store.subtree(node);
+    // the item itself isn't inside
+    let is_workspace = matches!(node, Node::Workspace(_));
+    let workspaces = inside.workspaces.len().saturating_sub(is_workspace.into());
+    let todos = inside.todos.len().saturating_sub((!is_workspace).into());
+    let parts: Vec<String> = [(workspaces, "workspace"), (todos, "todo")]
+        .into_iter()
+        .filter(|&(n, _)| n > 0)
+        .map(|(n, what)| format!("{n} {what}{}", if n == 1 { "" } else { "s" }))
+        .collect();
+    let rest = match parts.is_empty() {
+        true => "? [y/N]".to_string(),
+        false => format!(" and its {}? [y/N]", parts.join(" and ")),
+    };
+    let room = width.saturating_sub(rest.width() + r#"Remove """#.len());
+    format!(
+        r#"Remove "{}"{rest}"#,
+        ellipsis(store.description(node), room)
+    )
+}
 
 /// The configured widgets (`App::bar`) as they look right now
 pub fn segments(app: &App) -> Vec<Segment> {

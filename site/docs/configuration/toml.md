@@ -104,7 +104,7 @@ A theme can extend another of your themes. A theme color can be a hex value or t
 
 ```toml
 [general]
-confirm_delete = true      # ask "Are you sure?" before removing an item
+confirm_delete = true      # ask before removing an item
 expand_workspaces = false  # always show every workspace expanded
 expand_todos = false       # always show every todo expanded
 ```

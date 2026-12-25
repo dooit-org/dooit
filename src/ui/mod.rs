@@ -13,6 +13,7 @@ use ratatui::style::Style;
 use ratatui::widgets::Block;
 
 use crate::app::{App, Focus};
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 /// Draws the whole screen
 pub fn draw(frame: &mut Frame, app: &mut App) {
@@ -54,4 +55,17 @@ fn draw_main(frame: &mut Frame, app: &mut App) {
 pub fn panes_layout(area: Rect) -> [Rect; 2] {
     let left = area.width / 5;
     Layout::horizontal([Constraint::Length(left), Constraint::Min(0)]).areas(area)
+}
+
+/// `text` cut short with `…` to fit `width` columns
+pub fn ellipsis(text: &str, width: usize) -> String {
+    if text.width() <= width {
+        return text.to_string();
+    }
+    let mut used = 1;
+    let fits = |c: &char| {
+        used += c.width().unwrap_or(0);
+        used <= width
+    };
+    text.chars().take_while(fits).collect::<String>() + "…"
 }

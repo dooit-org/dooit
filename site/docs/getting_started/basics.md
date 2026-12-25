@@ -18,7 +18,7 @@ The bar's left end shows the mode:
 | INSERT | editing a value |
 | SEARCH | typing a search |
 | SORT | picking how to sort |
-| CONFIRM | answering "Are you sure?" |
+| CONFIRM | answering "Remove …? [y/N]" |
 
 ## Moving around
 
@@ -40,6 +40,8 @@ Keys like `gg` and `xx` are sequences: press the keys in turn. `escape` clears a
 | `A` | add an item inside the highlighted one |
 | `xx` | remove the highlighted item and everything in it (asks first) |
 | `K` / `J` | move the item up / down among its siblings |
+
+Before removing, the bar names the item and counts everything inside it, at every depth: `Remove "Plan trip" and its 3 todos? [y/N]`. Only `y` removes it.
 
 A new item starts in INSERT mode, ready for its description.
 

@@ -16,8 +16,8 @@ use crate::input::Input;
 use crate::store::Id;
 use crate::theme::{Theme, blend};
 use crate::tree::{Row, TreeState};
-use crate::ui::dashboard;
 use crate::ui::wrap::hanging;
+use crate::ui::{dashboard, ellipsis};
 
 /// The pill a pane's title (and its counter) is drawn in
 fn label_style(theme: &Theme, focused: bool) -> Style {
@@ -115,13 +115,10 @@ fn draw_tree(
             .borders(Borders::ALL)
             .border_set(set)
             .border_style(border);
-        // cut short with `…` when it doesn't fit (titles are ASCII)
+        // cut short with `…` when it doesn't fit
         let room = usize::from(area.width).saturating_sub(6);
         if room > 0 {
-            let title = match title.len() > room {
-                true => format!("{}…", &title[..room - 1]),
-                false => title.to_string(),
-            };
+            let title = ellipsis(title, room);
             block = block.title(Line::from(vec![
                 Span::styled(set.horizontal_top, border),
                 Span::styled(format!(" {title} "), label_style(theme, focused)),
