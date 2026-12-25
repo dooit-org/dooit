@@ -54,9 +54,17 @@ impl Expanded {
         }
     }
 
+    /// Flips the item's own flag; like Python, "expand all" settings don't
+    /// count, so with them on this only matters once they're turned off
     pub fn toggle(&mut self, node: Node) {
-        let expanded = self.is_expanded(node);
-        self.set(node, !expanded);
+        if !self.nodes.remove(&node) {
+            self.nodes.insert(node);
+        }
+    }
+
+    /// Drops a removed item's state
+    pub fn forget(&mut self, node: Node) {
+        self.nodes.remove(&node);
     }
 }
 
@@ -228,6 +236,23 @@ mod tests {
                 depth: 1
             }
         );
+    }
+
+    #[test]
+    fn toggling_flips_only_the_items_own_flag() {
+        let mut expanded = Expanded::default();
+        let node = Node::Todo(1);
+        expanded.toggle(node);
+        assert!(expanded.is_expanded(node));
+        expanded.toggle(node);
+        assert!(!expanded.is_expanded(node));
+
+        expanded.all_todos = true;
+        expanded.toggle(node);
+        expanded.all_todos = false;
+        assert!(expanded.is_expanded(node));
+        expanded.forget(node);
+        assert!(!expanded.is_expanded(node));
     }
 
     #[test]

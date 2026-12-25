@@ -1,5 +1,7 @@
 //! Application state and actions
 
+mod tree_actions;
+
 use std::collections::HashMap;
 
 use chrono::{Local, NaiveDateTime};
@@ -11,7 +13,7 @@ use crate::format::{DEFAULT_TODO_LAYOUT, TodoColumn, edit_value};
 use crate::input::Input;
 use crate::keys::{KeyMap, Lookup, default_keymap};
 use crate::notify::{Level, Notification};
-use crate::store::{Id, Store, TodoField};
+use crate::store::{FieldChange, Id, Store, TodoField};
 use crate::theme::Theme;
 use crate::tree::{Expanded, Node, Row, TreeState, todo_rows, workspace_rows};
 
@@ -61,10 +63,13 @@ impl Default for Settings {
 
 /// What replaces the default bar for a while
 ///
-/// Later tickets add the confirm, search and sort bars here.
+/// One slot, like Python's bar switcher: a new notification replaces whatever
+/// is shown. Ticket 05 adds the search and sort bars.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BarOverlay {
     Notification(Notification),
+    /// "Are you sure?" before removing this item, in CONFIRM mode
+    Confirm(Node),
 }
 
 pub struct App {
@@ -191,7 +196,8 @@ impl App {
                     }
                 }
             },
-            Mode::Search | Mode::Sort | Mode::Confirm => {}
+            Mode::Confirm => self.answer_confirm(key),
+            Mode::Search | Mode::Sort => {}
         }
     }
 
@@ -231,6 +237,16 @@ impl App {
             "edit_due" => self.start_edit("due"),
             "edit_recurrence" => self.start_edit("recurrence"),
             "edit_effort" => self.start_edit("effort"),
+            "add_sibling" => self.add_sibling()?,
+            "add_child_node" => self.add_child()?,
+            "remove_node" => self.remove_node()?,
+            "shift_up" => self.shift(true)?,
+            "shift_down" => self.shift(false)?,
+            "toggle_expand" => self.toggle_expand()?,
+            "toggle_expand_parent" => self.toggle_expand_parent()?,
+            "toggle_complete" => self.toggle_complete()?,
+            "increase_urgency" => self.change_urgency(1)?,
+            "decrease_urgency" => self.change_urgency(-1)?,
             _ if ACTIONS.iter().any(|(n, _)| *n == name) => {}
             _ => return Err(format!("Unknown action: {name}")),
         }
@@ -311,39 +327,23 @@ impl App {
                 .map(|_| ())
                 .map_err(|e| e.to_string()),
             EditTarget::Todo(id, column) => match parse_todo_input(column, text, self.now())? {
-                Some(value) => self.set_todo_field(id, value),
+                Some(value) => self.set_todo_field(id, value).map(|_| ()),
                 None => Ok(()),
             },
         }
     }
 
-    /// Changes one field of a todo: the one save path for edits (and Lua later)
+    /// Changes one field of a todo: the one save path for edits, key actions
+    /// (and Lua later)
     ///
-    /// Keeps Python's rules for recurring todos: setting a recurrence makes the
-    /// todo pending, and a recurring todo always has a due date (now, if it had
-    /// none).
-    pub fn set_todo_field(&mut self, id: Id, value: TodoField) -> Result<(), String> {
-        let sets_recurrence = matches!(value, TodoField::Recurrence(Some(_)));
+    /// Follows the store's rules (`Store::change_todo`): completion
+    /// propagation, recurrence, urgency limits. Returns every field that
+    /// changed, for "field changed" events.
+    pub fn set_todo_field(&mut self, id: Id, value: TodoField) -> Result<Vec<FieldChange>, String> {
+        let now = self.now();
         self.store
-            .set_todo_field(id, value)
-            .map_err(|e| e.to_string())?;
-
-        // Ticket 04 routes this through completion propagation
-        if sets_recurrence {
-            self.store
-                .set_todo_field(id, TodoField::Pending(true))
-                .map_err(|e| e.to_string())?;
-        }
-        if let Some(todo) = self.store.todo(id)
-            && todo.recurrence.is_some()
-            && todo.due.is_none()
-        {
-            let now = self.now();
-            self.store
-                .set_todo_field(id, TodoField::Due(Some(now)))
-                .map_err(|e| e.to_string())?;
-        }
-        Ok(())
+            .change_todo(id, value, now)
+            .map_err(|e| e.to_string())
     }
 
     fn switch_focus(&mut self) {

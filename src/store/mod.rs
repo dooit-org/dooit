@@ -9,6 +9,12 @@ use std::path::{Path, PathBuf};
 use chrono::{NaiveDate, NaiveDateTime, TimeDelta};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+mod status;
+mod structure;
+
+pub use status::FieldChange;
+pub use structure::Removed;
+
 pub type Id = i64;
 pub type Result<T> = rusqlite::Result<T>;
 
@@ -264,10 +270,55 @@ impl Store {
         depth
     }
 
+    /// An `order_index` after every child of `parent`
+    ///
+    /// Not the child count: deleting leaves gaps, and a count could then land
+    /// in the middle.
+    fn next_workspace_index(&self, parent: Id) -> i64 {
+        self.child_workspaces(parent)
+            .last()
+            .and_then(|&id| self.workspace(id))
+            .map_or(0, |w| w.order_index + 1)
+    }
+
+    fn next_todo_index(&self, parent: TodoParent) -> i64 {
+        self.todo_children(parent)
+            .last()
+            .and_then(|&id| self.todo(id))
+            .map_or(0, |t| t.order_index + 1)
+    }
+
+    /// The todos directly under a workspace or a todo, in order
+    pub fn todo_children(&self, parent: TodoParent) -> Vec<Id> {
+        match parent {
+            TodoParent::Workspace(w) => self.workspace_todos(w),
+            TodoParent::Todo(t) => self.child_todos(t),
+        }
+    }
+
+    /// What a todo hangs off
+    pub fn todo_parent(&self, id: Id) -> Option<TodoParent> {
+        let todo = self.todo(id)?;
+        match (todo.parent_todo, todo.parent_workspace) {
+            (Some(t), _) => Some(TodoParent::Todo(t)),
+            (None, Some(w)) => Some(TodoParent::Workspace(w)),
+            (None, None) => None,
+        }
+    }
+
+    /// The workspace whose todo tree shows this todo
+    pub fn todo_workspace(&self, id: Id) -> Option<Id> {
+        let mut todo = self.todo(id)?;
+        while let Some(parent) = todo.parent_todo {
+            todo = self.todo(parent)?;
+        }
+        todo.parent_workspace
+    }
+
     /// Adds a workspace at the end of `parent` (the root when `None`)
     pub fn add_workspace(&mut self, parent: Option<Id>, description: &str) -> Result<Id> {
         let parent = parent.unwrap_or(self.root);
-        let order_index = self.child_workspaces(parent).len() as i64;
+        let order_index = self.next_workspace_index(parent);
         self.conn.execute(
             "INSERT INTO workspace (order_index, description, is_root, parent_workspace_id)
              VALUES (?1, ?2, 0, ?3)",
@@ -290,12 +341,12 @@ impl Store {
     /// Adds a todo at the end of a workspace or of another todo
     pub fn add_todo(&mut self, parent: TodoParent, description: &str) -> Result<Id> {
         let (workspace, todo, order_index) = match parent {
-            TodoParent::Workspace(w) => (Some(w), None, self.workspace_todos(w).len()),
-            TodoParent::Todo(t) => (None, Some(t), self.child_todos(t).len()),
+            TodoParent::Workspace(w) => (Some(w), None, self.next_todo_index(parent)),
+            TodoParent::Todo(t) => (None, Some(t), self.next_todo_index(parent)),
         };
         let todo = Todo {
             id: 0,
-            order_index: order_index as i64,
+            order_index,
             description: description.to_string(),
             due: None,
             effort: 0,

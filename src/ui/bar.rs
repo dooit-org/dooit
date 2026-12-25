@@ -2,8 +2,8 @@
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::Style;
-use ratatui::text::Line;
+use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Padding, Paragraph};
 
 use crate::app::{App, BarOverlay, Mode};
@@ -31,6 +31,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
         Some(BarOverlay::Notification(notification)) => {
             draw_notification(frame, area, &app.theme, notification)
         }
+        Some(BarOverlay::Confirm(_)) => draw_confirm(frame, area, &app.theme),
         None => {
             let base = Style::new()
                 .bg(app.theme.background2)
@@ -61,6 +62,23 @@ pub fn draw_notification(
         area,
     );
 }
+
+/// Python's confirm bar: the question in bold `background1` on red, with a
+/// space of padding at each end
+pub fn draw_confirm(frame: &mut Frame, area: Rect, theme: &Theme) {
+    let block = Block::new()
+        .padding(Padding::horizontal(1))
+        .style(Style::new().bg(theme.red));
+    let text = Span::styled(
+        CONFIRM_MESSAGE,
+        Style::new()
+            .fg(theme.background1)
+            .add_modifier(Modifier::BOLD),
+    );
+    frame.render_widget(Paragraph::new(Line::from(text)).block(block), area);
+}
+
+pub const CONFIRM_MESSAGE: &str = "Are you sure? [y/N]";
 
 /// The built-in bar: mode, a gap, the clock, a space, the user name
 pub fn default_segments(app: &App) -> Vec<Segment> {
