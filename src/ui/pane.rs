@@ -16,7 +16,6 @@ use crate::theme::{DIM_FACTOR, TEXTUAL_FOREGROUND, Theme, blend};
 use crate::tree::{Node, Row, TreeState};
 use crate::ui::dashboard;
 use crate::ui::rows::{Cell, layout_row};
-use crate::ui::scrollbar::{self, Scroll};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 /// A bordered pane like the Python `ModelTree`: a border (heavy by default),
@@ -30,17 +29,12 @@ pub fn pane_block(
     title: Option<&str>,
     focused: bool,
 ) -> Block<'static> {
-    let (border, title_style) = if focused {
-        (
-            theme.primary,
-            Style::new().fg(theme.background1).bg(theme.primary),
-        )
+    let border = if focused {
+        theme.primary
     } else {
-        (
-            theme.background3,
-            Style::new().fg(theme.foreground1).bg(theme.background3),
-        )
+        theme.background3
     };
+    let title_style = label_style(theme, focused);
     let opacity = appearance.opacity(focused);
     let border = Style::new().fg(blend(border, theme.background1, opacity));
 
@@ -62,6 +56,25 @@ pub fn pane_block(
         ]));
     }
     block
+}
+
+/// The pill a pane's title (and its counter) is drawn in
+fn label_style(theme: &Theme, focused: bool) -> Style {
+    if focused {
+        Style::new().fg(theme.background1).bg(theme.primary)
+    } else {
+        Style::new().fg(theme.foreground1).bg(theme.background3)
+    }
+}
+
+/// `text` near the bottom-right corner of `area`, like a title on the bottom
+/// border: there's no scrollbar, so this says where you are in a long list
+pub fn draw_counter(buffer: &mut Buffer, area: Rect, text: &str, style: Style) {
+    let text = format!(" {text} ");
+    let width = text.width() as u16;
+    if area.width >= width + 4 && area.height > 0 {
+        buffer.set_string(area.right() - 2 - width, area.bottom() - 1, text, style);
+    }
 }
 
 pub fn draw_workspaces(frame: &mut Frame, area: Rect, app: &mut App, focused: bool) {
@@ -255,8 +268,17 @@ pub fn draw_tree(
     if inner.width > 0 && inner.height > 0 {
         if rows.is_empty() {
             draw_empty(frame, inner, theme);
-        } else {
-            draw_rows(frame, inner, theme, (focused, opacity), rows, state, cells);
+        } else if draw_rows(frame, inner, theme, (focused, opacity), rows, state, cells) {
+            let position = state
+                .index(rows)
+                .map_or("-".into(), |i| (i + 1).to_string());
+            let counter = format!("{position}/{}", rows.len());
+            draw_counter(
+                frame.buffer_mut(),
+                area,
+                &counter,
+                label_style(theme, focused),
+            );
         }
     }
 
@@ -267,7 +289,8 @@ pub fn draw_tree(
     resolve_dim(frame.buffer_mut(), inner, theme.background1);
 }
 
-/// The rows of a tree pane, scrolled to show the cursor
+/// The rows of a tree pane, scrolled to show the cursor; true when they
+/// don't all fit
 fn draw_rows(
     frame: &mut Frame,
     inner: Rect,
@@ -276,20 +299,12 @@ fn draw_rows(
     rows: &[Row],
     state: &mut TreeState,
     cells: impl Fn(&Row) -> Vec<Cell>,
-) {
+) -> bool {
     let height = inner.height as usize;
-    let layout = |width: usize| -> Vec<Vec<Line<'static>>> {
-        rows.iter().map(|r| layout_row(&cells(r), width)).collect()
-    };
-    let mut rendered = layout(inner.width as usize);
-    // Like Textual, rows that overflow get a scrollbar and one column less
-    let overflows = rendered.iter().map(Vec::len).sum::<usize>() > height;
-    let rows_area = if overflows && inner.width > 1 {
-        rendered = layout(inner.width as usize - 1);
-        Rect::new(inner.x, inner.y, inner.width - 1, inner.height)
-    } else {
-        inner
-    };
+    let rendered: Vec<Vec<Line<'static>>> = rows
+        .iter()
+        .map(|r| layout_row(&cells(r), inner.width as usize))
+        .collect();
     let heights: Vec<usize> = rendered.iter().map(Vec::len).collect();
     scroll_into_view(state, rows, &heights, height);
 
@@ -316,7 +331,7 @@ fn draw_rows(
             if y >= inner.bottom() {
                 break 'rows;
             }
-            let area = Rect::new(rows_area.x, y, rows_area.width, 1);
+            let area = Rect::new(inner.x, y, inner.width, 1);
             let mut paragraph = Paragraph::new(line.clone());
             if rows[index].dimmed {
                 paragraph = paragraph.style(dimmed);
@@ -328,21 +343,7 @@ fn draw_rows(
         }
     }
 
-    if rows_area != inner {
-        let scroll = Scroll {
-            virtual_size: heights.iter().sum(),
-            window: height,
-            position: heights[..state.offset].iter().sum(),
-        };
-        let bar = Rect::new(rows_area.right(), inner.y, 1, inner.height);
-        scrollbar::draw(
-            frame.buffer_mut(),
-            bar,
-            scroll,
-            theme.background3,
-            theme.primary,
-        );
-    }
+    heights.iter().sum::<usize>() > height
 }
 
 /// A border title cut to fit a box `width` wide, as Textual cuts it

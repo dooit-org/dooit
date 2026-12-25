@@ -28,6 +28,7 @@ dooit is rewritten in Rust: one fast binary for Linux, macOS and Windows, with t
 
 - `config.py` isn't read any more; dooit says so at startup while it's there and there's no `config.lua`. dooit-extras isn't needed
 - No CSS, and no mouse support
+- No scrollbars: a pane whose items don't fit shows where the cursor is on its bottom border (`11/100`), and a help screen that doesn't fit shows how far down you are (`40%`)
 - Due dates take relative English: `tomorrow at 5pm`, `next fri 9am`, `in 3 days`, `+3d`, `2w`, `noon`, as well as written dates like `31 jan` and `2026-01-31 14:30`. Slashed dates are month first unless the first number can only be a day (`31/01/2026`)
 - Completing works through every level: completing a todo completes everything inside it, completing the last pending todo inside a todo completes that todo, and a pending todo inside reopens every todo above it (v3 went one level). Completing a recurring todo only moves its due date
 - Pasting puts the copied item next to the highlighted one at any depth, in any workspace. A copy is taken when you press `Y`, so later changes to the original don't affect it

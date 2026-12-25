@@ -91,17 +91,16 @@ fn help_colours_match_python() {
 }
 
 #[test]
-fn a_short_terminal_scrolls_the_help_with_a_scrollbar() {
+fn a_short_terminal_scrolls_the_help_and_shows_how_far() {
     let mut app = app(one_workspace());
     press_drawn(&mut app, &["?", "j", "j", "down"], 100, 20);
     let buffer = render(&mut app, 100, 20);
     insta::assert_snapshot!(text(&buffer));
 
-    let theme = Theme::default();
-    // track and thumb in the last column; the page is one column narrower
-    assert_eq!(buffer[(99, 0)].bg, theme.background3);
-    assert_eq!(buffer[(99, 5)].bg, theme.primary);
-    assert_eq!(find(&buffer, "Key Bindings").0, 43);
+    // 3 of 28 lines down; the page keeps its full width
+    let last = text(&buffer).lines().last().unwrap().to_string();
+    assert!(last.ends_with(" 10%   "), "{last:?}");
+    assert_eq!(find(&buffer, "Key Bindings").0, 44);
 }
 
 #[test]

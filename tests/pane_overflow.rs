@@ -1,4 +1,4 @@
-//! What panes look like when their rows don't fit: a scrollbar, and titles
+//! What panes look like when their rows don't fit: a `11/100` counter, and titles
 //! cut short with `…`. Compared cell by cell with Python dooit.
 
 mod common;
@@ -23,49 +23,39 @@ fn crowded() -> Store {
 }
 
 #[test]
-fn overflowing_panes_get_a_scrollbar() {
+fn overflowing_panes_show_where_the_cursor_is() {
     let mut app = app(crowded());
     press(&mut app, &["j", "tab"]);
     let buffer = render(&mut app, 100, 12);
     insta::assert_snapshot!(text(&buffer));
+    let screen = text(&buffer);
+    let bottom = screen.lines().nth(10).unwrap();
+    // workspaces: the 1st of 16 rows; todos: none highlighted yet, 20 rows
+    assert!(bottom.contains("━ 1/16 ━┛"), "{bottom}");
+    assert!(bottom.contains("━ -/20 ━┛"), "{bottom}");
 
+    // styled like the title: a pill in the border colour
     let theme = Theme::default();
-    // workspaces: 16 rows in 7, the thumb ends on its 4th row
-    for y in 2..5 {
-        assert_eq!(buffer[(17, y)].bg, theme.primary, "row {y}");
-    }
-    assert_eq!(buffer[(17, 5)].symbol(), "▇");
-    assert_eq!(
-        (buffer[(17, 5)].fg, buffer[(17, 5)].bg),
-        (theme.background3, theme.primary)
-    );
-    assert_eq!(buffer[(17, 6)].bg, theme.background3);
-    // the padding stays right of the scrollbar, and rows stop left of it
-    assert_eq!(buffer[(18, 5)].bg, theme.background1);
-    assert_eq!(buffer[(16, 2)].bg, theme.background3);
-    // no scrollbar on the padding rows
-    assert_eq!(buffer[(17, 1)].bg, theme.background1);
-    assert_eq!(buffer[(17, 9)].bg, theme.background1);
+    let (x, _) = bottom.char_indices().find(|(_, c)| *c == '1').unwrap();
+    let x = bottom[..x].chars().count() as u16;
+    assert_eq!(buffer[(x, 10)].bg, theme.background3);
 }
 
 #[test]
-fn the_thumb_follows_the_cursor() {
+fn the_counter_follows_the_cursor() {
     let mut app = app(crowded());
     press(&mut app, &["j", "tab", "G"]);
-    let buffer = render(&mut app, 100, 12);
-    let theme = Theme::default();
-    assert_eq!(buffer[(97, 8)].bg, theme.primary);
-    assert_eq!(buffer[(97, 2)].bg, theme.background3);
-    assert!(text(&buffer).contains("Todo 20"));
+    let screen = text(&render(&mut app, 100, 12));
+    assert!(screen.lines().nth(10).unwrap().contains(" 20/20 "));
+    assert!(screen.contains("Todo 20"));
 }
 
 #[test]
-fn panes_that_fit_have_no_scrollbar() {
+fn panes_that_fit_have_no_counter() {
     let mut app = app(crowded());
     press(&mut app, &["j"]);
-    let buffer = render(&mut app, 100, 30);
-    let theme = Theme::default();
-    assert!((1..28).all(|y| buffer[(17, y)].bg != theme.primary));
+    let screen = text(&render(&mut app, 100, 30));
+    assert!(!screen.contains("/16"), "{screen}");
 }
 
 #[test]
@@ -85,6 +75,7 @@ fn narrow_titles_end_with_an_ellipsis() {
 
 #[test]
 fn narrow_rows_cut_long_words_like_python() {
+    // too narrow for the counter, so only the rows show
     let mut app = app(crowded());
     let buffer = render(&mut app, 40, 12);
     let pane: Vec<String> = text(&buffer)
@@ -97,12 +88,12 @@ fn narrow_rows_cut_long_words_like_python() {
         [
             "┏━ W… ━┓",
             "┃      ┃",
-            "┃  …   ┃",
-            "┃  … ▃ ┃",
+            "┃  A…  ┃",
+            "┃  S…  ┃",
             "┃  1   ┃",
-            "┃  …   ┃",
+            "┃  S…  ┃",
             "┃  2   ┃",
-            "┃  …   ┃",
+            "┃  S…  ┃",
             "┃  3   ┃",
             "┃      ┃",
             "┗━━━━━━┛",

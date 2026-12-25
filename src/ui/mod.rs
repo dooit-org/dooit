@@ -6,7 +6,6 @@ pub mod help;
 pub mod notice;
 pub mod pane;
 pub mod rows;
-pub mod scrollbar;
 pub mod table;
 pub mod wrap;
 

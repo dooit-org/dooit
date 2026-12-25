@@ -2,16 +2,16 @@
 source: tests/help_screen.rs
 expression: text(&buffer)
 ---
-           ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎            
-                                                                                                   ▇
-                                           Key Bindings                                             
+           ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎           
+                                                                                                    
+                                            Key Bindings                                            
                                                                                                     
                                                                                                     
               <tab>    -> Switch focus between the workspace and the todo list                      
               j        -> Move the cursor down in the focused list                                  
               k        -> Move the cursor up in the focused list                                    
               i        -> Start editing the description of the focused item                         
-              d        -> Start editing the due date of the todo                                   ▄
+              d        -> Start editing the due date of the todo                                    
               r        -> Start editing the recurrence of the todo                                  
               e        -> Start editing the effort of the todo                                      
               a        -> Add a sibling to highlighted item                                         
@@ -21,4 +21,4 @@ expression: text(&buffer)
               G        -> Move the cursor to the bottom of the list                                 
               A        -> Add a child to the highlighted item                                       
               J        -> Shift the highlighted item down                                           
-              K        -> Shift the highlighted item up
+              K        -> Shift the highlighted item up                                       10%

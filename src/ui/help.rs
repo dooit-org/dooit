@@ -4,9 +4,9 @@
 //! tall border, the key tables on `background2` under a "Key Bindings" title,
 //! and the outro, each 80% of the width and centred, with a margin of one
 //! line between them. The whole page is drawn onto a canvas as tall as it
-//! needs, and the screen shows a window of it; when it doesn't fit, a
-//! scrollbar takes the last column (and the page gets one column narrower),
-//! as Textual's screen does. The bar doesn't show beneath it.
+//! needs, and the screen shows a window of it; when it doesn't fit, how far
+//! down you are shows in the bottom-right corner (`40%`). The bar doesn't
+//! show beneath it.
 
 use std::iter;
 
@@ -18,8 +18,7 @@ use ratatui::text::{Line, Span};
 
 use crate::app::{App, HelpGroup};
 use crate::theme::{TEXTUAL_FOREGROUND, Theme, blend};
-use crate::ui::pane::border_label;
-use crate::ui::scrollbar::{self, Scroll};
+use crate::ui::pane::{border_label, draw_counter};
 use crate::ui::table::column_widths;
 use crate::ui::wrap::{Overflow, wrap, wrap_content};
 
@@ -35,12 +34,8 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let groups = app.help_groups();
     let theme = &app.theme;
 
-    let mut width = area.width;
-    let mut page = render_page(theme, &groups, width);
-    if page.area.height > area.height && width > 1 {
-        width -= 1;
-        page = render_page(theme, &groups, width);
-    }
+    let width = area.width;
+    let page = render_page(theme, &groups, width);
     let page_height = page.area.height as usize;
     help.max_scroll = page_height.saturating_sub(area.height as usize);
     help.scroll = help.scroll.min(help.max_scroll);
@@ -55,14 +50,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         }
     }
 
-    if width < area.width {
-        let scroll = Scroll {
-            virtual_size: page_height,
-            window: area.height as usize,
-            position: help.scroll,
-        };
-        let bar = Rect::new(area.right() - 1, area.y, 1, area.height);
-        scrollbar::draw(buffer, bar, scroll, theme.background3, theme.primary);
+    if let Some(percent) = (help.scroll * 100).checked_div(help.max_scroll) {
+        let style = Style::new().fg(theme.background1).bg(theme.primary);
+        draw_counter(buffer, area, &format!("{percent}%"), style);
     }
 }
 
