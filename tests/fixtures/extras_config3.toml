@@ -1,7 +1,6 @@
 # dooit-extras "config 3" (site/docs/configs/code/config3.py): its theme,
-# layout, column formatting and bar in TOML. Its dashboard and dimmed
-# unfocused pane are ticket 11. Icons are written as escapes; they're Nerd
-# Font glyphs.
+# layout, column formatting, bar, dashboard and dimmed unfocused pane in
+# TOML. Icons are written as escapes; they're Nerd Font glyphs.
 
 # the same colours as its Everforest
 theme = "dooit-everforest"
@@ -92,3 +91,33 @@ type = "clock"
 time_format = "%H:%M"
 format = " \U000f0954 {} "
 bg = "yellow"
+
+# setup_dashboard: a header, the art in primary with the cry for help
+# reversed and DOOIT in secondary, and a question
+[dashboard]
+lines = [
+    "[bold italic secondary]Welcome again to your daily life, piled with unfinished tasks![/]",
+'''
+[primary]
+                                                    ____
+                                         v        _(    )
+        _ ^ _                          v         (___(__)
+       '_\V/ `
+       ' oX`
+          X                             
+          X           [reverse] Help, I can't finish! [/reverse]
+          X          -                                      .
+          X        \O/                                      |\
+          X.a##a.   M                                       |_\
+       .aa########a.>>                                 _____|_____
+    .a################aa.                              \ [secondary] DOOIT [/secondary] /
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[/]''',
+    "",
+    "",
+    "[secondary]Will you finish your tasks today?[/]",
+]
+
+# dim_unfocused(api, "60%")
+[appearance]
+unfocused_opacity = 60

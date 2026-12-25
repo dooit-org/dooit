@@ -1,0 +1,16 @@
+---
+source: tests/dashboard_appearance.rs
+expression: "text(&render(&mut app, 18, 12))"
+---
+┏━┓┏━━━━━━━━━━━━━┓
+┃ ┃┃             ┃
+┃ ┃┃   A title   ┃
+┃ ┃┃ /\_/\       ┃
+┃ ┃┃( o.o )  meow┃
+┃ ┃┃ > ^ <       ┃
+┃ ┃┃             ┃
+┃ ┃┃   5 to go   ┃
+┃ ┃┃             ┃
+┃ ┃┃             ┃
+┗━┛┗━━━━━━━━━━━━━┛
+ NORM… 10:30:… te…

@@ -15,6 +15,8 @@ pub fn apply(app: &mut App, config: &Config, problems: &mut Problems) {
     app.settings = config.settings();
     app.todo_layout = config.todo_layout();
     app.formats = config.formats();
+    app.dashboard = config.dashboard();
+    app.appearance = config.appearance();
     apply_keys(app, config, problems);
     apply_bar(app, config, problems);
 }

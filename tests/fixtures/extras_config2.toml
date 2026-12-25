@@ -1,5 +1,5 @@
 # dooit-extras "config 2" (site/docs/configs/code/config2.py): its theme,
-# layout, column formatting and bar in TOML. Its dashboard is ticket 11.
+# layout, column formatting, bar and dashboard in TOML.
 # Icons are written as escapes; they're Nerd Font glyphs.
 
 # its catppuccin differs from the built-in one in three colours
@@ -96,3 +96,28 @@ width = 1
 type = "date"
 format = " \U000f00f0 {} "
 bg = "primary"
+
+# setup_dashboard: a header, the cat in primary with TODOS in red, then the
+# todos due today that are still pending, and the overdue ones
+[dashboard]
+lines = [
+    "[bold italic secondary]Another day, another opportunity to organize my todos and then procrastinate[/]",
+'''
+[primary]
+   ,-.       _,---._ __  / \
+ /  )    .-'       `./ /   \
+(  (   ,'            `/    /|
+ \  `-"             \'\   / |
+  `.              ,  \ \ /  |
+   /`.          ,'-`----Y   |
+  (            ;        |   '
+  |  ,-.    ,-'         |  /
+  |  | (   |      [red]TODOS[/red] | /
+  )  |  \  `.___________|/
+  `--'   `--'
+    [/]''',
+    "",
+    "",
+    "[green]\U000f0820 Tasks pending today: {due_today}[/]",
+    "[red]\U000f0047 Tasks still overdue: {overdue}[/]",
+]

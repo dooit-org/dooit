@@ -16,40 +16,41 @@ expression: style_dump(&buffer)
 ┗━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  󰌪 NOR                                                                      󱎫 No Timers  󰥔 10:30 
 
-a #3A454A on #2B3339
-b #D3C6AA on #3A454A
+a #30393F on #2B3339
+b #8F8B7C on #343D43
 c #83C092 on #2B3339
 d #2B3339 on #83C092
-e #FDF6E3 on #2B3339
-f #E0E0E0 on #3A454A
-g #83C092 on #3A454A
-h #FDF6E3 on #5C6B55 bold
-i #DBBC7F on #5C6B55
-j #83C092 on #5C6B55 bold
-k #A7C080 on #5C6B55 bold
-l #DBBC7F on #5C6B55 bold
-m #A7C080 on #2B3339
-n #B5B3A9 on #2B3339 strike
-o #B5B3A9 on #2B3339
-p #DBBC7F on #2B3339
-q #E67E80 on #2B3339
-r #659073 on #2B3339 strike
-s #2B3339 on #83C092 bold
-t #83C092 on #323D43
-u #FDF6E3 on #323D43
-v #DBBC7F on #83C092
-w #2B3339 on #DBBC7F
+e #A9A89F on #2B3339
+f #FDF6E3 on #2B3339
+g #979A9D on #30393F
+h #5F876E on #30393F
+i #FDF6E3 on #5C6B55 bold
+j #DBBC7F on #5C6B55
+k #83C092 on #5C6B55 bold
+l #A7C080 on #5C6B55 bold
+m #DBBC7F on #5C6B55 bold
+n #A7C080 on #2B3339
+o #B5B3A9 on #2B3339 strike
+p #B5B3A9 on #2B3339
+q #DBBC7F on #2B3339
+r #E67E80 on #2B3339
+s #659073 on #2B3339 strike
+t #2B3339 on #83C092 bold
+u #83C092 on #323D43
+v #FDF6E3 on #323D43
+w #DBBC7F on #83C092
+x #2B3339 on #DBBC7F
 
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-aefffffgggggffffffeacehiihhhhhhhhhhhhhhhjjjjjjjjkkkkkkhhhhhhhhhhhhhhhhhhhhhhhhhhllhhhhhhhhhhhhhhhhec
-aeeeeeeeeeeeeeeeeeeaceeeeemmennnnnnnnnnnneeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeoeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceeeeeppeeeeeecccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeppeeeeeeeeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceeqqeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeqqeeeeeeeeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceemmennnnnnnnnrrrrrrrrnnnnnneeeeeeeeeeeeeeeeeeeeeeeeeeeeeeemmeeeeeeeeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceeppeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeoeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
+aeggggghhhhhggggggeacfijjiiiiiiiiiiiiiiikkkkkkkklllllliiiiiiiiiiiiiiiiiiiiiiiiiimmiiiiiiiiiiiiiiiifc
+aeeeeeeeeeeeeeeeeeeacfffffnnfoooooooooooofffffffffffffffffffffffffffffffffffffffffffffffpffffffffffc
+aeeeeeeeeeeeeeeeeeeacfffffqqffffffccccccffffffffffffffffffffffffffffffffffffffffqqfffffffffffffffffc
+aeeeeeeeeeeeeeeeeeeacffrrfffffffffffffffffffffffffffffffffffffffffffffffffffffffrrfffffffffffffffffc
+aeeeeeeeeeeeeeeeeeeacffnnfooooooooossssssssoooooofffffffffffffffffffffffffffffffnnfffffffffffffffffc
+aeeeeeeeeeeeeeeeeeeacffqqfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffpffffffffffc
+aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
+aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
+aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
 aaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-sssssstuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuutdddddddddddddvwwwwwwwww
+ttttttuvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvudddddddddddddwxxxxxxxxx

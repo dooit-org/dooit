@@ -75,15 +75,11 @@ fn defaults_match_the_built_in_values() {
         .collect();
     assert_eq!(keys, DEFAULT_KEYS);
 
-    let lines: Vec<&str> = config
-        .get(&["dashboard", "lines"])
-        .unwrap()
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|l| l.as_str().unwrap())
-        .collect();
-    assert_eq!(lines, crate::app::DEFAULT_DASHBOARD);
+    assert_eq!(config.dashboard(), crate::dashboard::Dashboard::default());
+    assert_eq!(
+        config.appearance(),
+        crate::appearance::Appearance::default()
+    );
 }
 
 #[test]

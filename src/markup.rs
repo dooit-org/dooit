@@ -202,6 +202,97 @@ impl Markup {
         }
         result
     }
+
+    /// `fill` for text where `{{` and `}}` write literal braces (the
+    /// dashboard's lines, whose ASCII art may need braces)
+    pub fn fill_escaped(&self, value: impl Fn(&str) -> Option<Markup>) -> Markup {
+        let mut result = Markup::default();
+        for piece in &self.pieces {
+            for token in template_tokens(&piece.text) {
+                match token {
+                    Token::Text(text) => result.push(text, piece.style.clone()),
+                    Token::Name(name) => match value(name) {
+                        Some(filled) => result.append(filled.over(&piece.style)),
+                        None => result.push(format!("{{{name}}}"), piece.style.clone()),
+                    },
+                }
+            }
+        }
+        result
+    }
+
+    /// The text split at each newline, styles kept: one `Markup` per line
+    pub fn lines(&self) -> Vec<Markup> {
+        let mut lines = vec![Markup::default()];
+        for piece in &self.pieces {
+            for (i, part) in piece.text.split('\n').enumerate() {
+                if i > 0 {
+                    lines.push(Markup::default());
+                }
+                let line = lines.last_mut().expect("never empty");
+                line.push(part, piece.style.clone());
+            }
+        }
+        lines
+    }
+}
+
+/// A piece of a template with escaped braces
+#[derive(Debug, PartialEq, Eq)]
+enum Token<'a> {
+    Text(&'a str),
+    /// `{name}`
+    Name(&'a str),
+}
+
+/// Splits `text` into literal text and `{name}` placeholders, `{{` and `}}`
+/// being literal braces
+fn template_tokens(text: &str) -> Vec<Token<'_>> {
+    let mut tokens = Vec::new();
+    let mut start = 0;
+    let mut i = 0;
+    let bytes = text.as_bytes();
+    // braces are ASCII, so slicing at one is always on a char boundary
+    while i < bytes.len() {
+        if !matches!(bytes[i], b'{' | b'}') {
+            i += 1;
+            continue;
+        }
+        if bytes.get(i + 1) == Some(&bytes[i]) {
+            tokens.push(Token::Text(&text[start..i + 1]));
+            i += 2;
+            start = i;
+            continue;
+        }
+        if bytes[i] == b'{' {
+            let inner = &text[i + 1..];
+            let end = inner
+                .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .unwrap_or(inner.len());
+            if end > 0 && inner[end..].starts_with('}') {
+                tokens.push(Token::Text(&text[start..i]));
+                tokens.push(Token::Name(&inner[..end]));
+                i += end + 2;
+                start = i;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    tokens.push(Token::Text(&text[start..]));
+    tokens.retain(|t| *t != Token::Text(""));
+    tokens
+}
+
+/// The `{name}` placeholders in a line where `{{` and `}}` are literal braces
+pub fn escaped_placeholders(text: &str) -> Vec<&str> {
+    template_tokens(text)
+        .into_iter()
+        .filter_map(|t| match t {
+            Token::Name(name) => Some(name),
+            Token::Text(_) => None,
+        })
+        .collect()
 }
 
 /// The first `{name}` in `text`: what's before it, the name, what's after
@@ -549,6 +640,27 @@ mod tests {
                 (">", Some("green"), None, Modifier::BOLD),
             ]
         );
+    }
+
+    #[test]
+    fn escaped_braces_are_literal_when_filling() {
+        let template = Markup::parse("{{x}} [red]{n}[/] {nope} {{{n}}} }} {");
+        let filled = template.fill_escaped(|name| (name == "n").then(|| Markup::plain("3")));
+        assert_eq!(filled.text(), "{x} 3 {nope} {3} } {");
+        assert_eq!(filled.pieces[1].style.fg.as_deref(), Some("red"));
+        assert_eq!(
+            escaped_placeholders("{{x}} {a} é{b}{} {{{c}}}"),
+            ["a", "b", "c"]
+        );
+    }
+
+    #[test]
+    fn lines_split_at_newlines_keeping_styles() {
+        let markup = Markup::parse("a\n[red]b\nc[/]\n");
+        let lines = markup.lines();
+        let texts: Vec<String> = lines.iter().map(Markup::text).collect();
+        assert_eq!(texts, ["a", "b", "c", ""]);
+        assert_eq!(lines[2].pieces[0].style.fg.as_deref(), Some("red"));
     }
 
     #[test]

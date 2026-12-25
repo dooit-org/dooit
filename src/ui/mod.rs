@@ -40,10 +40,13 @@ fn draw_main(frame: &mut Frame, app: &mut App) {
 
     let [main, bar_area] =
         Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(frame.area());
-    let [left, right] = panes_layout(main);
-
-    pane::draw_workspaces(frame, left, app, app.focus == Focus::Workspaces);
-    pane::draw_right(frame, right, app);
+    if app.workspaces_hidden {
+        pane::draw_right(frame, main, app);
+    } else {
+        let [left, right] = panes_layout(main);
+        pane::draw_workspaces(frame, left, app, app.focus == Focus::Workspaces);
+        pane::draw_right(frame, right, app);
+    }
     bar::draw(frame, bar_area, app);
 }
 

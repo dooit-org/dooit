@@ -1,0 +1,16 @@
+---
+source: tests/dashboard_appearance.rs
+expression: "text(&render(&mut app, 50, 12))"
+---
+┏━ Wor… ━┓┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃        ┃┃                                      ┃
+┃  Work  ┃┃                               A title┃
+┃  Home  ┃┃                          /\_/\       ┃
+┃        ┃┃                         ( o.o )  meow┃
+┃        ┃┃                          > ^ <       ┃
+┃        ┃┃                                      ┃
+┃        ┃┃                               5 to go┃
+┃        ┃┃                                      ┃
+┃        ┃┃                                      ┃
+┗━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ NORMAL                         10:30:00   tester

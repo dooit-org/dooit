@@ -85,9 +85,12 @@ children = "any"
 [dashboard]
 align = "center"
 lines = ["Welcome to Dooit!", "", "If you're stuck, press '?' for help."]
+date_format = "%A, %d %b"
 
 [appearance]
 unfocused_opacity = 100
+border = "thick"
+focused_border = "thick"
 
 [[bar]]
 type = "mode"

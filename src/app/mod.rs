@@ -19,7 +19,9 @@ use chrono::{Local, NaiveDateTime, Utc};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
+use crate::appearance::Appearance;
 use crate::bar::{BarState, BarWidget, Stopwatch, WidgetKind, default_bar};
+use crate::dashboard::Dashboard;
 use crate::edit::{EditTarget, Editing, parse_todo_input};
 use crate::format::{DEFAULT_TODO_LAYOUT, Formats, TodoColumn, edit_value};
 use crate::input::Input;
@@ -107,7 +109,12 @@ pub struct App {
     /// How each column looks (`[todo.*]`, `[workspace.description]`)
     pub formats: Formats,
     /// What the right pane shows while no workspace is highlighted
-    pub dashboard: Vec<String>,
+    pub dashboard: Dashboard,
+    /// Borders and the unfocused pane's fading (`[appearance]`)
+    pub appearance: Appearance,
+    /// The workspace pane is hidden (`toggle_workspaces`): the right pane
+    /// takes the full width
+    pub workspaces_hidden: bool,
     /// The bar's widgets, left to right (`[[bar]]`)
     pub bar: Vec<BarWidget>,
     /// The ticker widgets' stopwatch, one for the whole app
@@ -150,7 +157,9 @@ impl App {
             settings: Settings::default(),
             todo_layout: DEFAULT_TODO_LAYOUT.to_vec(),
             formats: Formats::default(),
-            dashboard: DEFAULT_DASHBOARD.iter().map(|l| l.to_string()).collect(),
+            dashboard: Dashboard::default(),
+            appearance: Appearance::default(),
+            workspaces_hidden: false,
             bar: default_bar(),
             ticker: Stopwatch::default(),
             mode: Mode::Normal,
@@ -384,6 +393,7 @@ impl App {
             "quit" => self.should_quit = true,
             "no_op" => {}
             "switch_focus" => self.switch_focus(),
+            "toggle_workspaces" => self.toggle_workspaces(),
             "move_down" => self.with_focused_tree(|t, rows| t.move_down(rows)),
             "move_up" => self.with_focused_tree(|t, rows| t.move_up(rows)),
             "go_to_top" => self.with_focused_tree(|t, rows| t.go_to_top(rows)),
@@ -556,17 +566,28 @@ impl App {
             // The todo pane only takes focus when it shows a workspace's todos
             Focus::Workspaces if self.current_workspace().is_some() => Focus::Todos,
             Focus::Workspaces => Focus::Workspaces,
+            // the workspace pane is out of sight: `toggle_workspaces` brings
+            // it back
+            Focus::Todos if self.workspaces_hidden => Focus::Todos,
             Focus::Todos => Focus::Workspaces,
         };
     }
-}
 
-/// The Python default `[dashboard] lines`
-pub const DEFAULT_DASHBOARD: [&str; 3] = [
-    "Welcome to Dooit!",
-    "",
-    "If you're stuck, press '?' for help.",
-];
+    /// Hides the workspace pane, the todos taking the full width and focus,
+    /// or shows it again and focuses it
+    ///
+    /// With no workspace highlighted the pane still hides (the dashboard
+    /// takes the full width) and focus stays on the hidden workspace tree,
+    /// so moving down highlights a workspace whose todos then show.
+    fn toggle_workspaces(&mut self) {
+        self.workspaces_hidden = !self.workspaces_hidden;
+        self.focus = if self.workspaces_hidden && self.current_workspace().is_some() {
+            Focus::Todos
+        } else {
+            Focus::Workspaces
+        };
+    }
+}
 
 fn username() -> String {
     std::env::var("USER")

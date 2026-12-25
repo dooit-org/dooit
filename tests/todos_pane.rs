@@ -211,7 +211,7 @@ fn the_dashboard_shows_until_a_workspace_is_highlighted() {
 #[test]
 fn dashboard_lines_come_from_the_app() {
     let mut app = app(sample());
-    app.dashboard = vec!["one".into(), "three".into()];
+    app.dashboard.lines = vec!["one".into(), "three".into()];
     let buffer = render(&mut app, 60, 9);
     let screen = text(&buffer);
     let lines: Vec<&str> = screen.lines().collect();

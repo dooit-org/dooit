@@ -5,9 +5,10 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Padding, Paragraph};
+use ratatui::widgets::{Block, Borders, Padding, Paragraph};
 
 use crate::app::{App, Focus};
+use crate::appearance::Appearance;
 use crate::edit::Editing;
 use crate::format::{Formatter, TodoColumn, placeholder};
 use crate::store::Id;
@@ -18,29 +19,45 @@ use crate::ui::rows::{Cell, layout_row};
 use crate::ui::scrollbar::{self, Scroll};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-/// A bordered pane like the Python `ModelTree`: heavy border, padding 1, a title
-pub fn pane_block(theme: &Theme, title: Option<&str>, focused: bool) -> Block<'static> {
+/// A bordered pane like the Python `ModelTree`: a border (heavy by default),
+/// padding 1, a title on the border
+///
+/// An unfocused pane's border colour is faded once here and once more with
+/// the rest of the pane (`fade`): Textual fades a widget's border twice.
+pub fn pane_block(
+    theme: &Theme,
+    appearance: &Appearance,
+    title: Option<&str>,
+    focused: bool,
+) -> Block<'static> {
     let (border, title_style) = if focused {
         (
-            Style::new().fg(theme.primary),
+            theme.primary,
             Style::new().fg(theme.background1).bg(theme.primary),
         )
     } else {
         (
-            Style::new().fg(theme.background3),
+            theme.background3,
             Style::new().fg(theme.foreground1).bg(theme.background3),
         )
     };
+    let opacity = appearance.opacity(focused);
+    let border = Style::new().fg(blend(border, theme.background1, opacity));
 
-    let mut block = Block::bordered()
-        .border_type(BorderType::Thick)
-        .border_style(border)
+    let mut block = Block::new()
         .style(Style::new().bg(theme.background1).fg(theme.foreground3))
         .padding(Padding::uniform(1));
+    let Some(set) = appearance.border(focused).set() else {
+        return block;
+    };
+    block = block
+        .borders(Borders::ALL)
+        .border_set(set)
+        .border_style(border);
 
     if let Some(title) = title {
         block = block.title(Line::from(vec![
-            Span::styled("━", border),
+            Span::styled(set.horizontal_top, border),
             Span::styled(format!(" {title} "), title_style),
         ]));
     }
@@ -63,6 +80,7 @@ pub fn draw_workspaces(frame: &mut Frame, area: Rect, app: &mut App, focused: bo
         frame,
         area,
         &app.theme,
+        &app.appearance,
         "Workspaces",
         focused,
         &rows,
@@ -102,7 +120,7 @@ pub fn draw_right(frame: &mut Frame, area: Rect, app: &mut App) {
             let focused = app.focus == Focus::Todos;
             draw_todos(frame, area, app, workspace, focused);
         }
-        None => dashboard::draw(frame, area, &app.theme, &app.dashboard),
+        None => dashboard::draw(frame, area, app),
     }
 }
 
@@ -126,7 +144,15 @@ pub fn draw_todos(frame: &mut Frame, area: Rect, app: &mut App, workspace: Id, f
     .sized_for(&rows);
     let cells = |row: &Row| columns.cells(row);
     draw_tree(
-        frame, area, &app.theme, "Todos", focused, &rows, state, cells,
+        frame,
+        area,
+        &app.theme,
+        &app.appearance,
+        "Todos",
+        focused,
+        &rows,
+        state,
+        cells,
     );
 }
 
@@ -212,6 +238,7 @@ pub fn draw_tree(
     frame: &mut Frame,
     area: Rect,
     theme: &Theme,
+    appearance: &Appearance,
     title: &str,
     focused: bool,
     rows: &[Row],
@@ -219,19 +246,36 @@ pub fn draw_tree(
     cells: impl Fn(&Row) -> Vec<Cell>,
 ) {
     let title = border_label(title, area.width);
-    let block = pane_block(theme, title.as_deref(), focused);
+    let block = pane_block(theme, appearance, title.as_deref(), focused);
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    if inner.width == 0 || inner.height == 0 {
-        return;
+    let opacity = appearance.opacity(focused);
+    if inner.width > 0 && inner.height > 0 {
+        if rows.is_empty() {
+            draw_empty(frame, inner, theme);
+        } else {
+            draw_rows(frame, inner, theme, (focused, opacity), rows, state, cells);
+        }
     }
 
-    if rows.is_empty() {
-        draw_empty(frame, inner, theme);
-        return;
+    // Textual fades the pane first, then turns dim text into colour
+    if opacity < 1.0 {
+        fade(frame.buffer_mut(), area, theme.background1, opacity);
     }
+    resolve_dim(frame.buffer_mut(), inner, theme.background1);
+}
 
+/// The rows of a tree pane, scrolled to show the cursor
+fn draw_rows(
+    frame: &mut Frame,
+    inner: Rect,
+    theme: &Theme,
+    (focused, opacity): (bool, f32),
+    rows: &[Row],
+    state: &mut TreeState,
+    cells: impl Fn(&Row) -> Vec<Cell>,
+) {
     let height = inner.height as usize;
     let layout = |width: usize| -> Vec<Vec<Line<'static>>> {
         rows.iter().map(|r| layout_row(&cells(r), width)).collect()
@@ -256,7 +300,9 @@ pub fn draw_tree(
             .fg(theme.foreground3)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::new().bg(theme.background3).fg(TEXTUAL_FOREGROUND)
+        // faded twice in a faded pane, like the border (see `pane_block`)
+        let background = blend(theme.background3, theme.background1, opacity);
+        Style::new().bg(background).fg(TEXTUAL_FOREGROUND)
     };
     // rows a search filtered out; Textual draws a disabled option this way
     // even when it's highlighted
@@ -280,8 +326,6 @@ pub fn draw_tree(
             y += 1;
         }
     }
-
-    resolve_dim(frame.buffer_mut(), rows_area, theme.background1);
 
     if rows_area != inner {
         let scroll = Scroll {
@@ -332,6 +376,18 @@ pub fn ellipsize(text: &str, width: usize) -> String {
     out.extend(std::iter::repeat_n(' ', width.saturating_sub(1) - used));
     out.push('…');
     out
+}
+
+/// Fades everything in `area` toward `background`, like Textual's `opacity`
+/// (dooit's `unfocused_opacity`): colours keep `opacity` of themselves
+pub fn fade(buffer: &mut Buffer, area: Rect, background: Color, opacity: f32) {
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            let cell = &mut buffer[(x, y)];
+            cell.fg = blend(cell.fg, background, opacity);
+            cell.bg = blend(cell.bg, background, opacity);
+        }
+    }
 }
 
 /// Turns the dim attribute into a colour, the way Textual draws it

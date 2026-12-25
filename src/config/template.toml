@@ -28,8 +28,8 @@
 # todos = ["status", "description", "due", "urgency"]
 
 ## Only list the keys you want to change. "none" removes a default binding.
-## Actions: switch_focus, move_down, move_up, go_to_top, go_to_bottom,
-## add_sibling, add_child_node, remove_node, shift_up, shift_down,
+## Actions: switch_focus, toggle_workspaces, move_down, move_up, go_to_top,
+## go_to_bottom, add_sibling, add_child_node, remove_node, shift_up, shift_down,
 ## edit_description, edit_due, edit_effort, edit_recurrence, edit,
 ## toggle_complete, increase_urgency, decrease_urgency, toggle_expand,
 ## toggle_expand_parent, copy_model, paste_model_above, paste_model_below,
@@ -44,6 +44,8 @@
 # "<ctrl+n>" = { action = "move_down", help = "Down", group = "Move" }
 # "<ctrl+e>" = { action = "edit", args = ["effort"] }
 # "<ctrl+g>" = { action = "set_theme", args = ["dooit-gruvbox"] }
+## Hide the workspace list (the todos take the full width); again to show it
+# "<ctrl+b>" = "toggle_workspaces"
 ## A shell command. It can read $DOOIT_DESCRIPTION, $DOOIT_WORKSPACE, $DOOIT_ID,
 ## $DOOIT_STATUS, $DOOIT_DUE, $DOOIT_URGENCY and $DOOIT_EFFORT
 # "o" = { run = 'notify-send "$DOOIT_DESCRIPTION"', help = "Notify" }
@@ -105,14 +107,37 @@
 # children = "workspaces"
 # format_with_children = "{description}[primary] ({workspaces})[/]"
 
-## `[color]text[/]` colors part of a line. Write `\\[` for a literal bracket, or
-## use a '...' string with `\[`.
+## The dashboard shows while no workspace is highlighted. Each entry of `lines`
+## is a block. `[color]text[/]` colors part of it; write `\\[` for a literal
+## bracket, or use a '...' string with `\[`. These fill in with live counts
+## every time it shows: {due_today} (pending, due today), {overdue}, {pending},
+## {completed}, {total}, and {date} (written with `date_format`). Write `{{`
+## for a literal `{`. A multi-line entry (between ''' marks) keeps its shape,
+## for ASCII art; a long single line wraps. `align` places each block: "left",
+## "center" or "right".
 # [dashboard]
 # align = "center"
-# lines = ["[primary]Welcome to Dooit![/]", "", "Press ? for help."]
+# date_format = "%A, %d %b"
+# lines = [
+#     "[bold italic secondary]Another day, another chance to get things done[/]",
+#     '''
+# [primary] /\_/\
+# ( o.o )  [red]TODOS[/red]
+#  > ^ <[/]''',
+#     "",
+#     "[green]Due today: {due_today}[/]",
+#     "[red]Overdue: {overdue}[/]",
+# ]
 
+## `unfocused_opacity` (1-100) fades the list you're not in toward the
+## background; 100 is off. Borders: "plain", "rounded", "double", "thick" (or
+## "heavy", the default), "dashed", "quadrant_inside", "quadrant_outside",
+## "blank" (space, no lines) or "none". `border` is for the unfocused list and
+## the dashboard, `focused_border` for the focused list.
 # [appearance]
 # unfocused_opacity = 50
+# border = "rounded"
+# focused_border = "double"
 
 ## The bar, left to right. Listing any [[bar]] replaces the whole default bar.
 ## Types: mode, spacer, clock, date, user, workspace, text, platform, ticker,

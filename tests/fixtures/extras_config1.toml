@@ -1,5 +1,5 @@
 # dooit-extras "config 1" (site/docs/configs/code/config1.py), its column
-# formatting and bar in TOML. Its dashboard is ticket 11.
+# formatting, bar and dashboard in TOML.
 # Icons are written as escapes; they're Nerd Font glyphs.
 
 # description_children_count(" ({}) " in primary): sub-workspaces, none when 0
@@ -81,3 +81,27 @@ type = "clock"
 time_format = "%I:%M %p"
 color = "foreground3"
 bg = "background3"
+
+# setup_dashboard: a header, the wolf in primary, today's date (the date
+# format is [dashboard] date_format's default, "%A, %d %b")
+[dashboard]
+lines = [
+    "[bold italic primary]I alone shall stand against the darkness of my overdue tasks[/]",
+    "",
+'''
+[primary]
+                     .
+                    / V\
+                  / `  /
+                 <<   |
+                 /    |
+               /      |
+             /        |
+           /    \  \ /
+          (      ) | |
+  ________|   _/_  | |
+<__________\______)\__)
+    [/]''',
+    "",
+    "[bold italic secondary] \U000f0e18 {date} [/]",
+]

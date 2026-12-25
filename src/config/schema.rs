@@ -13,6 +13,8 @@ use toml::{Spanned, Table, Value};
 
 use super::keys;
 use super::problems::Problems;
+use crate::appearance::BorderKind;
+use crate::dashboard::{Align, PLACEHOLDERS};
 use crate::theme::COLOR_NAMES;
 
 /// How to check one setting
@@ -203,13 +205,18 @@ pub const SCHEMA: Check = Check::Table(&[
     (
         "dashboard",
         Check::Table(&[
-            ("align", Check::Choice(&["left", "center", "right"])),
-            ("lines", Check::List(&Check::Text, None)),
+            ("align", Check::Choice(&Align::NAMES)),
+            ("lines", Check::Custom(dashboard_lines)),
+            ("date_format", Check::DateFormat),
         ]),
     ),
     (
         "appearance",
-        Check::Table(&[("unfocused_opacity", Check::Opacity)]),
+        Check::Table(&[
+            ("unfocused_opacity", Check::Opacity),
+            ("border", Check::Choice(&BorderKind::NAMES)),
+            ("focused_border", Check::Choice(&BorderKind::NAMES)),
+        ]),
     ),
     ("bar", Check::Custom(bar)),
 ]);
@@ -733,6 +740,48 @@ fn common_check(key: &str) -> Option<&'static Check> {
 /// it keep their numbers for problems found when the bar is built. A type
 /// that isn't built in keeps its common settings checked and the rest as
 /// written: `config::bar` reports it unless `config.lua` defines it.
+/// `[dashboard] lines`: a list of texts with markup and placeholders
+///
+/// Unlike other lists, a line with a mistake (bad markup, an unknown
+/// placeholder) is reported but kept, shown as well as it can be: losing a
+/// whole ASCII-art dashboard to one typo would be worse. Only an item that
+/// isn't text is left out.
+fn dashboard_lines(
+    value: &Spanned<DeValue>,
+    path: &[String],
+    problems: &mut Problems,
+) -> Option<Value> {
+    let DeValue::Array(items) = value.get_ref() else {
+        return mistyped(value, "a list", path, problems);
+    };
+    let written: Vec<String> = PLACEHOLDERS.iter().map(|n| format!("{{{n}}}")).collect();
+    let mut lines = Vec::new();
+    for item in items {
+        let line = problems.line_of(&item.span());
+        let DeValue::String(text) = item.get_ref() else {
+            let message = format!("expected text, got {}", describe(item.get_ref()));
+            problems.add_at(path, line, message);
+            continue;
+        };
+        for message in crate::markup::Markup::problems(text) {
+            problems.add_at(path, line, message);
+        }
+        for name in crate::markup::escaped_placeholders(text) {
+            if !PLACEHOLDERS.contains(&name) {
+                let mut message = super::problems::unknown_message(
+                    "placeholder",
+                    &format!("{{{name}}}"),
+                    written.iter().map(String::as_str),
+                );
+                message.push_str(" (write {{ for a literal {)");
+                problems.add_at(path, line, message);
+            }
+        }
+        lines.push(Value::String(text.to_string()));
+    }
+    Some(Value::Array(lines))
+}
+
 fn bar(value: &Spanned<DeValue>, path: &[String], problems: &mut Problems) -> Option<Value> {
     let DeValue::Array(items) = value.get_ref() else {
         return mistyped(value, "a list", path, problems);

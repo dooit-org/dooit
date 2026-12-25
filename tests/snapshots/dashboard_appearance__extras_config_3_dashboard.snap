@@ -1,0 +1,71 @@
+---
+source: tests/dashboard_appearance.rs
+expression: "style_dump(&render(&mut app, 100, 26))"
+---
+┏━ Workspaces ━━━━━┓┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                  ┃┃                                                                              ┃
+┃  Work            ┃┃                                                                              ┃
+┃  Home            ┃┃        Welcome again to your daily life, piled with unfinished tasks!        ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                         ____                 ┃
+┃                  ┃┃                                              v        _(    )                ┃
+┃                  ┃┃             _ ^ _                          v         (___(__)                ┃
+┃                  ┃┃            '_\V/ `                                                           ┃
+┃                  ┃┃            ' oX`                                                             ┃
+┃                  ┃┃               X                                                              ┃
+┃                  ┃┃               X            Help, I can't finish!                             ┃
+┃                  ┃┃               X          -                                      .            ┃
+┃                  ┃┃               X        \O/                                      |\           ┃
+┃                  ┃┃               X.a##a.   M                                       |_\          ┃
+┃                  ┃┃            .aa########a.>>                                 _____|_____       ┃
+┃                  ┃┃         .a################aa.                              \  DOOIT  /       ┃
+┃                  ┃┃     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~     ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                      Will you finish your tasks today?                       ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ 󰌪 NOR                                                                      󱎫 No Timers  󰥔 10:30 
+
+a #83C092 on #2B3339
+b #2B3339 on #83C092
+c #3A454A on #2B3339
+d #FDF6E3 on #2B3339
+e #E0E0E0 on #2B3339
+f #A7C080 on #2B3339 bold italic
+g #83C092 on #2B3339 reverse
+h #A7C080 on #2B3339
+i #2B3339 on #83C092 bold
+j #83C092 on #323D43
+k #FDF6E3 on #323D43
+l #DBBC7F on #83C092
+m #2B3339 on #DBBC7F
+
+aabbbbbbbbbbbbaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+addddddddddddddddddaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeeeeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeeeeeeeec
+addddddddddddddddddaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaaaaaaaaagggggggggggggggggggggggeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaahhhhhhhaaeeeeeeec
+addddddddddddddddddaceeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeec
+addddddddddddddddddaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeeeeeeeeeeeeeeeeeehhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhheeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+addddddddddddddddddaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+aaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+iiiiiijkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjbbbbbbbbbbbbblmmmmmmmmm

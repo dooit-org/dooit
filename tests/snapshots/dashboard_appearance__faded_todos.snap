@@ -1,0 +1,39 @@
+---
+source: tests/dashboard_appearance.rs
+expression: "style_dump(&render(&mut app, 60, 10))"
+---
+┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃          ┃┃                                              ┃
+┃  Work    ┃┃  o  Write the report  2026-12-25 (18:00) !1  ┃
+┃  Home    ┃┃  !  Call Bob          2026-12-25 (08:00) !1  ┃
+┃          ┃┃  x  Done already      2026-12-25 (09:00) !1  ┃
+┃          ┃┃  o  Someday                   -          !1  ┃
+┃          ┃┃                                              ┃
+┃          ┃┃                                              ┃
+┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ NORMAL                                   10:30:00   tester 
+
+a #8FBCBB on #2E3440
+b #2E3440 on #8FBCBB
+c #333A47 on #2E3440
+d #838994 on #38404F
+e #ECEFF4 on #2E3440
+f #8D919A on #2E3440
+g #ECEFF4 on #4F5F73 bold
+h #8C7F65 on #2E3440 bold
+i #687966 on #2E3440 bold
+j #764A55 on #2E3440 bold
+k #6C717B on #2E3440
+l #ECEFF4 on #3B4252
+m #2E3440 on #81A1C1
+
+aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
+aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
+aeggggggggeacffhfffffffffffffffffffffffffffffffffffffffiiffc
+aeeeeeeeeeeacffjfffffffffffffffffffffffffffffffffffffffiiffc
+aeeeeeeeeeeacffifffffffffffffffffffffffffffffffffffffffiiffc
+aeeeeeeeeeeacffhffffffffffffffffffffffffffffkffffffffffiiffc
+aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
+aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
+aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc
+bbbbbbbblllllllllllllllllllllllllllllllllmmmmmmmmmmlmmmmmmmm

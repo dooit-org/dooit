@@ -62,6 +62,10 @@ pub const ACTIONS: &[Action] = &[
         "switch_focus",
         "Switch focus between the workspace and the todo list",
     ),
+    action(
+        "toggle_workspaces",
+        "Hide or show the workspace list; the todos take the full width",
+    ),
     action("move_down", "Move the cursor down in the focused list"),
     action("move_up", "Move the cursor up in the focused list"),
     action("go_to_top", "Move the cursor to the top of the list"),

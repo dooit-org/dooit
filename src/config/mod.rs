@@ -8,7 +8,8 @@
 //!
 //! Every section of the schema is checked now; `apply` puts in the ones dooit
 //! uses so far (`theme`/`[themes]`, `[general]`, `[layout]`, `[keys]`, `[todo.*]`,
-//! `[workspace.description]` and `[[bar]]`). Later tickets read their
+//! `[workspace.description]`, `[dashboard]`, `[appearance]` and `[[bar]]`).
+//! Later tickets read their
 //! sections from `Config::table` (or add a typed getter here) and apply them.
 
 pub mod apply;
@@ -32,6 +33,8 @@ use toml::de::DeTable;
 use toml::{Table, Value};
 
 use crate::app::Settings;
+use crate::appearance::{Appearance, BorderKind};
+use crate::dashboard::{Align, Dashboard};
 use crate::format::{Formats, TodoColumn};
 use crate::theme::{BUILTIN_THEMES, Theme};
 use schema::{merge, validate};
@@ -214,6 +217,43 @@ impl Config {
     pub fn formats(&self) -> Formats {
         let table = |name| self.table.get(name).and_then(Value::as_table);
         Formats::from_config(table("todo"), table("workspace"))
+    }
+
+    fn text(&self, path: &[&str]) -> Option<&str> {
+        self.get(path).and_then(Value::as_str)
+    }
+
+    /// `[dashboard]`
+    pub fn dashboard(&self) -> Dashboard {
+        let defaults = Dashboard::default();
+        Dashboard {
+            lines: self.strings(&["dashboard", "lines"]),
+            align: self
+                .text(&["dashboard", "align"])
+                .and_then(Align::from_name)
+                .unwrap_or(defaults.align),
+            date_format: self
+                .text(&["dashboard", "date_format"])
+                .map_or(defaults.date_format, String::from),
+        }
+    }
+
+    /// `[appearance]`
+    pub fn appearance(&self) -> Appearance {
+        let defaults = Appearance::default();
+        let border = |key| {
+            self.text(&["appearance", key])
+                .and_then(BorderKind::from_name)
+        };
+        Appearance {
+            unfocused_opacity: self
+                .get(&["appearance", "unfocused_opacity"])
+                .and_then(Value::as_integer)
+                .and_then(|n| u8::try_from(n).ok())
+                .unwrap_or(defaults.unfocused_opacity),
+            border: border("border").unwrap_or(defaults.border),
+            focused_border: border("focused_border").unwrap_or(defaults.focused_border),
+        }
     }
 
     /// `[layout] workspaces`; only `description` exists so far
