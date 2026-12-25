@@ -13,6 +13,7 @@ pub fn apply(app: &mut App, config: &Config, problems: &mut Problems) {
     apply_themes(app, config);
     app.settings = config.settings();
     app.todo_layout = config.todo_layout();
+    app.formats = config.formats();
     apply_keys(app, config, problems);
 }
 

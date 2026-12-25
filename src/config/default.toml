@@ -50,6 +50,12 @@ overdue = { text = "!", color = "red", bold = true }
 [todo.due]
 date_format = "%Y-%m-%d"
 time_format = "(%H:%M)"
+casual = false
+
+[todo.due.icons]
+pending = { text = "", color = "yellow" }
+completed = { text = "", color = "green" }
+overdue = { text = "", color = "red" }
 
 [todo.urgency]
 icons = ["!1", "!2", "!3", "!4"]
@@ -59,15 +65,22 @@ bold = true
 [todo.effort]
 icon = ""
 show_zero = true
+style_icon_only = false
 
 [todo.recurrence]
 icon = ""
+style_icon_only = false
 
 [todo.description]
 format = "{description}"
+tag_format = "@{}"
+strike_completed = false
+dim_completed = false
 
 [workspace.description]
 format = "{description}"
+tag_format = "@{}"
+children = "any"
 
 [dashboard]
 align = "center"

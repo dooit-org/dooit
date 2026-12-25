@@ -1,0 +1,56 @@
+# dooit-extras "config 2" (site/docs/configs/code/config2.py): its theme,
+# layout and column formatting in TOML. Its bar and dashboard are tickets 10
+# and 11. Icons are written as escapes; they're Nerd Font glyphs.
+
+# its catppuccin differs from the built-in one in three colours
+theme = "catppuccin-extras"
+
+[themes.catppuccin-extras]
+extends = "dooit-catppuccin"
+purple = "#b4befe"
+magenta = "#f5c2e7"
+cyan = "#89dceb"
+primary = "purple"
+secondary = "blue"
+
+[layout]
+todos = ["status", "effort", "description", "due"]
+
+# description_children_count(" ({}) " in primary): sub-workspaces, none when 0
+[workspace.description]
+children = "workspaces"
+format_with_children = "{description}[primary] ({workspaces}) [/]"
+
+# status_icons(...)
+[todo.status]
+completed = { text = "\uf058 ", color = "green", bold = false }
+pending = { text = "\uf059 ", color = "yellow", bold = false }
+overdue = { text = "\uf06a ", color = "red", bold = false }
+
+# urgency_icons(icons=...), with its default colours
+[todo.urgency]
+icons = ["  \U000f0bec", "  \U000f0bef", "  \U000f0bf2", "  \U000f0bf5"]
+
+# due_casual_format() and due_icon(...)
+[todo.due]
+casual = true
+
+[todo.due.icons]
+completed = { text = "\U000f1ad0 " }
+pending = { text = "\U000f1ada " }
+overdue = { text = "\U000f1ae6 " }
+
+# effort_icon(icon=...): the icon in orange, the value plain
+[todo.effort]
+icon = "\U000f1807 "
+color = "orange"
+style_icon_only = true
+
+# todo_description_progress(...), description_highlight_tags(...) and
+# description_strike_completed() (struck and dimmed)
+[todo.description]
+format_with_children = "{description}[green] \uf058 {done}/{total}[/]"
+highlight_tags = "primary"
+tag_format = "\uf02b {}"
+strike_completed = true
+dim_completed = true

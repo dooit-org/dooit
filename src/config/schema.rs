@@ -25,7 +25,7 @@ pub enum Check {
     Opacity,
     /// A theme colour name, `#RRGGBB` or `#RGB`
     Color,
-    /// A strftime pattern (`%Y-%m-%d`); any text for now
+    /// A strftime pattern (`%Y-%m-%d`)
     DateFormat,
     /// One of these words
     Choice(&'static [&'static str]),
@@ -37,11 +37,14 @@ pub enum Check {
     /// A list whose items all pass the check, of this length if given
     List(&'static Check, Option<usize>),
     /// A description template: `{description}`, plus counts when
-    /// `with_children`
+    /// `with_children`; colour markup allowed
     DescriptionFormat {
         counts: &'static [&'static str],
         with_children: bool,
     },
+    /// A template with these placeholders (`""` is `{}`); colour markup
+    /// allowed
+    Format(&'static [&'static str]),
     /// Anything with its own rules (`[keys]`, `[themes]`, `[[bar]]`)
     Custom(CustomCheck),
 }
@@ -71,10 +74,13 @@ const STYLED_TEXT: Check = Check::Table(&[
     ("bold", Check::Bool),
 ]);
 
-/// `[todo.description]` and `[workspace.description]`, which differ only in
-/// the counts `format_with_children` can use
+/// Which sub-items make a workspace use `format_with_children`
+pub const WORKSPACE_CHILDREN: &[&str] = &["any", "todos", "workspaces"];
+
+/// `[todo.description]` and `[workspace.description]`, which differ in the
+/// counts `format_with_children` can use (and `children`, for workspaces)
 macro_rules! description {
-    ($counts:expr) => {
+    ($counts:expr $(, $extra:expr)*) => {
         Check::Table(&[
             (
                 "format",
@@ -91,7 +97,11 @@ macro_rules! description {
                 },
             ),
             ("highlight_tags", Check::Color),
+            ("tag_format", Check::Format(&[""])),
+            ("highlight_links", Check::Color),
             ("strike_completed", Check::Bool),
+            ("dim_completed", Check::Bool),
+            $($extra,)*
         ])
     };
 }
@@ -132,7 +142,16 @@ pub const SCHEMA: Check = Check::Table(&[
                 Check::Table(&[
                     ("date_format", Check::DateFormat),
                     ("time_format", Check::DateFormat),
+                    ("casual", Check::Bool),
                     ("today", STYLED_TEXT),
+                    (
+                        "icons",
+                        Check::Table(&[
+                            ("pending", STYLED_TEXT),
+                            ("completed", STYLED_TEXT),
+                            ("overdue", STYLED_TEXT),
+                        ]),
+                    ),
                     ("color", Check::Color),
                     ("bg", Check::Color),
                     ("bold", Check::Bool),
@@ -152,6 +171,7 @@ pub const SCHEMA: Check = Check::Table(&[
                 Check::Table(&[
                     ("icon", Check::Text),
                     ("show_zero", Check::Bool),
+                    ("style_icon_only", Check::Bool),
                     ("color", Check::Color),
                     ("bg", Check::Color),
                     ("bold", Check::Bool),
@@ -161,6 +181,7 @@ pub const SCHEMA: Check = Check::Table(&[
                 "recurrence",
                 Check::Table(&[
                     ("icon", Check::Text),
+                    ("style_icon_only", Check::Bool),
                     ("color", Check::Color),
                     ("bg", Check::Color),
                     ("bold", Check::Bool),
@@ -171,7 +192,13 @@ pub const SCHEMA: Check = Check::Table(&[
     ),
     (
         "workspace",
-        Check::Table(&[("description", description!(WORKSPACE_COUNTS))]),
+        Check::Table(&[(
+            "description",
+            description!(
+                WORKSPACE_COUNTS,
+                ("children", Check::Choice(WORKSPACE_CHILDREN))
+            ),
+        )]),
     ),
     (
         "dashboard",
@@ -218,7 +245,17 @@ impl Check {
     ) -> Option<Value> {
         let inner = value.get_ref();
         match self {
-            Check::Text | Check::DateFormat => text(value, path, problems).map(Value::String),
+            Check::Text => text(value, path, problems).map(Value::String),
+            Check::DateFormat => {
+                let pattern = text(value, path, problems)?;
+                if !is_strftime(&pattern) {
+                    let message =
+                        format!("expected a strftime pattern like '%Y-%m-%d', got '{pattern}'");
+                    problems.add(path, message);
+                    return None;
+                }
+                Some(Value::String(pattern))
+            }
             Check::Bool => match inner {
                 DeValue::Boolean(b) => Some(Value::Boolean(*b)),
                 _ => mistyped(value, "true or false", path, problems),
@@ -280,8 +317,15 @@ impl Check {
                 with_children,
             } => {
                 let format = text(value, path, problems)?;
-                description_format(&format, counts, *with_children, path, problems)
-                    .then_some(Value::String(format))
+                let good = description_format(&format, counts, *with_children, path, problems)
+                    && markup_ok(&format, path, problems);
+                good.then_some(Value::String(format))
+            }
+            Check::Format(names) => {
+                let format = text(value, path, problems)?;
+                let good = template_names(&format, names, path, problems)
+                    && markup_ok(&format, path, problems);
+                good.then_some(Value::String(format))
             }
             Check::Custom(check) => check(value, path, problems),
         }
@@ -433,12 +477,49 @@ fn description_format(
                 path,
                 format!("{{{name}}} only works in format_with_children"),
             );
+        } else if WORKSPACE_COUNTS.contains(&name.as_str()) {
+            problems.add(
+                path,
+                format!("{{{name}}} only works in [workspace.description]"),
+            );
         } else {
             problems.unknown(path, &name, allowed.iter().copied());
         }
         return false;
     }
     true
+}
+
+/// Checks a template's placeholders are among `names` (`""` is `{}`)
+fn template_names(format: &str, names: &[&str], path: &[String], problems: &mut Problems) -> bool {
+    let written: Vec<String> = names.iter().map(|n| format!("{{{n}}}")).collect();
+    for name in placeholders(format) {
+        if !names.contains(&name.as_str()) {
+            let message = super::problems::unknown_message(
+                "placeholder",
+                &format!("{{{name}}}"),
+                written.iter().map(String::as_str),
+            );
+            problems.add(path, message);
+            return false;
+        }
+    }
+    true
+}
+
+/// Records what's wrong with a template's colour markup, if anything
+fn markup_ok(format: &str, path: &[String], problems: &mut Problems) -> bool {
+    let wrong = crate::markup::Markup::problems(format);
+    for message in &wrong {
+        problems.add(path, message);
+    }
+    wrong.is_empty()
+}
+
+/// Whether chrono can format with this pattern
+fn is_strftime(pattern: &str) -> bool {
+    use chrono::format::{Item, StrftimeItems};
+    !StrftimeItems::new(pattern).any(|item| matches!(item, Item::Error))
 }
 
 /// The names inside `{...}` in a template (`{}` gives an empty name)

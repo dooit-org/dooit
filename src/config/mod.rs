@@ -7,7 +7,8 @@
 //! `Problems` says what's wrong, shown at startup.
 //!
 //! Every section of the schema is checked now; `apply` puts in the ones dooit
-//! uses so far (`theme`/`[themes]`, `[general]`, `[layout]`, `[keys]`). Later tickets read their
+//! uses so far (`theme`/`[themes]`, `[general]`, `[layout]`, `[keys]`, `[todo.*]` and
+//! `[workspace.description]`). Later tickets read their
 //! sections from `Config::table` (or add a typed getter here) and apply them.
 
 pub mod apply;
@@ -30,7 +31,7 @@ use toml::de::DeTable;
 use toml::{Table, Value};
 
 use crate::app::Settings;
-use crate::format::TodoColumn;
+use crate::format::{Formats, TodoColumn};
 use crate::theme::{BUILTIN_THEMES, Theme};
 use schema::{merge, validate};
 
@@ -206,6 +207,12 @@ impl Config {
             .iter()
             .filter_map(|name| TodoColumn::from_name(name))
             .collect()
+    }
+
+    /// `[todo.*]` and `[workspace.description]`: how each column looks
+    pub fn formats(&self) -> Formats {
+        let table = |name| self.table.get(name).and_then(Value::as_table);
+        Formats::from_config(table("todo"), table("workspace"))
     }
 
     /// `[layout] workspaces`; only `description` exists so far

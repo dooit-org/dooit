@@ -18,7 +18,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
 use crate::edit::{EditTarget, Editing, parse_todo_input};
-use crate::format::{DEFAULT_TODO_LAYOUT, TodoColumn, edit_value};
+use crate::format::{DEFAULT_TODO_LAYOUT, Formats, TodoColumn, edit_value};
 use crate::input::Input;
 use crate::keys::{KeyMap, Lookup, default_keymap};
 use crate::notify::{Level, Notice, Notification};
@@ -101,6 +101,8 @@ pub struct App {
     pub settings: Settings,
     /// The todo pane's columns, in order
     pub todo_layout: Vec<TodoColumn>,
+    /// How each column looks (`[todo.*]`, `[workspace.description]`)
+    pub formats: Formats,
     /// What the right pane shows while no workspace is highlighted
     pub dashboard: Vec<String>,
     pub mode: Mode,
@@ -140,6 +142,7 @@ impl App {
             keys: default_keymap(),
             settings: Settings::default(),
             todo_layout: DEFAULT_TODO_LAYOUT.to_vec(),
+            formats: Formats::default(),
             dashboard: DEFAULT_DASHBOARD.iter().map(|l| l.to_string()).collect(),
             mode: Mode::Normal,
             editing: None,

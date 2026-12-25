@@ -53,19 +53,29 @@
 # completed = { text = "x", color = "green" }
 # overdue = { text = "!", color = "red" }
 
-## Date formats follow strftime
+## Date formats follow strftime. `casual` shows "Dec 25" (plus " '27" when it
+## isn't this year) instead of date_format. `today` replaces a date that's today.
 # [todo.due]
 # date_format = "%b %d"
 # time_format = "%H:%M"
+# casual = true
 # today = { text = "Today", color = "red", bold = true }
+
+## An icon before the date, by the todo's status
+# [todo.due.icons]
+# pending = { text = "~ ", color = "yellow" }
+# completed = { text = "v ", color = "green" }
+# overdue = { text = "! ", color = "red" }
 
 # [todo.urgency]
 # icons = ["!1", "!2", "!3", "!4"]
 # colors = ["green", "yellow", "orange", "red"]
 
+## `style_icon_only` styles the icon and leaves the value plain
 # [todo.effort]
 # icon = "+"
 # color = "orange"
+# style_icon_only = true
 # show_zero = false
 
 # [todo.recurrence]
@@ -74,16 +84,26 @@
 
 ## `format` is for items with nothing nested, and only has {description}.
 ## `format_with_children` replaces it for todos with sub-todos and workspaces
-## with todos, adding {done} {total} {remaining} {percent}, and for workspaces
-## {workspaces} (the number of sub-workspaces).
+## with todos or sub-workspaces, adding {done} {total} {remaining} {percent},
+## and for workspaces {workspaces} (the number of sub-workspaces).
+## Templates take color markup: `[green]...[/]`, `[bold primary]...[/]`,
+## `[on red]...[/]`; text typed into dooit is never read as markup.
+## `tag_format` shows each @tag, with {} the tag without its @.
 # [todo.description]
 # format = "{description}"
-# format_with_children = "{description} ({done}/{total})"
+# format_with_children = "{description} [green]({done}/{total})[/]"
 # highlight_tags = "blue"
+# tag_format = "#{}"
+# highlight_links = "primary"
 # strike_completed = true
+# dim_completed = true
 
+## `children` picks what makes a workspace use format_with_children: "any"
+## (todos or sub-workspaces), "todos" or "workspaces". This one shows how many
+## sub-workspaces there are, and nothing when there are none:
 # [workspace.description]
-# format_with_children = "{description} ({done}/{total})"
+# children = "workspaces"
+# format_with_children = "{description}[primary] ({workspaces})[/]"
 
 ## `[color]text[/]` colors part of a line. Write `\\[` for a literal bracket, or
 ## use a '...' string with `\[`.

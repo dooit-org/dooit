@@ -1,0 +1,52 @@
+---
+source: tests/column_formatting.rs
+expression: style_dump(&buffer)
+---
+┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                  ┃┃                                                                              ┃
+┃  Work (2)        ┃┃  󱓼  Plan the trip 󰌪 travel  1/2                          󱢗 Dec 25 (18:00)   ┃
+┃     Meetings     ┃┃     󱓻  Book flights                                               -          ┃
+┃     Reports      ┃┃     󱓼  Pack 󰌪 bags                                        󱢗 Jan 02 '27       ┃
+┃  Home            ┃┃  󱓼  Fix [x] in the [b]report[/b]                          󱐚 Dec 20           ┃
+┃  Empty           ┃┃  󱓻  Send the 󰌪 weekly notes                               󰐅 Dec 01 (09:00)   ┃
+┃                  ┃┃  󱓼  Someday                                                       -          ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ NORMAL                                                                           10:30:00   tester 
+
+a #3A454A on #2B3339
+b #D3C6AA on #3A454A
+c #83C092 on #2B3339
+d #2B3339 on #83C092
+e #FDF6E3 on #2B3339
+f #E0E0E0 on #3A454A
+g #83C092 on #3A454A
+h #FDF6E3 on #5C6B55 bold
+i #DBBC7F on #5C6B55
+j #83C092 on #5C6B55 bold
+k #A7C080 on #5C6B55 bold
+l #DBBC7F on #5C6B55 bold
+m #A7C080 on #2B3339
+n #B5B3A9 on #2B3339 strike
+o #B5B3A9 on #2B3339
+p #DBBC7F on #2B3339
+q #E67E80 on #2B3339
+r #659073 on #2B3339 strike
+s #FDF6E3 on #323D43
+t #2B3339 on #A7C080
+
+aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+aefffffgggggffffffeacehiihhhhhhhhhhhhhhhjjjjjjjjkkkkkkhhhhhhhhhhhhhhhhhhhhhhhhhhllhhhhhhhhhhhhhhhhec
+aeeeeeeeeeeeeeeeeeeaceeeeemmennnnnnnnnnnneeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeoeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceeeeeppeeeeeecccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeppeeeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceeqqeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeqqeeeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceemmennnnnnnnnrrrrrrrrnnnnnneeeeeeeeeeeeeeeeeeeeeeeeeeeeeeemmeeeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceeppeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeoeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+aaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ddddddddsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssttttttttttstttttttt

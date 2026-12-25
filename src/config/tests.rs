@@ -100,6 +100,7 @@ fn applying_the_defaults_changes_nothing() {
     assert_eq!(listed(&app), listed(&fresh));
     assert_eq!(app.settings, fresh.settings);
     assert_eq!(app.todo_layout, fresh.todo_layout);
+    assert_eq!(app.formats, fresh.formats);
 }
 
 #[test]
@@ -484,5 +485,114 @@ fn the_starter_file_loads_cleanly_commented_and_uncommented() {
     for text in [TEMPLATE_TOML, uncommented.as_str()] {
         let (_, problems) = applied(text);
         assert!(problems.is_empty(), "{problems:?}");
+    }
+}
+
+#[test]
+fn default_column_formats_match_the_built_in_values() {
+    assert_eq!(defaults().formats(), crate::format::Formats::default());
+}
+
+#[test]
+fn column_options_are_read() {
+    use crate::format::Children;
+    let (app, problems) = applied(
+        r#"
+[todo.due]
+casual = true
+today = { text = "Today", color = "red" }
+[todo.due.icons]
+pending = { text = "P " }
+[todo.effort]
+icon = "E"
+style_icon_only = true
+[todo.description]
+tag_format = "[bold]#[/]{}"
+highlight_links = "primary"
+dim_completed = true
+format_with_children = "{description} [green]{percent}%[/]"
+[workspace.description]
+children = "workspaces"
+format_with_children = "{description}[primary] ({workspaces})[/]"
+"#,
+    );
+    assert!(problems.is_empty(), "{problems:?}");
+    let formats = &app.formats;
+    assert!(formats.due.casual);
+    let today = formats.due.today.as_ref().unwrap();
+    assert_eq!(today.text.as_deref(), Some("Today"));
+    assert_eq!(today.style.fg.as_deref(), Some("red"));
+    // the colour comes from the defaults
+    assert_eq!(formats.due.icons.pending.text, "P ");
+    assert_eq!(
+        formats.due.icons.pending.style.fg.as_deref(),
+        Some("yellow")
+    );
+    assert_eq!(formats.due.icons.overdue.text, "");
+    assert!(formats.effort.style_icon_only);
+    assert!(formats.effort.show_zero);
+    assert_eq!(formats.todo_description.tag_format.text(), "#{}");
+    assert_eq!(
+        formats.todo_description.highlight_links.as_deref(),
+        Some("primary")
+    );
+    assert!(formats.todo_description.dim_completed);
+    assert!(!formats.todo_description.strike_completed);
+    assert_eq!(formats.workspace_description.children, Children::Workspaces);
+    assert_eq!(formats.todo_description.children, Children::Any);
+}
+
+#[test]
+fn column_option_mistakes_are_reported_with_suggestions() {
+    let (config, problems) = load(
+        r#"[todo.due]
+casul = true
+date_format = "%Q"
+[todo.due.icons]
+done = { text = "x" }
+[todo.effort]
+style_icon = true
+[todo.description]
+format = "[gren]{description}[/]"
+format_with_children = "{description} {workspaces}"
+tag_format = "{tag}"
+highlight_links = "primry"
+[workspace.description]
+children = "workspace"
+format_with_children = "{description}[/]"
+"#,
+    );
+    assert_eq!(
+        problems,
+        [
+            "todo.due.casul (line 2): unknown setting 'casul', did you mean 'casual'?",
+            "todo.due.date_format (line 3): expected a strftime pattern like '%Y-%m-%d', got '%Q'",
+            "todo.due.icons.done (line 5): unknown setting 'done', expected one of: pending, completed, overdue",
+            "todo.effort.style_icon (line 7): unknown setting 'style_icon', did you mean 'style_icon_only'?",
+            "todo.description.format (line 9): '[gren]': unknown color or style 'gren', did you mean 'green'?",
+            "todo.description.format_with_children (line 10): {workspaces} only works in [workspace.description]",
+            "todo.description.tag_format (line 11): unknown placeholder '{tag}', expected one of: {}",
+            "todo.description.highlight_links (line 12): unknown color 'primry', did you mean 'primary'?",
+            "workspace.description.children (line 14): unknown value 'workspace', did you mean 'workspaces'?",
+            "workspace.description.format_with_children (line 15): '[/]' has no open tag to close",
+        ]
+    );
+    // each bad value keeps its default
+    let formats = config.formats();
+    assert_eq!(formats, crate::format::Formats::default());
+}
+
+#[test]
+fn template_markup_and_placeholders_pass_when_right() {
+    let cases = [
+        "[todo.description]\nformat = \"[bold primary]{description}[/]\"",
+        "[todo.description]\nformat = '\\[x] {description}'",
+        "[todo.description]\ntag_format = \"[on red]{}[/]\"",
+        "[workspace.description]\nformat_with_children = \"{description}[#88C0D0 italic] ({workspaces})[/]\"",
+        "[todo.due]\ntime_format = \"\"\ndate_format = \"%-d %b\"",
+    ];
+    for text in cases {
+        let (_, problems) = load(text);
+        assert!(problems.is_empty(), "{text}: {problems:?}");
     }
 }

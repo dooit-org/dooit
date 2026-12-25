@@ -1,0 +1,34 @@
+# dooit-extras "config 1" (site/docs/configs/code/config1.py), its column
+# formatting in TOML. Its bar and dashboard are tickets 10 and 11.
+# Icons are written as escapes; they're Nerd Font glyphs.
+
+# description_children_count(" ({}) " in primary): sub-workspaces, none when 0
+[workspace.description]
+children = "workspaces"
+format_with_children = "{description}[primary] ({workspaces}) [/]"
+
+# status_icons(...)
+[todo.status]
+completed = { text = "\uf14a ", color = "green", bold = false }
+pending = { text = "\U000f078b ", color = "yellow", bold = false }
+overdue = { text = "\U000f0157 ", color = "red", bold = false }
+
+# urgency_icons(icons=...), with its default colours
+[todo.urgency]
+icons = ["  \U000f03a4", "  \U000f03a7", "  \U000f03aa", "  \U000f03ad"]
+
+# due_casual_format() and due_icon(...)
+[todo.due]
+casual = true
+
+[todo.due.icons]
+completed = { text = "\uf274 " }
+pending = { text = "\uf272 " }
+overdue = { text = "\uf273 " }
+
+# todo_description_progress(" \uf05d {completed_count}/{total_count}" in green)
+# and description_highlight_tags(fmt="\uf02b {}")
+[todo.description]
+format_with_children = "{description}[green] \uf05d {done}/{total}[/]"
+highlight_tags = "primary"
+tag_format = "\uf02b {}"

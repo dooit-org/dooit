@@ -46,3 +46,47 @@ pub fn text(buffer: &Buffer) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+
+/// The screen with its styles, compactly: the text, each distinct style with
+/// a letter (colours, bold, italic, underline, strike), then the screen drawn
+/// with those letters
+pub fn style_dump(buffer: &Buffer) -> String {
+    use ratatui::style::{Color, Modifier};
+    use std::collections::HashMap;
+
+    let hex = |color: Color| match color {
+        Color::Rgb(r, g, b) => format!("#{r:02X}{g:02X}{b:02X}"),
+        other => format!("{other:?}"),
+    };
+    let names = [
+        (Modifier::BOLD, " bold"),
+        (Modifier::ITALIC, " italic"),
+        (Modifier::UNDERLINED, " underline"),
+        (Modifier::CROSSED_OUT, " strike"),
+        (Modifier::DIM, " dim"),
+        (Modifier::REVERSED, " reverse"),
+    ];
+    let mut letters: HashMap<String, char> = HashMap::new();
+    let mut legend = Vec::new();
+    let mut grid = String::new();
+    let area = buffer.area;
+    for y in 0..area.height {
+        for x in 0..area.width {
+            let cell = &buffer[(x, y)];
+            let mut key = format!("{} on {}", hex(cell.fg), hex(cell.bg));
+            for (modifier, name) in names {
+                if cell.modifier.contains(modifier) {
+                    key.push_str(name);
+                }
+            }
+            let next = (b'a' + letters.len() as u8) as char;
+            let letter = *letters.entry(key.clone()).or_insert_with(|| {
+                legend.push(format!("{next} {key}"));
+                next
+            });
+            grid.push(letter);
+        }
+        grid.push('\n');
+    }
+    format!("{}\n\n{}\n\n{grid}", text(buffer), legend.join("\n"))
+}

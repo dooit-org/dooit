@@ -9,6 +9,7 @@ pub mod edit;
 pub mod format;
 pub mod input;
 pub mod keys;
+pub mod markup;
 pub mod notify;
 pub mod paths;
 pub mod runtime;
