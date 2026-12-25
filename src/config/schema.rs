@@ -221,6 +221,46 @@ pub const SCHEMA: Check = Check::Table(&[
     ("bar", Check::Custom(bar)),
 ]);
 
+/// One setting in `SCHEMA`, for the checks that the starter file and the
+/// docs leave none out
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Setting {
+    /// Where it is: `["todo", "due", "casual"]`. Settings with their own
+    /// rules (`themes`, `keys`, `bar`, `dashboard.lines`) are one entry each.
+    pub path: Vec<&'static str>,
+    /// Part of a styled entry like `pending = { text = "o", color = "red" }`,
+    /// whose parts (`text`, `label`, `color`, `bg`, `bold`) are explained
+    /// once rather than shown for every entry
+    pub in_entry: bool,
+}
+
+/// Every setting in `SCHEMA`, in schema order
+pub fn settings() -> Vec<Setting> {
+    fn walk(fields: &[(&'static str, Check)], path: &[&'static str], out: &mut Vec<Setting>) {
+        let in_entry = fields.iter().all(|(name, _)| ENTRY_PARTS.contains(name));
+        for (name, check) in fields {
+            let mut child = path.to_vec();
+            child.push(name);
+            match check {
+                Check::Table(inner) => walk(inner, &child, out),
+                _ => out.push(Setting {
+                    path: child,
+                    in_entry,
+                }),
+            }
+        }
+    }
+    let Check::Table(fields) = &SCHEMA else {
+        unreachable!()
+    };
+    let mut out = Vec::new();
+    walk(fields, &[], &mut out);
+    out
+}
+
+/// What a styled entry is made of
+const ENTRY_PARTS: &[&str] = &["text", "label", "color", "bg", "bold"];
+
 /// Checks a parsed file against `SCHEMA`
 pub fn validate(document: &Spanned<DeTable>, problems: &mut Problems) -> Table {
     let Check::Table(fields) = &SCHEMA else {
@@ -642,7 +682,7 @@ fn themes(value: &Spanned<DeValue>, path: &[String], problems: &mut Problems) ->
 // ---------------- bar ----------------
 
 /// Settings every bar widget takes
-const BAR_COMMON: &[&str] = &["type", "width", "format", "color", "bg", "bold"];
+pub const BAR_COMMON: &[&str] = &["type", "width", "format", "color", "bg", "bold"];
 
 /// The built-in widget types and their own settings (the names are
 /// `bar::WIDGET_TYPES`, which a test keeps in step)

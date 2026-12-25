@@ -1,0 +1,363 @@
+//! The docs site (`site/docs`) against the code: every setting, action, Lua
+//! event and function is documented, and the examples work.
+//!
+//! Examples are fenced ```toml and ```lua blocks. Each TOML block must load
+//! with no problems, with the page's Lua blocks (all of them, joined) as
+//! `config.lua`; each Lua block must load and start on its own. A block
+//! showing a mistake on purpose is marked with a `<!-- no-check ... -->`
+//! line just before it.
+
+mod common;
+
+use std::path::Path;
+
+use common::{app, render};
+use dooit::app::{ACTIONS, App, BarOverlay};
+use dooit::appearance::BorderKind;
+use dooit::config::schema::{self, BAR_COMMON, BAR_WIDGETS, MODES, POWERLINE_GLYPH_NAMES};
+use dooit::config::{self, keys::UNBIND};
+use dooit::dashboard::{Align, PLACEHOLDERS};
+use dooit::lua::{self, EVENTS, FORMATTERS, LuaSource};
+use dooit::notify::Level;
+use dooit::store::{Store, TodoParent};
+use dooit::theme::{BUILTIN_THEMES, COLOR_NAMES};
+
+const TOML_PAGE: &str = "site/docs/configuration/toml.md";
+const LUA_PAGE: &str = "site/docs/configuration/lua.md";
+const MIGRATION_PAGE: &str = "site/docs/extra/migrating_to_v4.md";
+
+fn page(path: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// Whether `page` names `word` as code: `` `word` ``, `word =` or `"word"`
+fn names(page: &str, word: &str) -> bool {
+    [
+        format!("`{word}`"),
+        format!("{word} ="),
+        format!("\"{word}\""),
+    ]
+    .iter()
+    .any(|form| page.contains(form.as_str()))
+}
+
+fn assert_names(page: &str, file: &str, words: impl IntoIterator<Item = impl AsRef<str>>) {
+    let missing: Vec<String> = words
+        .into_iter()
+        .map(|w| w.as_ref().to_string())
+        .filter(|w| !names(page, w))
+        .collect();
+    assert!(missing.is_empty(), "{file} doesn't mention {missing:?}");
+}
+
+#[test]
+fn every_setting_is_documented() {
+    let toml = page(TOML_PAGE);
+    for setting in schema::settings() {
+        let path = &setting.path;
+        let (name, parents) = path.split_last().unwrap();
+        // sections with their own rules, checked below
+        if parents.is_empty() && ["themes", "keys", "bar"].contains(name) {
+            let header = format!("[{name}");
+            assert!(toml.contains(&header), "{TOML_PAGE} has no {header}");
+            continue;
+        }
+        // the section header the setting is under: a styled entry's parts
+        // are under their entry's section
+        let section = if setting.in_entry {
+            &parents[..parents.len() - 1]
+        } else {
+            parents
+        };
+        if !section.is_empty() {
+            let header = format!("[{}]", section.join("."));
+            assert!(toml.contains(&header), "{TOML_PAGE} has no {header}");
+        }
+        if setting.in_entry {
+            assert_names(&toml, TOML_PAGE, [parents.last().unwrap()]);
+        }
+        assert_names(&toml, TOML_PAGE, [name]);
+    }
+
+    // [[bar]]: every type and its settings
+    assert!(toml.contains("[[bar]]"));
+    for (kind, fields) in BAR_WIDGETS {
+        let entry = format!("type = \"{kind}\"");
+        assert!(toml.contains(&entry), "{TOML_PAGE} has no {entry} example");
+        assert_names(&toml, TOML_PAGE, fields.iter().map(|(f, _)| *f));
+    }
+    assert_names(&toml, TOML_PAGE, BAR_COMMON);
+    assert_names(&toml, TOML_PAGE, MODES);
+    assert_names(&toml, TOML_PAGE, ["label"]);
+    assert_names(&toml, TOML_PAGE, POWERLINE_GLYPH_NAMES);
+
+    // [keys] and [themes]
+    assert_names(&toml, TOML_PAGE, ["action", "args", "help", "group", "run"]);
+    assert_names(&toml, TOML_PAGE, [UNBIND, "extends"]);
+    assert!(toml.contains("[themes."));
+    assert_names(&toml, TOML_PAGE, COLOR_NAMES);
+    assert_names(&toml, TOML_PAGE, BUILTIN_THEMES);
+
+    // the values settings take
+    assert_names(&toml, TOML_PAGE, BorderKind::NAMES);
+    assert_names(&toml, TOML_PAGE, Align::NAMES);
+    assert_names(&toml, TOML_PAGE, schema::WORKSPACE_CHILDREN);
+    assert_names(&toml, TOML_PAGE, schema::TODO_COLUMNS);
+    assert_names(&toml, TOML_PAGE, PLACEHOLDERS.map(|p| format!("{{{p}}}")));
+    assert_names(
+        &toml,
+        TOML_PAGE,
+        ["done", "total", "remaining", "percent", "workspaces"].map(|p| format!("{{{p}}}")),
+    );
+    assert_names(
+        &toml,
+        TOML_PAGE,
+        [
+            "DOOIT_WORKSPACE",
+            "DOOIT_WORKSPACE_ID",
+            "DOOIT_DESCRIPTION",
+            "DOOIT_ID",
+            "DOOIT_STATUS",
+            "DOOIT_DUE",
+            "DOOIT_URGENCY",
+            "DOOIT_EFFORT",
+        ],
+    );
+}
+
+#[test]
+fn every_action_is_documented_with_its_arguments() {
+    let toml = page(TOML_PAGE);
+    for action in ACTIONS {
+        assert_names(&toml, TOML_PAGE, [action.name]);
+        assert_names(&toml, TOML_PAGE, action.params.iter().map(|p| p.name));
+        for param in action.params {
+            if let dooit::app::Values::OneOf(values) = param.values {
+                assert_names(&toml, TOML_PAGE, values.iter());
+            }
+        }
+    }
+}
+
+/// The names in the global `dooit` table
+fn lua_functions() -> Vec<String> {
+    let mut app = app(Store::open_in_memory().unwrap());
+    let problems = lua::load(&mut app, &LuaSource::new("config.lua", ""));
+    assert!(problems.is_empty(), "{problems:?}");
+    let names = lua::eval(
+        &mut app,
+        "local names = {} for name in pairs(dooit) do names[#names + 1] = name end \
+         table.sort(names) return table.concat(names, ' ')",
+    )
+    .unwrap();
+    names.split(' ').map(str::to_string).collect()
+}
+
+#[test]
+fn every_lua_event_and_function_is_documented() {
+    let lua = page(LUA_PAGE);
+    let functions = lua_functions();
+    assert!(functions.len() > 10, "{functions:?}");
+    for function in functions {
+        let written = format!("dooit.{function}");
+        assert!(
+            lua.contains(&written),
+            "{LUA_PAGE} doesn't mention {written}"
+        );
+    }
+    assert_names(&lua, LUA_PAGE, EVENTS);
+    assert_names(&lua, LUA_PAGE, FORMATTERS);
+    assert_names(&lua, LUA_PAGE, lua::values::TODO_FIELDS);
+    assert_names(&lua, LUA_PAGE, lua::values::WORKSPACE_FIELDS);
+    assert_names(&lua, LUA_PAGE, lua::styled::STYLE_KEYS);
+    assert_names(&lua, LUA_PAGE, lua::SETTABLE_FIELDS);
+    // handle methods: their names aren't listed anywhere in the code
+    for method in [
+        "todo:toggle_complete()",
+        "todo:set{",
+        "todo:add_todo(",
+        "workspace:add_todo(",
+        "workspace:add_workspace(",
+        "workspace:set{",
+        "todo:remove()",
+        "workspace:remove()",
+    ] {
+        assert!(lua.contains(method), "{LUA_PAGE} doesn't mention {method}");
+    }
+}
+
+/// A fenced code block of a page
+struct Block {
+    lang: String,
+    code: String,
+    /// The line of the opening fence
+    line: usize,
+    checked: bool,
+}
+
+fn blocks(text: &str) -> Vec<Block> {
+    let mut blocks = Vec::new();
+    let mut lines = text.lines().enumerate();
+    let mut previous = "";
+    while let Some((number, line)) = lines.next() {
+        if let Some(lang) = line.strip_prefix("```") {
+            let mut code = String::new();
+            for (_, inner) in lines.by_ref() {
+                if inner.starts_with("```") {
+                    break;
+                }
+                code.push_str(inner);
+                code.push('\n');
+            }
+            blocks.push(Block {
+                lang: lang.trim().to_string(),
+                code,
+                line: number + 1,
+                checked: !previous.trim_start().starts_with("<!-- no-check"),
+            });
+        }
+        if !line.trim().is_empty() {
+            previous = line;
+        }
+    }
+    blocks
+}
+
+/// Workspaces with todos (one due today, one overdue), so formatters, widgets and the
+/// dashboard all have something to show
+fn sample() -> Store {
+    let mut store = Store::open_in_memory().unwrap();
+    let work = store.add_workspace(None, "Work").unwrap();
+    let report = store
+        .add_todo(
+            TodoParent::Workspace(work),
+            "Write the !report @work https://x.org",
+        )
+        .unwrap();
+    let mut todo = store.todo(report).unwrap().clone();
+    todo.due = Some(common::now());
+    todo.urgency = 3;
+    todo.effort = 2;
+    store.save_todo(todo).unwrap();
+    store
+        .add_todo(TodoParent::Todo(report), "Gather numbers")
+        .unwrap();
+    let rent = store
+        .add_todo(TodoParent::Workspace(work), "Pay rent")
+        .unwrap();
+    let mut todo = store.todo(rent).unwrap().clone();
+    todo.due = Some(common::now() - chrono::TimeDelta::days(1));
+    store.save_todo(todo).unwrap();
+    store.add_workspace(Some(work), "Later").unwrap();
+    store
+}
+
+/// Loads `toml` and `lua` as dooit starts, draws the screen (with and
+/// without a workspace highlighted) and runs a round of Lua; what went wrong
+fn try_config(toml: &str, lua: Option<&str>) -> Vec<String> {
+    let (config, mut problems) = config::load_str(toml, None);
+    let mut app = app(sample());
+    let source = lua.map(|code| LuaSource::new("config.lua", code));
+    let mut wrong = config::apply_with_lua(&mut app, &config, &mut problems, source.as_ref());
+    wrong.extend(problems.messages);
+    app.start();
+    let mut check = |app: &mut App| {
+        render(app, 120, 40);
+        app.run_lua();
+        if let Some(BarOverlay::Notification(n)) = &app.overlay
+            && n.level == Level::Error
+        {
+            wrong.push(n.message.to_string());
+        }
+    };
+    check(&mut app);
+    for key in ["j", "tab", "j"] {
+        app.handle_key(key);
+    }
+    check(&mut app);
+    wrong
+}
+
+fn check_examples(file: &str) {
+    let text = page(file);
+    let blocks = blocks(&text);
+    let lua: String = blocks
+        .iter()
+        .filter(|b| b.lang == "lua" && b.checked)
+        .map(|b| b.code.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let lua = (!lua.is_empty()).then_some(lua.as_str());
+    let mut checked = 0;
+    for block in blocks.iter().filter(|b| b.checked) {
+        let wrong = match block.lang.as_str() {
+            "toml" => try_config(&block.code, lua),
+            "lua" => try_config("", Some(&block.code)),
+            _ => continue,
+        };
+        assert!(
+            wrong.is_empty(),
+            "{file}, the {} block on line {}: {wrong:?}",
+            block.lang,
+            block.line
+        );
+        checked += 1;
+    }
+    assert!(checked > 0, "{file} has no examples");
+    if let Some(lua) = lua {
+        run_every_action(file, lua);
+    }
+}
+
+/// Runs each action the page's Lua defines, each on a fresh start (with no
+/// arguments, a todo highlighted, and `dooit.run` doing nothing so no command
+/// really runs)
+fn run_every_action(file: &str, code: &str) {
+    let started = || {
+        let (config, mut problems) = config::load_str("", None);
+        let mut app = app(sample());
+        let source = LuaSource::new("config.lua", code);
+        config::apply_with_lua(&mut app, &config, &mut problems, Some(&source));
+        app.start();
+        for key in ["j", "tab", "j"] {
+            app.handle_key(key);
+        }
+        lua::eval(&mut app, "dooit.run = function() end").unwrap();
+        app.overlay = None;
+        app
+    };
+    let actions = started().lua_actions();
+    assert_eq!(
+        actions.is_empty(),
+        !code.contains("dooit.action("),
+        "{actions:?}"
+    );
+    for action in actions {
+        let mut app = started();
+        let result = app.run_action(&action, &[]);
+        app.run_lua();
+        let error = match &app.overlay {
+            Some(BarOverlay::Notification(n)) if n.level == Level::Error => {
+                Some(n.message.to_string())
+            }
+            _ => result.err(),
+        };
+        assert_eq!(error, None, "{file}: the {action} action failed");
+    }
+}
+
+#[test]
+fn toml_page_examples_load_cleanly() {
+    check_examples(TOML_PAGE);
+}
+
+#[test]
+fn lua_page_examples_load_cleanly() {
+    check_examples(LUA_PAGE);
+}
+
+#[test]
+fn migration_guide_examples_load_cleanly() {
+    check_examples(MIGRATION_PAGE);
+}

@@ -251,7 +251,7 @@ fn expected_spec(value: &Value) -> String {
 }
 
 /// The fields `set` (and `add_todo`) take
-const SETTABLE: &[&str] = &["description", "due", "effort", "urgency", "recurrence"];
+pub const SETTABLE: &[&str] = &["description", "due", "effort", "urgency", "recurrence"];
 
 /// A table of todo fields, each parsed like the editor parses typed text;
 /// any bad field is an error before anything changes. `false` or `""`

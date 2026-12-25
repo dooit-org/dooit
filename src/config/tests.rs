@@ -471,17 +471,112 @@ fn init_writes_the_starter_file_and_never_overwrites() {
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "mine");
 }
 
-#[test]
-fn the_starter_file_loads_cleanly_commented_and_uncommented() {
-    let uncommented: String = TEMPLATE_TOML
+/// The starter file with every `# ` taken off, as a user uncommenting it all
+/// would have it
+fn uncommented_template() -> String {
+    TEMPLATE_TOML
         .lines()
         .map(|l| l.strip_prefix("# ").unwrap_or(l))
         .collect::<Vec<_>>()
-        .join("\n");
+        .join("\n")
+}
+
+#[test]
+fn the_starter_file_loads_cleanly_commented_and_uncommented() {
+    let uncommented = uncommented_template();
+    // nothing is left commented out: only "##" explanations stay
+    for line in uncommented.lines() {
+        assert!(
+            !line.starts_with('#') || line.starts_with("##"),
+            "still commented: {line:?}"
+        );
+    }
     for text in [TEMPLATE_TOML, uncommented.as_str()] {
         let (_, problems) = applied(text);
         assert!(problems.is_empty(), "{problems:?}");
     }
+}
+
+#[test]
+fn the_starter_file_shows_every_setting() {
+    use schema::{BAR_COMMON, BAR_WIDGETS, MODES};
+    use toml::Value;
+
+    let table: Table = toml::from_str(&uncommented_template()).unwrap();
+    let at = |path: &[&str]| -> Option<Value> {
+        let mut value = Value::Table(table.clone());
+        for key in path {
+            value = value.get(key)?.clone();
+        }
+        Some(value)
+    };
+    // workspaces are never completed, so these do nothing there (the docs
+    // say so)
+    let pointless = [
+        ["workspace", "description", "strike_completed"],
+        ["workspace", "description", "dim_completed"],
+    ];
+    for setting in schema::settings() {
+        let path = &setting.path;
+        if pointless.iter().any(|p| p == path.as_slice()) {
+            continue;
+        }
+        // a styled entry's parts are explained once, at the top
+        let shown = if setting.in_entry {
+            &path[..path.len() - 1]
+        } else {
+            &path[..]
+        };
+        assert!(at(shown).is_some(), "{} isn't shown", shown.join("."));
+    }
+
+    let bar = at(&["bar"]).unwrap();
+    let entries = bar.as_array().unwrap();
+    for (kind, fields) in BAR_WIDGETS {
+        let entry = entries
+            .iter()
+            .find(|e| e.get("type").and_then(Value::as_str) == Some(kind))
+            .unwrap_or_else(|| panic!("no {kind} widget"));
+        for (field, _) in *fields {
+            assert!(entry.get(field).is_some(), "{kind} widget without {field}");
+        }
+        if *kind == "mode" {
+            for mode in MODES {
+                assert!(entry["modes"].get(mode).is_some(), "modes.{mode}");
+            }
+        }
+    }
+    for common in BAR_COMMON {
+        assert!(
+            entries.iter().any(|e| e.get(common).is_some()),
+            "no widget shows {common}"
+        );
+    }
+
+    let keys = at(&["keys"]).unwrap();
+    let bindings: Vec<&Value> = keys.as_table().unwrap().values().collect();
+    assert!(bindings.iter().any(|b| b.as_str() == Some(keys::UNBIND)));
+    for field in ["action", "args", "help", "group", "run"] {
+        assert!(
+            bindings.iter().any(|b| b.get(field).is_some()),
+            "no key shows {field}"
+        );
+    }
+    for action in crate::app::ACTIONS {
+        assert!(
+            TEMPLATE_TOML.contains(action.name),
+            "the action list leaves out {}",
+            action.name
+        );
+    }
+    let themes = at(&["themes"]).unwrap();
+    assert!(
+        themes
+            .as_table()
+            .unwrap()
+            .values()
+            .any(|t| t.get("extends").is_some())
+    );
 }
 
 #[test]

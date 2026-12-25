@@ -48,7 +48,7 @@ pub mod values;
 
 pub use drawing::FORMATTERS;
 pub use events::{EVENTS, Event};
-pub use handles::{TodoHandle, WorkspaceHandle, to_lua, toml_to_lua};
+pub use handles::{SETTABLE as SETTABLE_FIELDS, TodoHandle, WorkspaceHandle, to_lua, toml_to_lua};
 pub use styled::{Styled, to_markup};
 pub use values::Arg;
 
@@ -485,8 +485,8 @@ pub fn eval(app: &mut App, code: &str) -> Result<String, String> {
 pub fn config_py_problem(config_dir: &Path, lua_file: &Path) -> Option<String> {
     let python = config_dir.join("config.py");
     (python.exists() && !lua_file.exists()).then(|| {
-        "config.py isn't read by this version of dooit; write it as config.lua instead \
-         (see the Lua migration guide in the docs)"
+        "config.py isn't read by dooit v4; write it as config.toml and config.lua instead \
+         (migration guide: https://dooit-org.github.io/dooit/extra/migrating_to_v4)"
             .to_string()
     })
 }
@@ -579,7 +579,7 @@ mod tests {
         assert_eq!(config_py_problem(dir.path(), &lua), None);
         std::fs::write(dir.path().join("config.py"), "").unwrap();
         let message = config_py_problem(dir.path(), &lua).unwrap();
-        assert!(message.contains("Lua migration guide"), "{message}");
+        assert!(message.contains("migrating_to_v4"), "{message}");
         std::fs::write(&lua, "").unwrap();
         assert_eq!(config_py_problem(dir.path(), &lua), None);
     }

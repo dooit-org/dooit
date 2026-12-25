@@ -97,7 +97,7 @@ fn piece(lua: &Lua, value: Value) -> mlua::Result<Markup> {
 }
 
 /// The style keys `dooit.styled` takes
-const STYLE_KEYS: &[&str] = &[
+pub const STYLE_KEYS: &[&str] = &[
     "color",
     "bg",
     "bold",

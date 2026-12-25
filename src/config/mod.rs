@@ -42,7 +42,7 @@ use schema::{merge, validate};
 /// The built-in defaults; a user's file only needs what differs
 pub const DEFAULT_TOML: &str = include_str!("default.toml");
 
-/// What `dooit config init` writes (finished in ticket 15)
+/// What `dooit config init` writes: every setting, commented out
 pub const TEMPLATE_TOML: &str = include_str!("template.toml");
 
 /// The settings in effect: the user's over the defaults, all checked

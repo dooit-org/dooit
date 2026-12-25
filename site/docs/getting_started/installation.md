@@ -1,154 +1,37 @@
-# Installing Dooit & Dooit Extras
+# Installing dooit
 
-Dooit can be installed via various package managers
+dooit v4 is a single program with no dependencies. It runs on Linux, macOS and Windows.
 
-## PyPI
+## With Cargo
 
-```bash
-pip install dooit dooit-extras
-```
-
-## Arch Linux
+With [Rust](https://www.rust-lang.org/tools/install) 1.85 or newer:
 
 ```bash
-yay -S dooit dooit-extras
+cargo install dooit
 ```
 
-## NixOS
-
-:::details Flakes/Module ❄️ 
-```nix{24,7-8,}
-# flake.nix
-
-{
-  inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-
-    dooit.url = "github:dooit-org/dooit";
-    dooit-extras.url = "github:dooit-org/dooit-extras";
-  };
-  # ...
-
-  outputs = inputs @ {
-    nixpkgs,
-    ...
-  }: let
-    pkgs = import nixpkgs {};
-    system = "x86_64-linux"; # change to whatever your system should be
-  in {
-    nixosConfigurations."${host}" = nixpkgs.lib.nixosSystem {
-      specialArgs = {
-        inherit system inputs pkgs;
-      };
-      modules = [
-        ./dooit.nix
-      ];
-    };
-  };
-}
-```
-
-----
-
-```nix
-# dooit.nix
-
-{
-  inputs,
-  pkgs,
-  ...
-}: let
-  mydooit = pkgs.dooit.override {
-    extraPackages = [
-      pkgs.dooit-extras
-    ];
-  };
-in {
-
-  # this overlay allows you to use dooit from pkgs.dooit
-  nixpkgs.overlays = [inputs.dooit.overlay inputs.dooit-extras.overlay];
-
-  environment.systemPackages = [
-    mydooit
-  ];
-}
-```
-:::
-
-:::details Flakes/Home Manager ❄️ 
-```nix{26,7-8,}
-# flake.nix
-
-{
-  inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-
-    dooit.url = "github:dooit-org/dooit";
-    dooit-extras.url = "github:dooit-org/dooit-extras";
-  };
-  # ...
-
-  outputs = inputs @ {
-    nixpkgs,
-    ...
-  }: let
-    pkgs = import nixpkgs {};
-    system = "x86_64-linux"; # change to whatever your system should be
-  in {
-    homeConfigurations."${username}" = nixpkgs.lib.nixosSystem {
-      pkgs = pkgs;
-      extraSpecialArgs = {
-        inherit system inputs;
-      };
- 
-      modules = [
-        ./home-manager/dooit.nix
-      ];
-    };
-  };
-}
-```
-
-----
-
-```nix
-# home-manager/dooit.nix
-
-{
-  inputs,
-  pkgs,
-  ...
-}: {
-  imports = [
-    # home manager module for dooit
-    inputs.dooit.homeManagerModules.default
-  ];
-
-  # adds dooit-extras to pkgs
-  nixpkgs.overlays = [inputs.dooit-extras.overlay];
-
-  programs.dooit = {
-    enable = true;
-    extraPackages = [pkgs.dooit-extras];
-  };
-}
-
-```
-:::
-
-> Thanks to [`Hyprpanel`](https://hyprpanel.com/) from whom I stole the format for the flake
-
-## Conda
+## From source
 
 ```bash
-conda install dooit dooit-extras
+git clone https://github.com/dooit-org/dooit
+cd dooit
+cargo install --path .
 ```
 
+## Other packages
+
+Packages for v4 (Arch Linux, Nix, conda and others) are coming. Until then, the existing packages install dooit v3, the Python version:
+
 ```bash
-mamba install dooit dooit-extras
+pip install dooit dooit-extras   # PyPI
+yay -S dooit dooit-extras        # Arch Linux (AUR)
+conda install dooit dooit-extras # conda
 ```
 
-Or using [Pixi](https://pixi.sh/latest/)s `global` feature for access independent of the directory:
-```bash
-pixi global install dooit
-```
+The Nix flake in this repository still builds v3 (3.3.3); Nix packaging for v4 is coming.
+
+v3 and v4 use the same database, so you can switch between them. Their config files differ: v3 reads `config.py`, v4 reads `config.toml` and `config.lua` (see [Migrating to v4](../extra/migrating_to_v4.md)).
+
+## A Nerd Font
+
+The default look needs no special font. Some icons in the docs' examples (and dooit-extras' configs) are [Nerd Font](https://www.nerdfonts.com/) glyphs, as are the default icons of the `status_icons`, `platform` and `powerline` bar widgets.
