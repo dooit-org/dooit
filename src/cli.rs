@@ -118,6 +118,7 @@ fn launch(cli: Cli) -> ExitCode {
     let python: Vec<String> = config_py_warning(&config_dir, &paths::data_dir())
         .into_iter()
         .collect();
+    let warns_about_python = !python.is_empty();
     let lua_name = files.lua.file_name().map_or_else(
         || "config.lua".to_string(),
         |n| n.to_string_lossy().into_owned(),
@@ -131,6 +132,11 @@ fn launch(cli: Cli) -> ExitCode {
         (lua_name.as_str(), lua_problems),
         ("config.py", python),
     ]);
+    if let Some(notice) = &mut app.notice
+        && warns_about_python
+    {
+        notice.never_again = Some(config_py_marker(&paths::data_dir()));
+    }
     app.start();
     match runtime::run(&mut app) {
         Ok(()) => ExitCode::SUCCESS,
@@ -141,22 +147,19 @@ fn launch(cli: Cli) -> ExitCode {
     }
 }
 
-/// The startup warning the first time a v3 `config.py` is in the config
-/// folder; a marker in the data folder keeps it from showing again, after
-/// which `config.py` is simply ignored
+/// The marker the `config.py` notice's `y` writes to stop the warning
+pub fn config_py_marker(data_dir: &Path) -> PathBuf {
+    data_dir.join("config_py_warned")
+}
+
+/// The startup warning while a v3 `config.py` is in the config folder,
+/// until `y` on the notice writes the marker; `config.py` itself is ignored
 pub fn config_py_warning(config_dir: &Path, data_dir: &Path) -> Option<String> {
-    let marker = data_dir.join("config_py_warned");
-    if !config_dir.join("config.py").exists() || marker.exists() {
-        return None;
-    }
-    // if the marker can't be written, the warning shows again next time
-    let _ = std::fs::create_dir_all(data_dir).and_then(|()| std::fs::write(&marker, ""));
-    Some(
+    (config_dir.join("config.py").exists() && !config_py_marker(data_dir).exists()).then(|| {
         "config.py isn't read by dooit v4; write it as config.toml and config.lua instead \
-         (migration guide: https://dooit-org.github.io/dooit/extra/migrating_to_v4). \
-         This is shown once."
-            .to_string(),
-    )
+         (migration guide: https://dooit-org.github.io/dooit/extra/migrating_to_v4)"
+            .to_string()
+    })
 }
 
 /// Expands a leading `~` like the Python version does
@@ -172,15 +175,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn config_py_is_warned_about_once() {
+    fn config_py_is_warned_about_until_the_marker_is_there() {
         let config = tempfile::tempdir().unwrap();
         let data = tempfile::tempdir().unwrap();
-        let data = data.path().join("dooit");
-        assert_eq!(config_py_warning(config.path(), &data), None);
+        assert_eq!(config_py_warning(config.path(), data.path()), None);
         std::fs::write(config.path().join("config.py"), "").unwrap();
-        let message = config_py_warning(config.path(), &data).unwrap();
+        let message = config_py_warning(config.path(), data.path()).unwrap();
         assert!(message.contains("migrating_to_v4"), "{message}");
-        // after that, config.py is just ignored
-        assert_eq!(config_py_warning(config.path(), &data), None);
+        // showing it writes nothing: it comes back until `y` writes the marker
+        assert!(config_py_warning(config.path(), data.path()).is_some());
+        std::fs::write(config_py_marker(data.path()), "").unwrap();
+        assert_eq!(config_py_warning(config.path(), data.path()), None);
     }
 }

@@ -373,7 +373,11 @@ pub fn startup_notice(files: &[(&str, Vec<String>)]) -> Option<Notice> {
         [rest @ .., last] => format!("Problems in {} and {last}", rest.join(", ")),
     };
     let messages = files.iter().flat_map(|(_, m)| m.iter().cloned()).collect();
-    Some(Notice { title, messages })
+    Some(Notice {
+        title,
+        messages,
+        never_again: None,
+    })
 }
 
 #[cfg(test)]

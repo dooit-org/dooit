@@ -46,6 +46,9 @@ pub struct Notice {
     pub title: String,
     /// One entry per problem; long ones wrap
     pub messages: Vec<String>,
+    /// A marker file that `y` writes so the notice's message stops showing
+    /// (the `config.py` warning); any other key just closes it
+    pub never_again: Option<std::path::PathBuf>,
 }
 
 #[cfg(test)]

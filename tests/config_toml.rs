@@ -200,3 +200,37 @@ fn a_short_screen_cuts_the_list_with_an_ellipsis() {
         render(&mut app, w, h);
     }
 }
+
+fn config_py_notice(app: &mut App, marker: &std::path::Path) {
+    app.notice = Some(dooit::notify::Notice {
+        title: "Problems in config.py".into(),
+        messages: vec!["config.py isn't read by dooit v4".into()],
+        never_again: Some(marker.to_path_buf()),
+    });
+}
+
+#[test]
+fn y_on_the_config_py_notice_hides_it_for_good() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("dooit").join("config_py_warned");
+    let mut app = app(two_workspaces());
+    config_py_notice(&mut app, &marker);
+    let screen = text(&render(&mut app, 100, 20));
+    assert!(
+        screen.contains("Press y to never show the config.py message again"),
+        "{screen}"
+    );
+    assert!(
+        screen.contains("Press any other key to continue"),
+        "{screen}"
+    );
+
+    // any other key only closes it
+    press(&mut app, &["j"]);
+    assert!(app.notice.is_none() && !marker.exists());
+    assert_eq!(app.current_workspace(), None, "the key does nothing else");
+
+    config_py_notice(&mut app, &marker);
+    press(&mut app, &["y"]);
+    assert!(app.notice.is_none() && marker.exists());
+}

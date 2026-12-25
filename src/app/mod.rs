@@ -358,8 +358,13 @@ impl App {
             self.should_quit = true;
             return;
         }
-        // the key that dismisses the notice does nothing else
-        if self.notice.take().is_some() {
+        // the key that dismisses the notice does nothing else; `y` can make
+        // its message stop showing
+        if let Some(notice) = self.notice.take() {
+            if let (Some(marker), "y") = (notice.never_again, key) {
+                let _ = marker.parent().map(std::fs::create_dir_all);
+                let _ = std::fs::write(marker, "");
+            }
             return;
         }
         if self.help.is_some() {

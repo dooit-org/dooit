@@ -14,7 +14,7 @@ Coming from dooit v2? Run dooit v3 once first to move your data (`dooit migrate`
 
 1. Run `dooit config init` for a commented `config.toml` with every setting.
 2. Go through your `config.py` and move each part over, using the sections below.
-3. Once you're done, rename or remove `config.py`. The first time dooit starts with a `config.py` there, it tells you once that it doesn't read it; after that the file is ignored.
+3. Once you're done, rename or remove `config.py`. While it's there, dooit tells you at startup that it doesn't read it; press `y` on that message to never see it again. Either way the file is ignored.
 
 As you go, dooit tells you about any mistake when it starts (with the line and a suggestion) and keeps running on the defaults for that setting.
 

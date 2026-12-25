@@ -197,6 +197,7 @@ fn screens(theme: &str) -> Vec<Buffer> {
     press(&mut app, &["?"]);
     shots.push(render(&mut app, 60, 30));
     app.notice = Some(dooit::notify::Notice {
+        never_again: None,
         title: "Problems in config.toml".into(),
         messages: vec!["theme: something".into()],
     });

@@ -89,6 +89,7 @@ impl Problems {
     /// The startup notice listing every problem, if there are any
     pub fn notice(&self) -> Option<Notice> {
         (!self.is_empty()).then(|| Notice {
+            never_again: None,
             title: self.title(),
             messages: self.messages.clone(),
         })

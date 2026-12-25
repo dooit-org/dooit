@@ -22,6 +22,11 @@ const MIN_WIDTH: u16 = 40;
 const FRAME: u16 = 4;
 const BULLET: &str = "• ";
 const HINT: &str = " Press any key to continue ";
+/// In place of `HINT` when `y` can hide the message for good
+const NEVER_AGAIN: [&str; 2] = [
+    "Press y to never show the config.py message again",
+    "Press any other key to continue",
+];
 
 pub fn draw(frame: &mut Frame, area: Rect, theme: &Theme, notice: &Notice) {
     let title = format!(" {} ", notice.title);
@@ -30,6 +35,7 @@ pub fn draw(frame: &mut Frame, area: Rect, theme: &Theme, notice: &Notice) {
         .iter()
         .map(|m| m.width() + BULLET.width())
         .chain([title.width() + 3, HINT.width() + 3])
+        .chain(NEVER_AGAIN.map(str::width))
         .max()
         .unwrap_or(0) as u16;
     let width = (longest + FRAME)
@@ -39,6 +45,14 @@ pub fn draw(frame: &mut Frame, area: Rect, theme: &Theme, notice: &Notice) {
     let text_width = width.saturating_sub(FRAME) as usize;
 
     let mut lines = message_lines(&notice.messages, text_width);
+    let hint = match notice.never_again {
+        Some(_) => "",
+        None => HINT,
+    };
+    if notice.never_again.is_some() {
+        lines.push(Line::default());
+        lines.extend(NEVER_AGAIN.map(|l| Line::styled(l, Style::new().fg(theme.foreground1))));
+    }
     let max_lines = area.height.saturating_sub(2 + 2) as usize;
     if lines.len() > max_lines {
         lines.truncate(max_lines.saturating_sub(1));
@@ -66,7 +80,7 @@ pub fn draw(frame: &mut Frame, area: Rect, theme: &Theme, notice: &Notice) {
         ]))
         .title_bottom(
             Line::from(vec![
-                Span::styled(HINT, Style::new().fg(theme.foreground1)),
+                Span::styled(hint, Style::new().fg(theme.foreground1)),
                 Span::styled("━", border),
             ])
             .right_aligned(),
