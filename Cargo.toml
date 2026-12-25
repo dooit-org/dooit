@@ -1,0 +1,28 @@
+[package]
+name = "dooit"
+version = "4.0.0-alpha.1"
+edition = "2024"
+rust-version = "1.85"
+description = "A very customizable todo manager for the terminal"
+license = "MIT"
+repository = "https://github.com/dooit-org/dooit"
+readme = "README.md"
+keywords = ["todo", "tui", "terminal", "productivity"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+chrono = "0.4"
+clap = { version = "4", features = ["derive"] }
+dirs = "6"
+ratatui = "0.30"
+rusqlite = { version = "0.44", features = ["bundled"] }
+unicode-width = "0.2"
+
+[dev-dependencies]
+insta = "1"
+tempfile = "3"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

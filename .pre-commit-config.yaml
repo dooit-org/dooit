@@ -1,16 +1,16 @@
+# Same checks as CI (.github/workflows/rust.yml)
 repos:
--   repo: local
+  - repo: local
     hooks:
-    -   id: ruff
-        name: ruff format
-        entry: ruff format
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --check
         language: system
-        types: [python]
-        require_serial: true
-
-    -   id: ruff
-        name: ruff
-        entry: ruff
+        types: [rust]
+        pass_filenames: false
+      - id: cargo-clippy
+        name: cargo clippy
+        entry: cargo clippy --all-targets -- -D warnings
         language: system
-        types: [python]
-        args: [check]
+        types: [rust]
+        pass_filenames: false

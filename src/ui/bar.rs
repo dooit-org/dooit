@@ -1,0 +1,95 @@
+//! The one-line bar at the bottom
+
+use ratatui::Frame;
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::Style;
+use ratatui::text::Line;
+use ratatui::widgets::Paragraph;
+
+use crate::app::{App, Mode};
+
+/// One piece of the bar
+pub struct Segment {
+    pub text: Line<'static>,
+    pub style: Style,
+    pub width: SegmentWidth,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SegmentWidth {
+    /// As wide as its text; left out when the text is empty
+    Fit,
+    Fixed(u16),
+    /// Takes the space left over
+    Fill,
+}
+
+pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
+    let base = Style::new()
+        .bg(app.theme.background2)
+        .fg(app.theme.foreground3);
+    frame.render_widget(Paragraph::new("").style(base), area);
+    draw_segments(frame, area, &default_segments(app));
+}
+
+/// The built-in bar: mode, a gap, the clock, a space, the user name
+pub fn default_segments(app: &App) -> Vec<Segment> {
+    let theme = &app.theme;
+    let filled = Style::new().fg(theme.background1).bg(theme.secondary);
+    let mode_bg = match app.mode {
+        Mode::Insert => theme.secondary,
+        _ => theme.primary,
+    };
+
+    vec![
+        Segment {
+            text: Line::from(format!(" {} ", app.mode.name())),
+            style: Style::new().fg(theme.background1).bg(mode_bg),
+            width: SegmentWidth::Fit,
+        },
+        Segment {
+            text: Line::default(),
+            style: Style::new(),
+            width: SegmentWidth::Fill,
+        },
+        Segment {
+            text: Line::from(format!(" {} ", app.now().format("%H:%M:%S"))),
+            style: filled,
+            width: SegmentWidth::Fit,
+        },
+        Segment {
+            text: Line::default(),
+            style: Style::new(),
+            width: SegmentWidth::Fixed(1),
+        },
+        Segment {
+            text: Line::from(format!(" {} ", app.username)),
+            style: filled,
+            width: SegmentWidth::Fit,
+        },
+    ]
+}
+
+pub fn draw_segments(frame: &mut Frame, area: Rect, segments: &[Segment]) {
+    let segments: Vec<&Segment> = segments
+        .iter()
+        .filter(|s| s.width != SegmentWidth::Fit || s.text.width() > 0)
+        .collect();
+
+    let constraints: Vec<Constraint> = segments
+        .iter()
+        .map(|s| match s.width {
+            SegmentWidth::Fit => Constraint::Length(s.text.width() as u16),
+            SegmentWidth::Fixed(w) => Constraint::Length(w),
+            SegmentWidth::Fill => Constraint::Fill(1),
+        })
+        .collect();
+
+    let areas = Layout::horizontal(constraints).split(area);
+    for (segment, area) in segments.iter().zip(areas.iter()) {
+        frame.render_widget(
+            Paragraph::new(segment.text.clone()).style(segment.style),
+            *area,
+        );
+    }
+}

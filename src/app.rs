@@ -1,0 +1,314 @@
+//! Application state and actions
+
+use std::collections::HashMap;
+
+use chrono::{Local, NaiveDateTime};
+
+use crate::keys::{KeyMap, Lookup, default_keymap};
+use crate::store::{Id, Store};
+use crate::theme::Theme;
+use crate::tree::{Expanded, Node, Row, TreeState, todo_rows, workspace_rows};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Normal,
+    Insert,
+    Search,
+    Sort,
+    Confirm,
+}
+
+impl Mode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::Normal => "NORMAL",
+            Mode::Insert => "INSERT",
+            Mode::Search => "SEARCH",
+            Mode::Sort => "SORT",
+            Mode::Confirm => "CONFIRM",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Focus {
+    Workspaces,
+    Todos,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    pub confirm_delete: bool,
+    pub expand_workspaces: bool,
+    pub expand_todos: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            confirm_delete: true,
+            expand_workspaces: false,
+            expand_todos: false,
+        }
+    }
+}
+
+pub struct App {
+    pub store: Store,
+    pub theme: Theme,
+    pub keys: KeyMap,
+    pub settings: Settings,
+    pub mode: Mode,
+    pub focus: Focus,
+    pub expanded: Expanded,
+    pub workspace_tree: TreeState,
+    /// One todo tree per workspace, so each keeps its own cursor
+    pub todo_trees: HashMap<Id, TreeState>,
+    pub should_quit: bool,
+    pub username: String,
+    /// Fixed time for tests; the real clock otherwise
+    pub fixed_now: Option<NaiveDateTime>,
+}
+
+impl App {
+    pub fn new(store: Store) -> Self {
+        App {
+            store,
+            theme: Theme::default(),
+            keys: default_keymap(),
+            settings: Settings::default(),
+            mode: Mode::Normal,
+            focus: Focus::Workspaces,
+            expanded: Expanded::default(),
+            workspace_tree: TreeState::default(),
+            todo_trees: HashMap::new(),
+            should_quit: false,
+            username: username(),
+            fixed_now: None,
+        }
+    }
+
+    pub fn now(&self) -> NaiveDateTime {
+        self.fixed_now.unwrap_or_else(|| Local::now().naive_local())
+    }
+
+    pub fn workspace_rows(&self) -> Vec<Row> {
+        workspace_rows(&self.store, &self.expanded, self.settings.expand_workspaces)
+    }
+
+    /// The highlighted workspace, whose todos the right pane shows
+    pub fn current_workspace(&self) -> Option<Id> {
+        match self.workspace_tree.cursor {
+            Some(Node::Workspace(id)) if self.store.workspace(id).is_some() => Some(id),
+            _ => None,
+        }
+    }
+
+    pub fn todo_rows(&self) -> Vec<Row> {
+        match self.current_workspace() {
+            Some(ws) => todo_rows(&self.store, ws, &self.expanded, self.settings.expand_todos),
+            None => Vec::new(),
+        }
+    }
+
+    pub fn todo_tree(&self) -> Option<&TreeState> {
+        self.current_workspace()
+            .and_then(|ws| self.todo_trees.get(&ws))
+    }
+
+    /// The highlighted todo, if the todo pane has one
+    pub fn current_todo(&self) -> Option<Id> {
+        match self.todo_tree()?.cursor {
+            Some(Node::Todo(id)) if self.store.todo(id).is_some() => Some(id),
+            _ => None,
+        }
+    }
+
+    /// Runs `f` on the focused tree with its current rows
+    fn with_focused_tree(&mut self, f: impl FnOnce(&mut TreeState, &[Row])) {
+        match self.focus {
+            Focus::Workspaces => {
+                let rows = self.workspace_rows();
+                f(&mut self.workspace_tree, &rows);
+            }
+            Focus::Todos => {
+                let Some(ws) = self.current_workspace() else {
+                    return;
+                };
+                let rows = self.todo_rows();
+                f(self.todo_trees.entry(ws).or_default(), &rows);
+            }
+        }
+    }
+
+    /// Handles one key press, by its dooit name
+    pub fn handle_key(&mut self, key: &str) {
+        if key == "ctrl+c" {
+            self.should_quit = true;
+            return;
+        }
+
+        match self.mode {
+            Mode::Normal => {
+                if let Lookup::Run(binding) = self.keys.feed(key) {
+                    // Errors become notifications once the notification bar exists
+                    let _ = self.run_action(&binding.action, &binding.args);
+                }
+            }
+            Mode::Insert | Mode::Search | Mode::Sort | Mode::Confirm => {}
+        }
+    }
+
+    /// Runs an action by name, as bound in the key map
+    pub fn run_action(&mut self, name: &str, _args: &[String]) -> Result<(), String> {
+        match name {
+            "quit" => self.should_quit = true,
+            "no_op" => {}
+            "switch_focus" => self.switch_focus(),
+            "move_down" => self.with_focused_tree(|t, rows| t.move_down(rows)),
+            "move_up" => self.with_focused_tree(|t, rows| t.move_up(rows)),
+            "go_to_top" => self.with_focused_tree(|t, rows| t.go_to_top(rows)),
+            "go_to_bottom" => self.with_focused_tree(|t, rows| t.go_to_bottom(rows)),
+            _ if ACTIONS.iter().any(|(n, _)| *n == name) => {}
+            _ => return Err(format!("Unknown action: {name}")),
+        }
+        Ok(())
+    }
+
+    /// Called on every turn of the event loop, after any key press
+    pub fn tick(&mut self) {}
+
+    fn switch_focus(&mut self) {
+        self.focus = match self.focus {
+            // The todo pane only takes focus when it shows a workspace's todos
+            Focus::Workspaces if self.current_workspace().is_some() => Focus::Todos,
+            Focus::Workspaces => Focus::Workspaces,
+            Focus::Todos => Focus::Workspaces,
+        };
+    }
+}
+
+/// Every action a key can run, with the help text the help screen shows
+pub const ACTIONS: &[(&str, &str)] = &[
+    (
+        "switch_focus",
+        "Change focus between workspace and todo lists",
+    ),
+    ("move_down", "Move down in list"),
+    ("move_up", "Move up in list"),
+    ("go_to_top", "Go to top of list"),
+    ("go_to_bottom", "Go to bottom of list"),
+    ("edit_description", "Edit description"),
+    ("edit_due", "Edit due"),
+    ("edit_recurrence", "Edit recurrence"),
+    ("edit_effort", "Edit effort"),
+    ("edit", "Edit a column"),
+    ("add_sibling", "Add sibling"),
+    ("add_child_node", "Add child"),
+    ("remove_node", "Remove item"),
+    ("shift_up", "Shift item up"),
+    ("shift_down", "Shift item down"),
+    ("toggle_expand", "Toggle expand/collapse"),
+    ("toggle_expand_parent", "Toggle expand/collapse of parent"),
+    ("toggle_complete", "Toggle todo status"),
+    ("increase_urgency", "Increase urgency"),
+    ("decrease_urgency", "Decrease urgency"),
+    (
+        "copy_description_to_clipboard",
+        "Copy description to clipboard",
+    ),
+    ("copy_model", "Copy item"),
+    ("paste_model_below", "Paste item below"),
+    ("paste_model_above", "Paste item above"),
+    ("start_search", "Start search"),
+    ("start_sort", "Start sort"),
+    ("show_help", "Show help"),
+    ("quit", "Quit dooit"),
+    ("no_op", "Do nothing"),
+];
+
+/// The help text of an action
+pub fn action_help(name: &str) -> Option<&'static str> {
+    ACTIONS.iter().find(|(n, _)| *n == name).map(|(_, h)| *h)
+}
+
+fn username() -> String {
+    std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .unwrap_or_else(|_| "user".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app_with(names: &[&str]) -> App {
+        let mut store = Store::open_in_memory().unwrap();
+        for name in names {
+            store.add_workspace(None, name).unwrap();
+        }
+        App::new(store)
+    }
+
+    fn press(app: &mut App, keys: &[&str]) {
+        for key in keys {
+            app.handle_key(key);
+        }
+    }
+
+    #[test]
+    fn j_and_k_move_the_workspace_cursor() {
+        let mut app = app_with(&["a", "b", "c"]);
+        press(&mut app, &["j", "j"]);
+        let rows = app.workspace_rows();
+        assert_eq!(app.workspace_tree.index(&rows), Some(1));
+        press(&mut app, &["k"]);
+        assert_eq!(app.workspace_tree.index(&rows), Some(0));
+    }
+
+    #[test]
+    fn gg_and_g_jump_to_the_ends() {
+        let mut app = app_with(&["a", "b", "c"]);
+        press(&mut app, &["G"]);
+        let rows = app.workspace_rows();
+        assert_eq!(app.workspace_tree.index(&rows), Some(2));
+        press(&mut app, &["g", "g"]);
+        assert_eq!(app.workspace_tree.index(&rows), Some(0));
+    }
+
+    #[test]
+    fn tab_only_focuses_todos_when_a_workspace_is_highlighted() {
+        let mut app = app_with(&["a"]);
+        press(&mut app, &["tab"]);
+        assert_eq!(app.focus, Focus::Workspaces);
+        press(&mut app, &["j", "tab"]);
+        assert_eq!(app.focus, Focus::Todos);
+        press(&mut app, &["tab"]);
+        assert_eq!(app.focus, Focus::Workspaces);
+    }
+
+    #[test]
+    fn quitting() {
+        let mut app = app_with(&[]);
+        press(&mut app, &["ctrl+q"]);
+        assert!(app.should_quit);
+
+        let mut app = app_with(&[]);
+        press(&mut app, &["ctrl+c"]);
+        assert!(app.should_quit);
+    }
+
+    #[test]
+    fn unknown_actions_are_errors() {
+        let mut app = app_with(&[]);
+        assert!(app.run_action("fly", &[]).is_err());
+        assert!(app.run_action("no_op", &[]).is_ok());
+    }
+
+    #[test]
+    fn every_default_key_runs_a_known_action() {
+        for (_, action) in crate::keys::DEFAULT_KEYS {
+            assert!(action_help(action).is_some(), "{action}");
+        }
+    }
+}
