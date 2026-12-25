@@ -16,9 +16,6 @@ pub use options::{
     TodoFormats, UrgencyFormat, WorkspaceFormats,
 };
 
-use std::cell::RefCell;
-use std::collections::HashMap;
-
 use chrono::{Datelike, NaiveDateTime, TimeDelta, Timelike};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -75,9 +72,6 @@ pub struct Formatter<'a> {
     /// The app, for `config.lua`'s formatters; `None` formats with the
     /// settings only
     app: Option<&'a App>,
-    /// What the Lua formatters gave in this draw (columns are sized and
-    /// then drawn, so each cell is asked for twice)
-    from_lua: RefCell<HashMap<(Id, TodoColumn), Option<Markup>>>,
 }
 
 impl<'a> Formatter<'a> {
@@ -94,7 +88,6 @@ impl<'a> Formatter<'a> {
             store,
             now,
             app: None,
-            from_lua: RefCell::default(),
         }
     }
 
@@ -116,25 +109,10 @@ impl Formatter<'_> {
     /// A column's value before colours are looked up: the Lua formatter's,
     /// or else the settings'
     pub fn todo_markup(&self, todo: &Todo, column: TodoColumn) -> Markup {
-        match self.lua_markup(todo, column) {
-            Some(markup) => markup,
-            None => self.toml_markup(todo, column),
-        }
-    }
-
-    /// The Lua formatter's text for a cell, asked for once per draw
-    fn lua_markup(&self, todo: &Todo, column: TodoColumn) -> Option<Markup> {
-        let app = self.app?;
-        if !drawing::formats_todo_column(app, column) {
-            return None;
-        }
-        let key = (todo.id, column);
-        if let Some(known) = self.from_lua.borrow().get(&key) {
-            return known.clone();
-        }
-        let markup = drawing::format_todo(app, todo, column);
-        self.from_lua.borrow_mut().insert(key, markup.clone());
-        markup
+        let lua = self
+            .app
+            .and_then(|app| drawing::format_todo(app, todo, column));
+        lua.unwrap_or_else(|| self.toml_markup(todo, column))
     }
 
     /// A column's value as the settings format it

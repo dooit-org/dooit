@@ -2,19 +2,21 @@
 
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
+use ratatui::layout::{Constraint, Rect};
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Padding, Paragraph};
+use ratatui::text::{Line, Span, Text};
+use ratatui::widgets::{
+    Block, Borders, HighlightSpacing, Padding, Paragraph, Row as TableRow, Table, TableState,
+};
 use unicode_width::UnicodeWidthStr;
 
 use crate::app::{App, Focus};
 use crate::format::{Formatter, TodoColumn, placeholder};
 use crate::store::Id;
 use crate::theme::{Theme, blend};
-use crate::tree::{Node, Row, TreeState};
+use crate::tree::{Row, TreeState};
 use crate::ui::dashboard;
-use crate::ui::rows::{Cell, layout_row};
+use crate::ui::wrap::hanging;
 
 /// The pill a pane's title (and its counter) is drawn in
 fn label_style(theme: &Theme, focused: bool) -> Style {
@@ -38,43 +40,21 @@ pub fn draw_counter(buffer: &mut Buffer, area: Rect, text: &str, style: Style) {
 pub fn draw_workspaces(frame: &mut Frame, area: Rect, app: &mut App, focused: bool) {
     let rows = app.workspace_rows();
     app.workspace_tree.fix(&rows);
-    // a copy to scroll, so the formatters can read the app (and its cursor)
-    let mut state = app.workspace_tree.clone();
-    let app_ref = &*app;
-    let formatter = Formatter::for_app(app_ref);
-    let cells = |row: &Row| {
-        let description = match (row.node, app_ref.editing.as_ref()) {
-            // the raw text: brackets a user typed stay literal
-            (node, Some(e)) if e.is_editing(node, TodoColumn::Description) => {
-                Line::from(e.input.render())
-            }
-            (Node::Workspace(id), _) => formatter
-                .store
-                .workspace(id)
+    let formatter = Formatter::for_app(app);
+    let cells = rows.iter().map(|row| match &app.editing {
+        // the raw text: brackets a user typed stay literal
+        Some(e) if e.is_editing(row.node, TodoColumn::Description) => {
+            vec![Line::from(e.input.render())]
+        }
+        _ => vec![
+            (app.store.workspace(row.node.id()))
                 .map(|w| formatter.workspace_description(w))
                 .unwrap_or_default(),
-            (Node::Todo(_), _) => Line::default(),
-        };
-        with_indent(row.depth, vec![Cell::fill(description)])
-    };
-    draw_tree(
-        frame,
-        area,
-        app_ref,
-        ("Workspaces", focused),
-        &rows,
-        &mut state,
-        cells,
-    );
-    app.workspace_tree = state;
-}
-
-/// Nested rows get an extra leading column, 2 wide per level, like Python
-fn with_indent(depth: usize, mut cells: Vec<Cell>) -> Vec<Cell> {
-    if depth > 0 {
-        cells.insert(0, Cell::fixed("", 2 * depth));
-    }
-    cells
+        ],
+    });
+    let (pane, tree) = (("Workspaces", focused), (&rows[..], &app.workspace_tree));
+    let columns = [TodoColumn::Description];
+    app.workspace_tree.offset = draw_tree(frame, area, app, pane, tree, &columns, cells);
 }
 
 /// The right pane: the highlighted workspace's todos, or the dashboard
@@ -87,74 +67,41 @@ pub fn draw_right(frame: &mut Frame, area: Rect, app: &mut App) {
 
 fn draw_todos(frame: &mut Frame, area: Rect, app: &mut App, workspace: Id) {
     let rows = app.todo_rows();
-    let state = app.todo_trees.entry(workspace).or_default();
-    state.fix(&rows);
-    // a copy to scroll, so the formatters can read the app (and its cursor)
-    let mut state = state.clone();
-    let app_ref = &*app;
-    let formatter = Formatter::for_app(app_ref);
-    // the edited cell shows the raw text: brackets a user typed stay literal
-    let cell = |row: &Row, column| {
-        let todo = formatter.store.todo(row.node.id())?;
-        Some(match app_ref.editing.as_ref() {
-            Some(e) if e.is_editing(row.node, column) => Line::from(e.input.render()),
-            _ => formatter.todo_cell(todo, column),
-        })
-    };
-    // every column but the description is as wide as its widest value; the
-    // status gets a space more, as in Python dooit (`o  Buy milk`)
-    let layout = &app_ref.todo_layout;
-    let widths: Vec<usize> = layout
-        .iter()
-        .map(|&c| {
-            rows.iter()
-                .filter_map(|r| cell(r, c))
-                .map(|l| l.width())
-                .max()
-                .unwrap_or(0)
-                .max(1)
-                + usize::from(c == TodoColumn::Status)
-        })
-        .collect();
-    let cells = |row: &Row| {
-        let cells = layout.iter().zip(&widths).filter_map(|(&column, &width)| {
-            let line = cell(row, column)?;
-            let line = if line.width() == 0 {
-                placeholder().centered()
-            } else {
-                line
-            };
-            Some(match column {
-                TodoColumn::Description => Cell::fill(line),
-                _ => Cell::fixed(line, width),
-            })
-        });
-        with_indent(row.depth, cells.collect())
-    };
-    let focused = app_ref.focus == Focus::Todos;
-    draw_tree(
-        frame,
-        area,
-        app_ref,
-        ("Todos", focused),
-        &rows,
-        &mut state,
-        cells,
-    );
-    app.todo_trees.insert(workspace, state);
+    app.todo_trees.entry(workspace).or_default().fix(&rows);
+    let formatter = Formatter::for_app(app);
+    let cells = rows.iter().map(|row| {
+        let todo = app.store.todo(row.node.id());
+        let cell = |column| match (&app.editing, todo) {
+            // the edited cell shows the raw text: brackets a user typed stay literal
+            (Some(e), _) if e.is_editing(row.node, column) => Line::from(e.input.render()),
+            (_, Some(todo)) => formatter.todo_cell(todo, column),
+            (_, None) => Line::default(),
+        };
+        app.todo_layout.iter().map(|&c| cell(c)).collect()
+    });
+    let pane = ("Todos", app.focus == Focus::Todos);
+    let tree = (&rows[..], &app.todo_trees[&workspace]);
+    let offset = draw_tree(frame, area, app, pane, tree, &app.todo_layout, cells);
+    app.todo_trees.entry(workspace).or_default().offset = offset;
 }
 
-/// Draws a tree pane with its rows, scrolled to show the cursor, and the
-/// counter when they don't all fit
+/// Draws a tree pane, scrolled to show the cursor, with the counter when the
+/// rows don't all fit; returns the new scroll offset
+///
+/// `cells` has each row's value per column (an empty line for none). Every
+/// column but the description is as wide as its widest value, the status a
+/// space more as in Python dooit (`o  Buy milk`); the description takes the
+/// rest, wrapping onto more lines. One space at each edge and between
+/// columns.
 fn draw_tree(
     frame: &mut Frame,
     area: Rect,
     app: &App,
     (title, focused): (&str, bool),
-    rows: &[Row],
-    state: &mut TreeState,
-    cells: impl Fn(&Row) -> Vec<Cell>,
-) {
+    (rows, state): (&[Row], &TreeState),
+    columns: &[TodoColumn],
+    cells: impl Iterator<Item = Vec<Line<'static>>>,
+) -> usize {
     // like the Python `ModelTree`: a border (heavy by default), padding 1,
     // the title on the border when it fits
     let theme = &app.theme;
@@ -187,27 +134,57 @@ fn draw_tree(
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
+    let mut offset = state.offset;
     if rows.is_empty() {
         let style = Style::new().fg(blend(theme.foreground3, theme.background1, 0.5));
         let y = inner.y + inner.height.saturating_sub(1) / 2;
         let empty = Paragraph::new(Line::styled("No items to display", style)).centered();
-        frame.render_widget(
-            empty,
-            Rect {
-                y,
-                height: inner.height.min(1),
-                ..inner
-            },
-        );
-    } else if inner.width > 0 && inner.height > 0 {
-        let rendered: Vec<Vec<Line>> = rows
-            .iter()
-            .map(|r| layout_row(&cells(r), inner.width as usize))
+        let height = inner.height.min(1);
+        frame.render_widget(empty, Rect { y, height, ..inner });
+    } else {
+        let cells: Vec<Vec<Line>> = cells.collect();
+        let description = columns.iter().position(|&c| c == TodoColumn::Description);
+        // nested rows are indented before the description (or the first
+        // column), 2 per level and a gap, like Python's indent column
+        let indent = |row: &Row, j| match row.depth {
+            depth if depth > 0 && j == description.unwrap_or(0) => 2 * depth + 1,
+            _ => 0,
+        };
+        let mut widths: Vec<usize> = (columns.iter().enumerate())
+            .map(|(j, &column)| {
+                let widest = rows
+                    .iter()
+                    .zip(&cells)
+                    .map(|(r, c)| indent(r, j) + c[j].width());
+                let widest = widest.max().unwrap_or(0).max(1);
+                match column {
+                    TodoColumn::Description => 0,
+                    TodoColumn::Status => widest + 1,
+                    _ => widest,
+                }
+            })
             .collect();
-        let heights: Vec<usize> = rendered.iter().map(Vec::len).collect();
-        scroll_into_view(state, rows, &heights, inner.height as usize);
+        // 0 in a very narrow pane: the description doesn't show at all
+        let fill = usize::from(inner.width)
+            .saturating_sub(widths.iter().sum::<usize>() + columns.len() + 1);
+        if let Some(j) = description {
+            widths[j] = fill;
+        }
+        let texts: Vec<Vec<Text>> = (rows.iter().zip(cells))
+            .map(|(row, cells)| {
+                let cell = |(j, line): (usize, Line<'static>)| match line.width() {
+                    0 => Text::from(placeholder().centered()),
+                    _ => Text::from(hanging(" ".repeat(indent(row, j)).into(), &line, widths[j])),
+                };
+                cells.into_iter().enumerate().map(cell).collect()
+            })
+            .collect();
+        let heights: Vec<usize> = (texts.iter())
+            .map(|cells| cells.iter().map(Text::height).max().unwrap_or(1))
+            .collect();
 
-        // focused: `secondary` at 40% and bold, as Textual's option list
+        // focused: `secondary` at 40% and bold, as Textual's option list;
+        // under the cells' own styles, so a cell that isn't bold stays so
         let highlight = if focused {
             Style::new()
                 .bg(blend(theme.secondary, theme.background1, 0.4))
@@ -218,27 +195,26 @@ fn draw_tree(
         // rows a search filtered out
         let dimmed = Style::new().fg(blend(theme.foreground1, theme.background1, 0.5));
         let cursor = state.index(rows);
-        let lines = rendered.into_iter().enumerate().skip(state.offset);
-        let lines = lines.flat_map(|(index, lines)| {
-            let style = match () {
-                _ if rows[index].dimmed => dimmed,
-                _ if Some(index) == cursor => highlight,
-                _ => Style::new(),
-            };
-            lines.into_iter().map(move |line| line.patch_style(style))
-        });
-        for (y, line) in (inner.y..inner.bottom()).zip(lines) {
-            frame.render_widget(
-                line,
-                Rect {
-                    y,
-                    height: 1,
-                    ..inner
-                },
-            );
-        }
+        let table_rows = (rows.iter().enumerate().zip(texts).zip(&heights)).map(
+            |(((i, row), cells), &height)| {
+                let style = match () {
+                    _ if row.dimmed => dimmed,
+                    _ if Some(i) == cursor => highlight,
+                    _ => Style::new(),
+                };
+                TableRow::new(cells).height(height as u16).style(style)
+            },
+        );
+        let widths = widths.iter().map(|&w| Constraint::Length(w as u16));
+        // the left edge's space is the (always shown) highlight column
+        let table = (Table::new(table_rows, widths).highlight_symbol(" "))
+            .highlight_spacing(HighlightSpacing::Always);
+        // selected only to scroll to the cursor
+        let mut table_state = TableState::new().with_offset(offset).with_selected(cursor);
+        frame.render_stateful_widget(table, inner, &mut table_state);
+        offset = table_state.offset();
 
-        if heights.iter().sum::<usize>() > inner.height as usize {
+        if heights.iter().sum::<usize>() > usize::from(inner.height) {
             let position = cursor.map_or("-".into(), |i| (i + 1).to_string());
             let counter = format!("{position}/{}", rows.len());
             draw_counter(
@@ -254,6 +230,7 @@ fn draw_tree(
     if opacity < 1.0 {
         fade(frame.buffer_mut(), area, theme.background1, opacity);
     }
+    offset
 }
 
 /// Fades everything in `area` toward `background`, like Textual's `opacity`
@@ -263,17 +240,5 @@ pub fn fade(buffer: &mut Buffer, area: Rect, background: Color, opacity: f32) {
         let cell = &mut buffer[position];
         cell.fg = blend(cell.fg, background, opacity);
         cell.bg = blend(cell.bg, background, opacity);
-    }
-}
-
-/// Like `TreeState::scroll_into_view`, for rows taking several lines
-fn scroll_into_view(state: &mut TreeState, rows: &[Row], heights: &[usize], height: usize) {
-    state.offset = state.offset.min(rows.len().saturating_sub(1));
-    let Some(cursor) = state.index(rows) else {
-        return;
-    };
-    state.offset = state.offset.min(cursor);
-    while state.offset < cursor && heights[state.offset..=cursor].iter().sum::<usize>() > height {
-        state.offset += 1;
     }
 }

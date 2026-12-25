@@ -92,7 +92,7 @@ pub fn rows(store: &Store, top: Vec<Node>, expanded: &Expanded, expand_all: bool
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TreeState {
     pub cursor: Option<Node>,
-    /// First visible row
+    /// First visible row, kept between draws
     pub offset: usize,
     /// The search query; empty when there's no filter. Each tree keeps its
     /// own, like Python's per-tree `set_filter`.
@@ -163,22 +163,6 @@ impl TreeState {
         if let Some(row) = rows.iter().rev().find(|r| !r.dimmed) {
             self.cursor = Some(row.node);
         }
-    }
-
-    /// Scrolls so the cursor stays inside a view `height` rows tall
-    pub fn scroll_into_view(&mut self, rows: &[Row], height: usize) {
-        if height == 0 {
-            return;
-        }
-        if let Some(i) = self.index(rows) {
-            if i < self.offset {
-                self.offset = i;
-            } else if i >= self.offset + height {
-                self.offset = i + 1 - height;
-            }
-        }
-        let max_offset = rows.len().saturating_sub(height);
-        self.offset = self.offset.min(max_offset);
     }
 }
 
@@ -278,20 +262,6 @@ mod tests {
         let mut state = TreeState::default();
         state.move_up(&rows);
         assert_eq!(state.cursor, Some(Node::Workspace(home)));
-    }
-
-    #[test]
-    fn scrolling_keeps_the_cursor_visible() {
-        let rows: Vec<Row> = (0..10).map(|i| Row::new(Node::Todo(i), 0)).collect();
-        let mut state = TreeState {
-            cursor: Some(Node::Todo(7)),
-            ..TreeState::default()
-        };
-        state.scroll_into_view(&rows, 3);
-        assert_eq!(state.offset, 5);
-        state.cursor = Some(Node::Todo(1));
-        state.scroll_into_view(&rows, 3);
-        assert_eq!(state.offset, 1);
     }
 
     #[test]

@@ -5,7 +5,6 @@ pub mod dashboard;
 pub mod help;
 pub mod notice;
 pub mod pane;
-pub mod rows;
 pub mod wrap;
 
 use ratatui::Frame;

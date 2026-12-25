@@ -90,9 +90,9 @@ fn nested_todos_with_every_status_and_empty_values() {
     let (x, y) = find(&buffer, "o  Pending");
     assert_eq!(buffer[(x, y)].fg, theme.yellow);
     assert!(buffer[(x, y)].modifier.contains(Modifier::BOLD));
-    let (x, y) = find(&buffer, "x  Child");
+    let (x, y) = find(&buffer, "x     Child");
     assert_eq!(buffer[(x, y)].fg, theme.green);
-    let (x, y) = find(&buffer, "!  Grandchild");
+    let (x, y) = find(&buffer, "!       Grandchild");
     assert_eq!(buffer[(x, y)].fg, theme.red);
     let (x, y) = find(&buffer, "x  Done");
     assert_eq!(buffer[(x, y)].fg, theme.green);

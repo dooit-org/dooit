@@ -42,14 +42,6 @@ fn todo_key(column: TodoColumn) -> &'static str {
     }
 }
 
-/// Whether `config.lua` formats this todo column (so a draw can skip asking
-/// for each row)
-pub fn formats_todo_column(app: &App, column: TodoColumn) -> bool {
-    app.lua
-        .as_ref()
-        .is_some_and(|s| s.formatter(todo_key(column)).is_some())
-}
-
 /// A todo's column as `config.lua`'s formatter gives it: `None` when there's
 /// no formatter, it returned `nil` or it failed (use the TOML formatting)
 ///
