@@ -21,14 +21,16 @@ use std::time::Duration;
 use chrono::{Local, NaiveDateTime, Utc};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
+use serde::Deserialize;
+use strum::{IntoStaticStr, VariantNames};
 
 use crate::appearance::Appearance;
-use crate::bar::{BarState, BarWidget, Stopwatch, WidgetKind, default_bar};
+use crate::bar::{BarState, BarWidget, Stopwatch, WidgetKind};
 use crate::dashboard::Dashboard;
 use crate::edit::{EditTarget, Editing, parse_todo_input};
-use crate::format::{DEFAULT_TODO_LAYOUT, Formats, TodoColumn, edit_value};
+use crate::format::{Formats, TodoColumn, edit_value};
 use crate::input::Input;
-use crate::keys::{KeyMap, Lookup, default_keymap};
+use crate::keys::{KeyMap, Lookup};
 use crate::lua::{Event, Script};
 use crate::notify::{Level, Notice, Notification};
 use crate::search;
@@ -38,7 +40,10 @@ use crate::store::{
 use crate::theme::Theme;
 use crate::tree::{Expanded, Node, Row, TreeState, todo_rows, workspace_rows};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The mode: `NORMAL` as the bar shows it, `normal` in `[[bar]] modes`
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, IntoStaticStr, VariantNames)]
+#[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "UPPERCASE")]
 pub enum Mode {
     Normal,
     Insert,
@@ -49,13 +54,7 @@ pub enum Mode {
 
 impl Mode {
     pub fn name(self) -> &'static str {
-        match self {
-            Mode::Normal => "NORMAL",
-            Mode::Insert => "INSERT",
-            Mode::Search => "SEARCH",
-            Mode::Sort => "SORT",
-            Mode::Confirm => "CONFIRM",
-        }
+        self.into()
     }
 }
 
@@ -65,21 +64,13 @@ pub enum Focus {
     Todos,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// `[general]`
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Settings {
     pub confirm_delete: bool,
     pub expand_workspaces: bool,
     pub expand_todos: bool,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Settings {
-            confirm_delete: true,
-            expand_workspaces: false,
-            expand_todos: false,
-        }
-    }
 }
 
 /// What replaces the default bar for a while
@@ -165,19 +156,21 @@ pub struct App {
 }
 
 impl App {
+    /// An app with the default settings (`default.toml`)
     pub fn new(store: Store) -> Self {
-        App {
+        let defaults = crate::config::defaults();
+        let mut app = App {
             store,
             theme: Theme::default(),
             themes: Theme::builtins(),
-            keys: default_keymap(),
-            settings: Settings::default(),
-            todo_layout: DEFAULT_TODO_LAYOUT.to_vec(),
-            formats: Formats::default(),
-            dashboard: Dashboard::default(),
-            appearance: Appearance::default(),
+            keys: KeyMap::new(),
+            settings: defaults.general.clone(),
+            todo_layout: defaults.todo_layout(),
+            formats: defaults.formats(),
+            dashboard: defaults.dashboard.clone(),
+            appearance: defaults.appearance,
             workspaces_hidden: false,
-            bar: default_bar(),
+            bar: Vec::new(),
             ticker: Stopwatch::default(),
             commands: Commands::default(),
             mode: Mode::Normal,
@@ -199,7 +192,9 @@ impl App {
             should_quit: false,
             username: username(),
             fixed_now: None,
-        }
+        };
+        crate::config::apply::apply_bindings(&mut app, defaults, &mut Default::default());
+        app
     }
 
     pub fn now(&self) -> NaiveDateTime {
@@ -482,7 +477,7 @@ impl App {
             }
             "notify" => {
                 let message = args.first().cloned().unwrap_or_default();
-                let level = args.get(1).and_then(|l| Level::from_name(l));
+                let level = args.get(1).and_then(|l| l.parse().ok());
                 self.notify(level.unwrap_or(Level::Info), message);
             }
             _ if find_action(name).is_some() => {}
@@ -535,7 +530,10 @@ impl App {
     /// Like Python, a column missing from the layout is reported even when
     /// nothing is highlighted.
     pub fn start_edit(&mut self, column: &str) {
-        let todo_column = TodoColumn::from_name(column).filter(|c| self.todo_layout.contains(c));
+        let todo_column = column
+            .parse::<TodoColumn>()
+            .ok()
+            .filter(|c| self.todo_layout.contains(c));
         let in_layout = match self.focus {
             // workspaces only show their description
             Focus::Workspaces => column == "description",
@@ -828,8 +826,11 @@ mod tests {
 
     #[test]
     fn every_default_key_runs_a_known_action() {
-        for (_, action) in crate::keys::DEFAULT_KEYS {
-            assert!(action_help(action).is_some(), "{action}");
+        for binding in crate::config::defaults().keys.values() {
+            let crate::config::KeyBinding::Action(binding) = binding else {
+                panic!("{binding:?}")
+            };
+            assert!(action_help(&binding.action).is_some(), "{binding:?}");
         }
     }
 }

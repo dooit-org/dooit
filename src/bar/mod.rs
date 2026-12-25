@@ -20,9 +20,15 @@
 pub mod platform;
 pub mod stopwatch;
 
+use std::collections::HashMap;
+use std::num::NonZeroU64;
+
 use chrono::{NaiveDateTime, TimeDelta};
+use serde::Deserialize;
+use strum::VariantNames;
 
 use crate::app::Mode;
+use crate::config::values::{Color, Strftime, TEXT, Template, style};
 use crate::format::strftime;
 use crate::markup::{Markup, TextStyle};
 use crate::store::{Id, Store};
@@ -30,37 +36,51 @@ pub use platform::PlatformInfo;
 pub use stopwatch::Stopwatch;
 
 /// Every built-in widget type, as `type` names it
-pub const WIDGET_TYPES: &[&str] = &[
-    "mode",
-    "spacer",
-    "clock",
-    "date",
-    "user",
-    "workspace",
-    "text",
-    "platform",
-    "ticker",
-    "status_icons",
-    "workspace_progress",
-    "powerline",
-    "command",
-];
+pub fn widget_types() -> impl Iterator<Item = &'static str> + Clone {
+    WidgetKind::VARIANTS
+        .iter()
+        .copied()
+        .filter(|kind| *kind != "external")
+}
 
-/// The powerline glyphs by name, as dooit-extras' `Powerline` named them
-pub const POWERLINE_GLYPHS: &[(&str, &str)] = &[
-    ("lower_left_triangle", "\u{e0b8}"),
-    ("lower_right_triangle", "\u{e0ba}"),
-    ("upper_left_triangle", "\u{e0bc}"),
-    ("upper_right_triangle", "\u{e0be}"),
-    ("right_arrow", "\u{e0b0}"),
-    ("left_arrow", "\u{e0b2}"),
-    ("right_rounded", "\u{e0b4}"),
-    ("left_rounded", "\u{e0b6}"),
-    ("left_ice", "\u{e0ca} "),
-    ("right_ice", "\u{e0c8}"),
-    ("left_flame", "\u{e0c2} "),
-    ("right_flame", "\u{e0c0} "),
-];
+/// The powerline glyphs, as dooit-extras' `Powerline` named them
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, VariantNames)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+pub enum Glyph {
+    LowerLeftTriangle,
+    LowerRightTriangle,
+    UpperLeftTriangle,
+    UpperRightTriangle,
+    RightArrow,
+    LeftArrow,
+    RightRounded,
+    LeftRounded,
+    LeftIce,
+    RightIce,
+    LeftFlame,
+    RightFlame,
+}
+
+impl Glyph {
+    pub fn symbol(self) -> &'static str {
+        use Glyph::*;
+        match self {
+            LowerLeftTriangle => "\u{e0b8}",
+            LowerRightTriangle => "\u{e0ba}",
+            UpperLeftTriangle => "\u{e0bc}",
+            UpperRightTriangle => "\u{e0be}",
+            RightArrow => "\u{e0b0}",
+            LeftArrow => "\u{e0b2}",
+            RightRounded => "\u{e0b4}",
+            LeftRounded => "\u{e0b6}",
+            LeftIce => "\u{e0ca} ",
+            RightIce => "\u{e0c8}",
+            LeftFlame => "\u{e0c2} ",
+            RightFlame => "\u{e0c0} ",
+        }
+    }
+}
 
 /// How wide a widget is
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,50 +103,73 @@ pub struct BarWidget {
     pub style: TextStyle,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// A widget type and its own settings, as a `[[bar]]` entry gives them
+/// (with `config::bar`'s defaults for those it leaves out)
+#[derive(Clone, Debug, PartialEq, Deserialize, VariantNames)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+#[strum(serialize_all = "snake_case")]
 pub enum WidgetKind {
     /// The mode's name, or its label
-    Mode(Vec<(Mode, ModeLook)>),
-    Spacer,
+    Mode {
+        #[serde(default)]
+        modes: HashMap<Mode, ModeLook>,
+    },
+    Spacer {},
     Clock {
-        time_format: String,
+        time_format: Strftime,
     },
     Date {
-        date_format: String,
+        date_format: Strftime,
     },
-    User,
+    User {},
     /// The highlighted workspace, as `parent/child` when it's nested
     Workspace {
-        no_workspace_text: Markup,
+        no_workspace_text: Template<TEXT>,
     },
-    Text(Markup),
+    Text {
+        text: Template<TEXT>,
+    },
     Platform {
+        #[serde(skip, default = "PlatformInfo::detect")]
         info: PlatformInfo,
         icon: bool,
     },
-    /// `App::ticker`, the stopwatch
+    /// `App::ticker`, the stopwatch; the keys are bound when the bar is built
     Ticker {
-        default_text: Markup,
-        paused_text: Markup,
+        resume_key: String,
+        stop_key: String,
+        default_text: Template<TEXT>,
+        paused_text: Template<TEXT>,
     },
     /// Completed, pending and overdue counts of the highlighted workspace's
     /// todos
     StatusIcons {
-        completed: Markup,
-        pending: Markup,
-        overdue: Markup,
+        completed_icon: Template<TEXT>,
+        pending_icon: Template<TEXT>,
+        overdue_icon: Template<TEXT>,
     },
     /// The percentage of the highlighted workspace's todos that are done
-    WorkspaceProgress,
-    Powerline(&'static str),
+    WorkspaceProgress {},
+    Powerline {
+        glyph: Glyph,
+    },
+    /// A shell command; the bar is built with it as `External`
+    Command {
+        run: String,
+        every: NonZeroU64,
+    },
+    #[serde(skip)]
     External(External),
 }
 
 /// A mode's own look in a `mode` widget (`modes.insert = {...}`)
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ModeLook {
-    pub label: Option<Markup>,
-    pub style: TextStyle,
+    pub label: Option<Template<TEXT>>,
+    pub color: Option<Color>,
+    pub bg: Option<Color>,
+    pub bold: Option<bool>,
 }
 
 /// A widget whose text something else provides; the bar shows `text`
@@ -171,6 +214,11 @@ impl LuaWidget {
     }
 }
 
+/// The style a mode's look sets
+fn style_of(look: &ModeLook) -> TextStyle {
+    style(&look.color, &look.bg, look.bold)
+}
+
 /// What widgets read when drawn
 pub struct BarState<'a> {
     pub mode: Mode,
@@ -193,9 +241,9 @@ impl BarWidget {
     /// A widget of this kind with its type's defaults
     pub fn new(kind: WidgetKind) -> Self {
         let (width, format) = match &kind {
-            WidgetKind::Spacer => (Width::Fill, " "),
-            WidgetKind::Powerline(_) => (Width::Fit, "{}"),
-            WidgetKind::WorkspaceProgress => (Width::Fit, " {}% "),
+            WidgetKind::Spacer {} => (Width::Fill, " "),
+            WidgetKind::Powerline { .. } => (Width::Fit, "{}"),
+            WidgetKind::WorkspaceProgress {} => (Width::Fit, " {}% "),
             _ => (Width::Fit, " {} "),
         };
         BarWidget {
@@ -210,32 +258,33 @@ impl BarWidget {
     /// widgets it had, dooit-extras' for the ones it added
     fn default_style(&self) -> TextStyle {
         match &self.kind {
-            WidgetKind::Mode(_)
+            WidgetKind::Mode { .. }
             | WidgetKind::Platform { .. }
             | WidgetKind::Ticker { .. }
-            | WidgetKind::WorkspaceProgress => filled("primary"),
+            | WidgetKind::WorkspaceProgress {} => filled("primary"),
             WidgetKind::Clock { .. }
             | WidgetKind::Date { .. }
-            | WidgetKind::User
+            | WidgetKind::User {}
             | WidgetKind::Workspace { .. } => filled("secondary"),
             WidgetKind::StatusIcons { .. } => filled("background3"),
-            WidgetKind::Powerline(_) => filled("background2"),
-            WidgetKind::Spacer | WidgetKind::Text(_) | WidgetKind::External(_) => {
-                TextStyle::default()
-            }
+            WidgetKind::Powerline { .. } => filled("background2"),
+            WidgetKind::Spacer {}
+            | WidgetKind::Text { .. }
+            | WidgetKind::Command { .. }
+            | WidgetKind::External(_) => TextStyle::default(),
         }
     }
 
     /// The style the whole widget is drawn in, in this mode
     pub fn full_style(&self, mode: Mode) -> TextStyle {
         let mut style = self.default_style().patch(&self.style);
-        if let WidgetKind::Mode(looks) = &self.kind {
+        if let WidgetKind::Mode { modes } = &self.kind {
             // INSERT stands out unless the entry picks its own background
             if mode == Mode::Insert && self.style.bg.is_none() {
                 style.bg = Some("secondary".into());
             }
-            if let Some((_, look)) = looks.iter().find(|(m, _)| *m == mode) {
-                style = style.patch(&look.style);
+            if let Some(look) = modes.get(&mode) {
+                style = style.patch(&style_of(look));
             }
         }
         style
@@ -244,7 +293,7 @@ impl BarWidget {
     /// A spacer's style covers its whole width (other widgets colour only
     /// their text)
     pub fn fills(&self) -> bool {
-        self.kind == WidgetKind::Spacer
+        self.kind == WidgetKind::Spacer {}
     }
 
     /// The text to show: the value in `format`, over the widget's style;
@@ -262,20 +311,21 @@ impl BarWidget {
     /// What goes in the `{}`
     fn value(&self, state: &BarState) -> Markup {
         match &self.kind {
-            WidgetKind::Mode(looks) => looks
-                .iter()
-                .find(|(m, _)| *m == state.mode)
-                .and_then(|(_, look)| look.label.clone())
-                .unwrap_or_else(|| Markup::plain(state.mode.name())),
-            WidgetKind::Spacer => Markup::plain(" "),
+            WidgetKind::Mode { modes } => {
+                match modes.get(&state.mode).and_then(|l| l.label.as_ref()) {
+                    Some(label) => label.0.clone(),
+                    None => Markup::plain(state.mode.name()),
+                }
+            }
+            WidgetKind::Spacer {} => Markup::plain(" "),
             WidgetKind::Clock { time_format } => Markup::plain(strftime(state.now, time_format)),
             WidgetKind::Date { date_format } => Markup::plain(strftime(state.now, date_format)),
-            WidgetKind::User => Markup::plain(state.username),
+            WidgetKind::User {} => Markup::plain(state.username),
             WidgetKind::Workspace { no_workspace_text } => match workspace_path(state) {
                 Some(path) => Markup::plain(path),
-                None => no_workspace_text.clone(),
+                None => no_workspace_text.0.clone(),
             },
-            WidgetKind::Text(text) => text.clone(),
+            WidgetKind::Text { text } => text.0.clone(),
             WidgetKind::Platform { info, icon } => {
                 let mut text = Markup::default();
                 if *icon {
@@ -288,30 +338,31 @@ impl BarWidget {
             WidgetKind::Ticker {
                 default_text,
                 paused_text,
+                ..
             } => match state.ticker.state() {
-                stopwatch::State::Idle => default_text.clone(),
-                stopwatch::State::Paused => paused_text.clone(),
+                stopwatch::State::Idle => default_text.0.clone(),
+                stopwatch::State::Paused => paused_text.0.clone(),
                 stopwatch::State::Running => {
                     Markup::plain(stopwatch::hms(state.ticker.elapsed(state.ticker_now)))
                 }
             },
             WidgetKind::StatusIcons {
-                completed,
-                pending,
-                overdue,
+                completed_icon,
+                pending_icon,
+                overdue_icon,
             } => match counts(state) {
                 Some(counts) => {
                     let mut text = Markup::default();
                     let parts = [
-                        (completed, counts.completed, "green"),
-                        (pending, counts.pending, "yellow"),
-                        (overdue, counts.overdue, "red"),
+                        (completed_icon, counts.completed, "green"),
+                        (pending_icon, counts.pending, "yellow"),
+                        (overdue_icon, counts.overdue, "red"),
                     ];
                     for (index, (icon, count, color)) in parts.into_iter().enumerate() {
                         if index > 0 {
                             text.push(" ", TextStyle::default());
                         }
-                        let mut part = icon.clone();
+                        let mut part = icon.0.clone();
                         part.push(count.to_string(), TextStyle::default());
                         text.append(part.over(&TextStyle::fg(color)));
                     }
@@ -319,11 +370,12 @@ impl BarWidget {
                 }
                 None => Markup::default(),
             },
-            WidgetKind::WorkspaceProgress => match counts(state) {
+            WidgetKind::WorkspaceProgress {} => match counts(state) {
                 Some(counts) => Markup::plain(counts.percent().to_string()),
                 None => Markup::default(),
             },
-            WidgetKind::Powerline(glyph) => Markup::plain(*glyph),
+            WidgetKind::Powerline { glyph } => Markup::plain(glyph.symbol()),
+            WidgetKind::Command { .. } => Markup::default(),
             WidgetKind::External(external) => external.text.clone(),
         }
     }
@@ -380,31 +432,15 @@ fn counts(state: &BarState) -> Option<Counts> {
     Some(counts)
 }
 
-/// The bar dooit shows without `[[bar]]`: the mode, a gap, the clock, a
-/// space and the user name, as `default.toml` writes it
-pub fn default_bar() -> Vec<BarWidget> {
-    let one_column = BarWidget {
-        width: Width::Fixed(1),
-        ..BarWidget::new(WidgetKind::Spacer)
-    };
-    vec![
-        BarWidget::new(WidgetKind::Mode(Vec::new())),
-        BarWidget::new(WidgetKind::Spacer),
-        BarWidget::new(WidgetKind::Clock {
-            time_format: DEFAULT_TIME_FORMAT.into(),
-        }),
-        one_column,
-        BarWidget::new(WidgetKind::User),
-    ]
-}
-
-pub const DEFAULT_TIME_FORMAT: &str = "%H:%M:%S";
-pub const DEFAULT_DATE_FORMAT: &str = "%b %d";
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::store::TodoParent;
+
+    /// A widget of the kind written as TOML (`clock = { time_format = "%H" }`)
+    fn widget(toml: &str) -> BarWidget {
+        BarWidget::new(toml::from_str(toml).unwrap())
+    }
 
     fn now() -> NaiveDateTime {
         NaiveDateTime::parse_from_str("2026-12-25 10:30:00", "%Y-%m-%d %H:%M:%S").unwrap()
@@ -427,13 +463,11 @@ mod tests {
     #[test]
     fn values_go_in_the_format() {
         let store = Store::open_in_memory().unwrap();
-        let clock = BarWidget::new(WidgetKind::Clock {
-            time_format: "%H:%M".into(),
-        });
+        let clock = widget("clock = { time_format = '%H:%M' }");
         assert_eq!(render(&clock, &store, None, Mode::Normal), " 10:30 ");
         let user = BarWidget {
             format: Markup::parse("[red]<{}>[/]"),
-            ..BarWidget::new(WidgetKind::User)
+            ..widget("user = {}")
         };
         assert_eq!(render(&user, &store, None, Mode::Normal), "<tester>");
     }
@@ -441,11 +475,9 @@ mod tests {
     #[test]
     fn no_value_means_no_text() {
         let store = Store::open_in_memory().unwrap();
-        let workspace = BarWidget::new(WidgetKind::Workspace {
-            no_workspace_text: Markup::default(),
-        });
+        let workspace = widget("workspace = { no_workspace_text = '' }");
         assert_eq!(render(&workspace, &store, None, Mode::Normal), "");
-        let progress = BarWidget::new(WidgetKind::WorkspaceProgress);
+        let progress = widget("workspace_progress = {}");
         assert_eq!(render(&progress, &store, None, Mode::Normal), "");
     }
 
@@ -455,9 +487,7 @@ mod tests {
         let work = store.add_workspace(None, "Work").unwrap();
         let reports = store.add_workspace(Some(work), "Reports").unwrap();
         let deep = store.add_workspace(Some(reports), "Q4").unwrap();
-        let widget = BarWidget::new(WidgetKind::Workspace {
-            no_workspace_text: Markup::plain("none"),
-        });
+        let widget = widget("workspace = { no_workspace_text = 'none' }");
         assert_eq!(render(&widget, &store, Some(work), Mode::Normal), " Work ");
         assert_eq!(
             render(&widget, &store, Some(reports), Mode::Normal),
@@ -486,13 +516,11 @@ mod tests {
         store.add_todo(parent, "open").unwrap();
         store.add_todo(TodoParent::Todo(late), "child").unwrap();
 
-        let progress = BarWidget::new(WidgetKind::WorkspaceProgress);
+        let progress = widget("workspace_progress = {}");
         assert_eq!(render(&progress, &store, Some(ws), Mode::Normal), " 33% ");
-        let icons = BarWidget::new(WidgetKind::StatusIcons {
-            completed: Markup::plain("c"),
-            pending: Markup::plain("p"),
-            overdue: Markup::plain("o"),
-        });
+        let icons = widget(
+            "status_icons = { completed_icon = 'c', pending_icon = 'p', overdue_icon = 'o' }",
+        );
         assert_eq!(render(&icons, &store, Some(ws), Mode::Normal), " c1 p2 o1 ");
 
         let empty = store.add_workspace(None, "Empty").unwrap();
@@ -502,7 +530,7 @@ mod tests {
     #[test]
     fn modes_have_labels_and_insert_stands_out() {
         let store = Store::open_in_memory().unwrap();
-        let plain = BarWidget::new(WidgetKind::Mode(Vec::new()));
+        let plain = widget("mode = {}");
         assert_eq!(render(&plain, &store, None, Mode::Sort), " SORT ");
         assert_eq!(
             plain.full_style(Mode::Normal).bg.as_deref(),
@@ -513,13 +541,9 @@ mod tests {
             Some("secondary")
         );
 
-        let look = ModeLook {
-            label: Some(Markup::plain("INS")),
-            style: TextStyle::from_settings(None, Some("green"), None),
-        };
         let labelled = BarWidget {
             style: TextStyle::from_settings(None, Some("red"), None),
-            ..BarWidget::new(WidgetKind::Mode(vec![(Mode::Insert, look)]))
+            ..widget("mode = { modes = { insert = { label = 'INS', bg = 'green' } } }")
         };
         assert_eq!(render(&labelled, &store, None, Mode::Insert), " INS ");
         assert_eq!(

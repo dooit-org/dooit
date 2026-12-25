@@ -1,10 +1,11 @@
-//! Ported from the Python `tests/test_core/test_toml_schema.py`, plus the
-//! v4 rules (rename of `format`, rejected keys keep their default, `no_op`)
+//! Loading `config.toml`: defaults, merging, every mistake reported once
+//! with its setting keeping its default, keys, the bar, the starter file
 
 use super::*;
-use crate::app::{App, Settings};
-use crate::format::DEFAULT_TODO_LAYOUT;
-use crate::keys::{Binding, DEFAULT_KEYS};
+use crate::app::App;
+use crate::bar::widget_types;
+use crate::format::TodoColumn;
+use crate::keys::Binding;
 use crate::store::Store;
 
 fn load(text: &str) -> (Config, Vec<String>) {
@@ -29,57 +30,20 @@ fn binding<'a>(app: &'a App, keys: &str) -> Option<&'a Binding> {
 
 #[test]
 fn defaults_are_valid() {
-    let config = defaults();
+    let (config, problems) = load("");
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(&config, defaults());
     assert_eq!(
-        config
-            .keys
-            .iter()
-            .find(|k| k.sequence == "xx")
-            .unwrap()
-            .binding,
+        config.keys["xx"],
         KeyBinding::Action(Binding::action("remove_node"))
     );
-    let bar: Vec<&str> = config
-        .get(&["bar"])
-        .unwrap()
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|w| w["type"].as_str().unwrap())
-        .collect();
+    let bar: Vec<&str> = config.bar.iter().flat_map(|w| w.kind.as_deref()).collect();
     assert_eq!(bar, ["mode", "spacer", "clock", "spacer", "user"]);
-    assert_eq!(
-        config
-            .get(&["todo", "due", "date_format"])
-            .unwrap()
-            .as_str(),
-        Some("%Y-%m-%d")
-    );
-}
-
-#[test]
-fn defaults_match_the_built_in_values() {
-    let config = defaults();
-    assert_eq!(config.settings(), Settings::default());
-    assert_eq!(config.todo_layout(), DEFAULT_TODO_LAYOUT);
-    assert_eq!(config.workspace_layout(), ["description"]);
-    assert_eq!(config.theme(), "dooit-nord");
-
-    let keys: Vec<(&str, &str)> = config
-        .keys
-        .iter()
-        .map(|k| match &k.binding {
-            KeyBinding::Action(b) => (k.sequence.as_str(), b.action.as_str()),
-            other => panic!("{other:?}"),
-        })
-        .collect();
-    assert_eq!(keys, DEFAULT_KEYS);
-
-    assert_eq!(config.dashboard(), crate::dashboard::Dashboard::default());
-    assert_eq!(
-        config.appearance(),
-        crate::appearance::Appearance::default()
-    );
+    assert!(config.bar.iter().all(|w| w.widget.is_some()));
+    assert_eq!(&*config.todo.due.date_format, "%Y-%m-%d");
+    assert_eq!(config.theme, "dooit-nord");
+    use TodoColumn::*;
+    assert_eq!(config.todo_layout(), [Status, Description, Due, Urgency]);
 }
 
 #[test]
@@ -97,6 +61,7 @@ fn applying_the_defaults_changes_nothing() {
     assert_eq!(app.settings, fresh.settings);
     assert_eq!(app.todo_layout, fresh.todo_layout);
     assert_eq!(app.formats, fresh.formats);
+    assert_eq!(app.bar, fresh.bar);
 }
 
 #[test]
@@ -104,7 +69,7 @@ fn a_missing_file_is_not_a_problem() {
     let dir = tempfile::tempdir().unwrap();
     let (config, problems) = super::load(&dir.path().join("nope.toml"));
     assert!(problems.is_empty());
-    assert_eq!(config, defaults());
+    assert_eq!(&config, defaults());
 }
 
 #[test]
@@ -112,19 +77,24 @@ fn only_differences_are_needed() {
     let (config, problems) =
         load("[keys]\n\"D\" = \"remove_node\"\n[todo.status]\noverdue = {text=\"?\"}\n");
     assert!(problems.is_empty(), "{problems:?}");
-    let keys = config.get(&["keys"]).unwrap();
-    assert_eq!(keys["D"]["action"].as_str(), Some("remove_node"));
-    assert_eq!(keys["j"]["action"].as_str(), Some("move_down"));
-    let overdue = config.get(&["todo", "status", "overdue"]).unwrap();
-    assert_eq!(overdue["text"].as_str(), Some("?"));
-    assert_eq!(overdue["color"].as_str(), Some("red"));
-    assert_eq!(overdue["bold"].as_bool(), Some(true));
+    assert_eq!(
+        config.user_keys["D"],
+        KeyBinding::Action(Binding::action("remove_node"))
+    );
+    assert_eq!(
+        config.keys["j"],
+        KeyBinding::Action(Binding::action("move_down"))
+    );
+    let overdue = &config.todo.status.overdue;
+    assert_eq!(overdue.text.as_deref(), Some("?"));
+    assert_eq!(overdue.color.as_deref(), Some("red"));
+    assert_eq!(overdue.bold, Some(true));
 }
 
 #[test]
 fn a_syntax_error_gives_the_line_and_uses_the_defaults() {
     let (config, problems) = load("theme = \"dooit-gruvbox\"\n[keys\n");
-    assert_eq!(config.theme(), "dooit-nord");
+    assert_eq!(config.theme, "dooit-nord");
     assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(problems[0].contains("line 2"), "{problems:?}");
     assert!(problems[0].starts_with("could not read the file, using defaults"));
@@ -145,34 +115,30 @@ todos = [\"status\", \"descripton\"]
     let report = problems.join("\n");
     assert_eq!(problems.len(), 4, "{report}");
     assert!(report.contains("did you mean 'dooit-gruvbox'"), "{report}");
-    assert!(report.contains("did you mean 'description'"), "{report}");
+    assert!(
+        report.contains("layout.todos[2] (line 6): unknown variant `descripton`"),
+        "{report}"
+    );
     assert!(
         report.contains("general.confirm_delete (line 3)"),
         "{report}"
     );
-    assert!(report.contains("layout.todos (line 6)"), "{report}");
     assert!(report.contains("nonsense (line 7)"), "{report}");
-    assert_eq!(
-        config.settings(),
-        Settings {
-            confirm_delete: true,
-            expand_workspaces: false,
-            expand_todos: true,
-        }
-    );
-    assert_eq!(config.todo_layout(), [crate::format::TodoColumn::Status]);
-    assert_eq!(config.theme(), "dooit-nord");
+    assert!(config.general.confirm_delete && config.general.expand_todos);
+    assert_eq!(config.todo_layout(), defaults().todo_layout());
+    assert_eq!(config.theme, "dooit-nord");
 }
 
 #[test]
-fn messages_read_like_python() {
+fn messages_are_serdes() {
     let (_, problems) =
-        load("[general]\nconfirm_delete = \"yes\"\n[dashboard]\nalign = \"middle\"\n");
+        load("[general]\nconfirm_delete = \"yes\"\n[dashboard]\nalign = \"middle\"\ncolr = 1\n");
     assert_eq!(
         problems,
         [
-            "general.confirm_delete (line 2): expected true or false, got 'yes'",
-            "dashboard.align (line 4): unknown value 'middle', expected one of: left, center, right",
+            "general.confirm_delete (line 2): invalid type: string \"yes\", expected a boolean",
+            "dashboard.align (line 4): unknown variant `middle`, expected one of `left`, `center`, `right`",
+            "dashboard.colr (line 5): unknown field `colr`, expected one of `lines`, `align`, `date_format`",
         ]
     );
 }
@@ -182,9 +148,9 @@ fn bad_values_are_each_reported_once() {
     let cases = [
         "keys = 1",
         "bar = 1",
+        "bar = [1]",
         "[[bar]]\nwidth = 2",
         "[[bar]]\ntype = \"command\"",
-        "[[bar]]\ntype = \"clock\"\nwidth = 0",
         "[[bar]]\ntype = \"spacer\"\nwidth = -1",
         "[[bar]]\ntype = \"clock\"\nnope = 1",
         "[keys]\n\"o\" = { run = \"a\", action = \"quit\" }",
@@ -193,16 +159,17 @@ fn bad_values_are_each_reported_once() {
         "[keys]\n\"o\" = { action = 1 }",
         "[keys]\n\"o\" = { action = \"edit\", args = [1] }",
         "[keys]\n\"o\" = 5",
-        "[keys]\n\"\" = \"quit\"",
         "[todo.urgency]\nicons = [\"a\"]",
+        "[todo.urgency]\ncolors = [\"red\", \"nocolor\", \"red\", \"red\"]",
         "[todo.status]\npending = { color = \"nocolor\" }",
         "[todo.description]\nformat = \"{nope}\"",
-        "[todo.description]\nformat_with_children = \"{workspaces}\"",
+        "[todo.description]\nformat = \"{description} {done}\"",
         "[workspace.description]\nformat = \"{description} {workspaces}\"",
         "[appearance]\nunfocused_opacity = 200",
         "[appearance]\ncss = \"x\"",
         "[themes.x]\nprimary = \"red; }\"",
         "[themes.x]\nnot_a_color = \"#000000\"",
+        "[themes.x]\nprimary = 1",
         "[themes.dooit-nord]\nprimary = \"#000000\"",
         "[themes.x]\nextends = \"y\"",
         "[themes.x]\nextends = \"x\"",
@@ -215,12 +182,18 @@ fn bad_values_are_each_reported_once() {
         let (_, problems) = load(text);
         assert_eq!(problems.len(), 1, "{text}: {problems:?}");
     }
+    // found when keys are bound
+    for text in ["[keys]\n\"\" = \"quit\"", "[keys]\n\"o\" = \"nope\""] {
+        let (_, problems) = applied(text);
+        assert_eq!(problems.len(), 1, "{text}: {problems:?}");
+    }
 }
 
 #[test]
 fn good_values_give_no_problems() {
     let cases = [
         "[[bar]]\ntype = \"spacer\"\nwidth = 0",
+        "[[bar]]\ntype = \"clock\"\nwidth = 0",
         "[[bar]]\ntype = \"my_lua_widget\"\nanything = [1, 2]",
         "[[bar]]\ntype = \"mode\"\nmodes = { normal = { label = \"N\", bg = \"primary\" } }",
         "theme = \"x\"\n[themes.x]\nextends = \"dooit-gruvbox\"\nprimary = \"#FE8019\"\nsecondary = \"orange\"\nred = \"#f00\"",
@@ -229,6 +202,7 @@ fn good_values_give_no_problems() {
         "[workspace.description]\nformat_with_children = \"{description} {workspaces}\"",
         "[keys]\n\"o\" = { run = \"echo hi\", help = \"Hi\" }",
         "[keys]\n\"<ctrl+n>\" = { action = \"move_down\", help = \"Down\", group = \"Move\" }",
+        "[appearance]\nborder = \"heavy\"\nfocused_border = \"hidden\"",
     ];
     for text in cases {
         let (_, problems) = load(text);
@@ -238,43 +212,33 @@ fn good_values_give_no_problems() {
 
 #[test]
 fn problems_without_a_setting_of_their_own_still_have_a_line() {
-    let (_, problems) = load(
-        "[keys]\n\"\" = \"quit\"\n[themes.dooit-nord]\nprimary = \"#000000\"\n[[bar]]\ntype = \"spacer\"\n[[bar]]\ntype = 3\n",
+    let (_, problems) = applied(
+        "[keys]\n\"\" = \"quit\"\n[themes.dooit-nord]\nprimary = \"#000000\"\n[[bar]]\ntype = \"spacer\"\n[[bar]]\nwidth = 3\n",
     );
     assert_eq!(
         problems,
         [
-            "keys (line 2): a key binding can't be empty",
+            "keys. (line 2): a key binding can't be empty",
             "themes.dooit-nord (line 3): is a built-in theme, pick another name",
-            "bar[2] (line 7): widget 2 needs a 'type'",
+            "bar[2] (line 7): needs a 'type'",
         ]
     );
 }
 
 #[test]
-fn counts_in_format_point_to_format_with_children() {
-    let (config, problems) =
-        load("[todo.description]\nformat = \"{description} ({done}/{total})\"\n");
+fn templates_take_only_their_placeholders() {
+    let (config, problems) = load(
+        "[todo.description]\nformat = \"{description} ({done}/{total})\"\ntag_format = \"{tag}\"\n",
+    );
     assert_eq!(
         problems,
-        ["todo.description.format (line 2): {done} only works in format_with_children"]
+        [
+            "todo.description.format (line 2): unknown placeholder {done}, expected {description}; \
+             unknown placeholder {total}, expected {description}",
+            "todo.description.tag_format (line 3): unknown placeholder {tag}, expected {}",
+        ]
     );
-    assert_eq!(
-        config
-            .get(&["todo", "description", "format"])
-            .unwrap()
-            .as_str(),
-        Some("{description}")
-    );
-}
-
-#[test]
-fn the_old_due_format_points_to_date_format() {
-    let (_, problems) = load("[todo.due]\nformat = \"%d\"\n");
-    assert_eq!(
-        problems,
-        ["todo.due.format (line 2): renamed to 'date_format' (`format` is always a template now)"]
-    );
+    assert_eq!(config.todo.description.format.text(), "{description}");
 }
 
 #[test]
@@ -283,7 +247,7 @@ fn one_bad_entry_keeps_the_rest_of_its_section() {
         "[general]\nconfirm_delete = 1\nexpand_todos = true\nnope = 2\nexpand_workspaces = true\n",
     );
     assert_eq!(problems.len(), 2, "{problems:?}");
-    let settings = config.settings();
+    let settings = config.general;
     assert!(settings.confirm_delete && settings.expand_todos && settings.expand_workspaces);
 }
 
@@ -296,23 +260,23 @@ fn layouts_drop_repeats_and_keep_the_default_when_empty() {
 
     let (config, problems) = load("[layout]\ntodos = []\n");
     assert!(problems.is_empty());
-    assert_eq!(config.todo_layout(), DEFAULT_TODO_LAYOUT);
+    assert_eq!(config.todo_layout(), defaults().todo_layout());
 
     let (config, problems) = load("[layout]\ntodos = [\"nope\"]\n");
     assert_eq!(problems.len(), 1);
-    assert_eq!(config.todo_layout(), DEFAULT_TODO_LAYOUT);
+    assert_eq!(config.todo_layout(), defaults().todo_layout());
 }
 
 #[test]
 fn an_unknown_theme_falls_back_to_the_default() {
     let (config, problems) = load("theme = \"mine\"\n");
-    assert_eq!(config.theme(), "dooit-nord");
+    assert_eq!(config.theme, "dooit-nord");
     assert_eq!(problems.len(), 1);
     assert!(problems[0].starts_with("theme (line 1): unknown value 'mine'"));
 
     let (config, problems) = load("theme = \"dooit-dracula\"\n");
     assert!(problems.is_empty());
-    assert_eq!(config.theme(), "dooit-dracula");
+    assert_eq!(config.theme, "dooit-dracula");
 }
 
 // ---------------- keys ----------------
@@ -351,13 +315,25 @@ fn a_rejected_binding_keeps_the_default() {
         "{report}"
     );
     assert!(
-        report.contains("keys.i.action (line 4): expected text, got 5"),
+        report.contains("keys.i.action (line 4): invalid type: integer `5`, expected a string"),
         "{report}"
     );
     assert_eq!(binding(&app, "j").unwrap().action, "move_down");
     assert_eq!(binding(&app, "k").unwrap().action, "move_up");
     assert_eq!(binding(&app, "i").unwrap().action, "edit_description");
     assert_eq!(binding(&app, "Q"), None);
+}
+
+#[test]
+fn a_binding_needs_an_action_or_a_command() {
+    let (_, problems) = load("[keys]\n\"o\" = { help = \"a\" }\n\"p\" = 5\n");
+    assert_eq!(
+        problems,
+        [
+            "keys.o (line 2): needs exactly one of 'action' or 'run'",
+            "keys.p (line 3): invalid type: integer `5`, expected an action name or a table",
+        ]
+    );
 }
 
 #[test]
@@ -426,6 +402,24 @@ fn general_and_layout_are_applied() {
     assert!(app.settings.expand_todos && app.settings.expand_workspaces);
 }
 
+#[test]
+fn run_keys_bind_the_run_action() {
+    let (app, problems) = applied("[keys]\n\"o\" = { run = \"echo hi\", group = \"Shell\" }");
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(
+        binding(&app, "o"),
+        Some(&Binding {
+            action: crate::app::RUN_ACTION.into(),
+            args: vec!["echo hi".into()],
+            help: Some("echo hi".into()),
+            group: Some("Shell".into()),
+        })
+    );
+    // `run` is only for `run = "..."`
+    let (_, problems) = applied("[keys]\n\"o\" = { action = \"run\", args = [\"x\"] }");
+    assert_eq!(problems.len(), 1, "{problems:?}");
+}
+
 // ---------------- files ----------------
 
 #[test]
@@ -452,7 +446,7 @@ fn a_file_is_read_with_its_name_in_the_title() {
     let path = dir.path().join("other.toml");
     std::fs::write(&path, "theme = \"dooit-gruvbox\"\n[general]\nnope = 1\n").unwrap();
     let (config, problems) = super::load(&path);
-    assert_eq!(config.theme(), "dooit-gruvbox");
+    assert_eq!(config.theme, "dooit-gruvbox");
     assert_eq!(problems.title(), "Problems in other.toml");
     assert_eq!(problems.messages.len(), 1);
 }
@@ -497,64 +491,55 @@ fn the_starter_file_loads_cleanly_commented_and_uncommented() {
     }
 }
 
+/// Every setting's path in a table (`todo.due.casual`); a list of tables
+/// gives its tables' settings once each (`bar.type`)
+fn settings(table: &Table, path: &str, out: &mut Vec<String>) {
+    for (key, value) in table {
+        let path = if path.is_empty() {
+            key.clone()
+        } else {
+            format!("{path}.{key}")
+        };
+        match value {
+            Value::Table(inner) => settings(inner, &path, out),
+            Value::Array(items) if items.iter().all(Value::is_table) && !items.is_empty() => {
+                for item in items {
+                    settings(item.as_table().unwrap(), &path, out);
+                }
+            }
+            _ => out.push(path),
+        }
+    }
+}
+
 #[test]
 fn the_starter_file_shows_every_setting() {
-    use schema::{BAR_COMMON, BAR_WIDGETS, MODES};
-    use toml::Value;
-
-    let table: Table = toml::from_str(&uncommented_template()).unwrap();
-    let at = |path: &[&str]| -> Option<Value> {
-        let mut value = Value::Table(table.clone());
-        for key in path {
-            value = value.get(key)?.clone();
-        }
-        Some(value)
-    };
-    // workspaces are never completed, so these do nothing there (the docs
-    // say so)
-    let pointless = [
-        ["workspace", "description", "strike_completed"],
-        ["workspace", "description", "dim_completed"],
-    ];
-    for setting in schema::settings() {
-        let path = &setting.path;
-        if pointless.iter().any(|p| p == path.as_slice()) {
-            continue;
-        }
-        // a styled entry's parts are explained once, at the top
-        let shown = if setting.in_entry {
-            &path[..path.len() - 1]
-        } else {
-            &path[..]
-        };
-        assert!(at(shown).is_some(), "{} isn't shown", shown.join("."));
+    // with no mistakes in it (deny_unknown_fields), every setting it shows
+    // exists; here: it leaves none of the defaults' out, nor a widget type
+    let template: Table = toml::from_str(&uncommented_template()).unwrap();
+    let mut shown = Vec::new();
+    settings(&template, "", &mut shown);
+    let mut defaults = Vec::new();
+    settings(&DEFAULT_TOML.parse().unwrap(), "", &mut defaults);
+    for setting in defaults {
+        let in_keys = setting.starts_with("keys.");
+        assert!(in_keys || shown.contains(&setting), "{setting} isn't shown");
     }
 
-    let bar = at(&["bar"]).unwrap();
-    let entries = bar.as_array().unwrap();
-    for (kind, fields) in BAR_WIDGETS {
-        let entry = entries
-            .iter()
-            .find(|e| e.get("type").and_then(Value::as_str) == Some(kind))
-            .unwrap_or_else(|| panic!("no {kind} widget"));
-        for (field, _) in *fields {
-            assert!(entry.get(field).is_some(), "{kind} widget without {field}");
-        }
-        if *kind == "mode" {
-            for mode in MODES {
-                assert!(entry["modes"].get(mode).is_some(), "modes.{mode}");
-            }
-        }
-    }
-    for common in BAR_COMMON {
+    let bar = template["bar"].as_array().unwrap();
+    for kind in widget_types() {
         assert!(
-            entries.iter().any(|e| e.get(common).is_some()),
-            "no widget shows {common}"
+            bar.iter()
+                .any(|e| e.get("type").and_then(Value::as_str) == Some(kind)),
+            "no {kind} widget"
         );
     }
+    for mode in <crate::app::Mode as strum::VariantNames>::VARIANTS {
+        assert!(shown.contains(&format!("bar.modes.{}.label", mode.to_lowercase())));
+    }
 
-    let keys = at(&["keys"]).unwrap();
-    let bindings: Vec<&Value> = keys.as_table().unwrap().values().collect();
+    let keys = template["keys"].as_table().unwrap();
+    let bindings: Vec<&Value> = keys.values().collect();
     assert!(bindings.iter().any(|b| b.as_str() == Some(keys::UNBIND)));
     for field in ["action", "args", "help", "group", "run"] {
         assert!(
@@ -569,19 +554,8 @@ fn the_starter_file_shows_every_setting() {
             action.name
         );
     }
-    let themes = at(&["themes"]).unwrap();
-    assert!(
-        themes
-            .as_table()
-            .unwrap()
-            .values()
-            .any(|t| t.get("extends").is_some())
-    );
-}
-
-#[test]
-fn default_column_formats_match_the_built_in_values() {
-    assert_eq!(defaults().formats(), crate::format::Formats::default());
+    let themes = template["themes"].as_table().unwrap();
+    assert!(themes.values().any(|t| t.get("extends").is_some()));
 }
 
 #[test]
@@ -608,45 +582,36 @@ format_with_children = "{description}[primary] ({workspaces})[/]"
 "#,
     );
     assert!(problems.is_empty(), "{problems:?}");
-    let formats = &app.formats;
-    assert!(formats.due.casual);
-    let today = formats.due.today.as_ref().unwrap();
+    let todo = &app.formats.todo;
+    assert!(todo.due.casual);
+    let today = todo.due.today.as_ref().unwrap();
     assert_eq!(today.text.as_deref(), Some("Today"));
-    assert_eq!(today.style.fg.as_deref(), Some("red"));
+    assert_eq!(today.color.as_deref(), Some("red"));
     // the colour comes from the defaults
-    assert_eq!(formats.due.icons.pending.text, "P ");
-    assert_eq!(
-        formats.due.icons.pending.style.fg.as_deref(),
-        Some("yellow")
-    );
-    assert_eq!(formats.due.icons.overdue.text, "");
-    assert!(formats.effort.style_icon_only);
-    assert!(formats.effort.show_zero);
-    assert_eq!(formats.todo_description.tag_format.text(), "#{}");
-    assert_eq!(
-        formats.todo_description.highlight_links.as_deref(),
-        Some("primary")
-    );
-    assert!(formats.todo_description.dim_completed);
-    assert!(!formats.todo_description.strike_completed);
-    assert_eq!(formats.workspace_description.children, Children::Workspaces);
-    assert_eq!(formats.todo_description.children, Children::Any);
+    assert_eq!(todo.due.icons.pending.text.as_deref(), Some("P "));
+    assert_eq!(todo.due.icons.pending.color.as_deref(), Some("yellow"));
+    assert_eq!(todo.due.icons.overdue.text.as_deref(), Some(""));
+    assert!(todo.effort.style_icon_only);
+    assert!(todo.effort.show_zero);
+    assert_eq!(todo.description.tag_format.text(), "#{}");
+    assert_eq!(todo.description.highlight_links.as_deref(), Some("primary"));
+    assert!(todo.description.dim_completed);
+    assert!(!todo.description.strike_completed);
+    let workspace = &app.formats.workspace.description;
+    assert_eq!(workspace.children, Children::Workspaces);
+    assert_eq!(todo.description.children, Children::Any);
 }
 
 #[test]
-fn column_option_mistakes_are_reported_with_suggestions() {
+fn column_option_mistakes_are_reported_and_keep_their_defaults() {
     let (config, problems) = load(
         r#"[todo.due]
 casul = true
 date_format = "%Q"
 [todo.due.icons]
 done = { text = "x" }
-[todo.effort]
-style_icon = true
 [todo.description]
 format = "[gren]{description}[/]"
-format_with_children = "{description} {workspaces}"
-tag_format = "{tag}"
 highlight_links = "primry"
 [workspace.description]
 children = "workspace"
@@ -656,21 +621,21 @@ format_with_children = "{description}[/]"
     assert_eq!(
         problems,
         [
-            "todo.due.casul (line 2): unknown setting 'casul', did you mean 'casual'?",
+            "todo.due.casul (line 2): unknown field `casul`, expected one of `date_format`, \
+             `time_format`, `casual`, `today`, `icons`, `color`, `bg`, `bold`",
             "todo.due.date_format (line 3): expected a strftime pattern like '%Y-%m-%d', got '%Q'",
-            "todo.due.icons.done (line 5): unknown setting 'done', expected one of: pending, completed, overdue",
-            "todo.effort.style_icon (line 7): unknown setting 'style_icon', did you mean 'style_icon_only'?",
-            "todo.description.format (line 9): '[gren]': unknown color or style 'gren', did you mean 'green'?",
-            "todo.description.format_with_children (line 10): {workspaces} only works in [workspace.description]",
-            "todo.description.tag_format (line 11): unknown placeholder '{tag}', expected one of: {}",
-            "todo.description.highlight_links (line 12): unknown color 'primry', did you mean 'primary'?",
-            "workspace.description.children (line 14): unknown value 'workspace', did you mean 'workspaces'?",
-            "workspace.description.format_with_children (line 15): '[/]' has no open tag to close",
+            "todo.due.icons.done (line 5): unknown field `done`, expected one of `pending`, \
+             `completed`, `overdue`",
+            "todo.description.format (line 7): '[gren]': unknown color or style 'gren', did \
+             you mean 'green'?",
+            "todo.description.highlight_links (line 8): expected a theme color name or a color \
+             like '#88C0D0', got 'primry'",
+            "workspace.description.children (line 10): unknown variant `workspace`, expected \
+             one of `any`, `todos`, `workspaces`",
+            "workspace.description.format_with_children (line 11): '[/]' has no open tag to close",
         ]
     );
-    // each bad value keeps its default
-    let formats = config.formats();
-    assert_eq!(formats, crate::format::Formats::default());
+    assert_eq!(config.formats(), defaults().formats());
 }
 
 #[test]
@@ -743,6 +708,7 @@ every = 3
     let (app, problems) = applied(text);
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(app.bar.len(), 13);
+    assert_eq!(app.bar.len(), widget_types().count());
     assert_eq!(
         binding(&app, "<ctrl+t>"),
         Some(&Binding::action("ticker_resume"))
@@ -751,49 +717,34 @@ every = 3
 }
 
 #[test]
-fn widget_types_and_glyphs_match_the_schema() {
-    let names: Vec<&str> = schema::BAR_WIDGETS.iter().map(|(n, _)| *n).collect();
-    assert_eq!(names, crate::bar::WIDGET_TYPES);
-    let glyphs: Vec<&str> = crate::bar::POWERLINE_GLYPHS
-        .iter()
-        .map(|(n, _)| *n)
-        .collect();
-    assert_eq!(glyphs, schema::POWERLINE_GLYPH_NAMES);
-}
-
-#[test]
-fn the_default_bar_matches_default_toml() {
-    let (app, problems) = applied("");
-    assert!(problems.is_empty());
-    assert_eq!(app.bar, crate::bar::default_bar());
-    assert_eq!(App::new(Store::open_in_memory().unwrap()).bar, app.bar);
-}
-
-#[test]
 fn an_empty_bar_falls_back_to_the_default() {
+    let fresh = App::new(Store::open_in_memory().unwrap());
     for text in [
         "bar = []",
         "[[bar]]\ntype = \"powerline\"",
         "[[bar]]\ntype = \"nope\"",
     ] {
         let (app, _) = applied(text);
-        assert_eq!(app.bar, crate::bar::default_bar(), "{text}");
+        assert_eq!(app.bar, fresh.bar, "{text}");
     }
 }
 
 #[test]
 fn bar_mistakes_are_reported_and_skipped() {
     let (app, problems) = applied(
-        "[[bar]]\ntype = \"clok\"\n[[bar]]\ntype = \"user\"\n[[bar]]\ntype = \"powerline\"\nglyph = \"right_arow\"\n[[bar]]\ntype = \"clock\"\nformat = \"%H:%M\"\n[[bar]]\ntype = \"text\"\ntext = \"[gren]x[/]\"\n",
+        "[[bar]]\ntype = \"clok\"\n[[bar]]\ntype = \"user\"\n[[bar]]\ntype = \"powerline\"\nglyph = \"right_arow\"\n[[bar]]\ntype = \"clock\"\ntime_format = \"%Q\"\n[[bar]]\ntype = \"text\"\ntext = \"[gren]x[/]\"\n",
     );
     assert_eq!(
         problems,
         [
-            "bar[3].glyph (line 7): unknown value 'right_arow', did you mean 'right_arrow'?",
-            "bar[4].format (line 10): is the text around the time, with {} for it; put strftime patterns in 'time_format'",
-            "bar[5].text (line 13): '[gren]': unknown color or style 'gren', did you mean 'green'?",
-            // found when the bar is built, after the file is checked
+            // found when the bar is built, after config.lua
             "bar[1].type (line 2): unknown value 'clok', did you mean 'clock'?",
+            "bar[3].glyph (line 7): unknown variant `right_arow`, expected one of \
+             `lower_left_triangle`, `lower_right_triangle`, `upper_left_triangle`, \
+             `upper_right_triangle`, `right_arrow`, `left_arrow`, `right_rounded`, \
+             `left_rounded`, `left_ice`, `right_ice`, `left_flame`, `right_flame`",
+            "bar[4].time_format (line 10): expected a strftime pattern like '%Y-%m-%d', got '%Q'",
+            "bar[5].text (line 13): '[gren]': unknown color or style 'gren', did you mean 'green'?",
         ]
     );
     // the clock keeps its default format, the text widget its (empty) text
@@ -804,7 +755,6 @@ fn bar_mistakes_are_reported_and_skipped() {
 fn bar_problems_are_reported_once() {
     let cases = [
         "[[bar]]\ntype = \"spacer\"\nformat = \"{x}\"",
-        "[[bar]]\ntype = \"date\"\nformat = \"%d\"",
         "[[bar]]\ntype = \"mode\"\nmodes = { date = { label = \"D\" } }",
         "[[bar]]\ntype = \"ticker\"\nresume_key = 1",
         "[[bar]]\ntype = \"platform\"\nicon = \"yes\"",
@@ -851,22 +801,4 @@ fn command_every_is_a_whole_number_of_seconds() {
             "{problems:?}"
         );
     }
-}
-
-#[test]
-fn run_keys_bind_the_run_action() {
-    let (app, problems) = applied("[keys]\n\"o\" = { run = \"echo hi\", group = \"Shell\" }");
-    assert!(problems.is_empty(), "{problems:?}");
-    assert_eq!(
-        binding(&app, "o"),
-        Some(&Binding {
-            action: crate::app::RUN_ACTION.into(),
-            args: vec!["echo hi".into()],
-            help: Some("echo hi".into()),
-            group: Some("Shell".into()),
-        })
-    );
-    // `run` is only for `run = "..."`
-    let (_, problems) = applied("[keys]\n\"o\" = { action = \"run\", args = [\"x\"] }");
-    assert_eq!(problems.len(), 1, "{problems:?}");
 }

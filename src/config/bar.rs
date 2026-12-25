@@ -1,43 +1,71 @@
-//! `[[bar]]`: checked entries turned into widgets, and the ticker's keys
+//! `[[bar]]`: entries turned into widgets, and the ticker's keys
 //!
-//! The schema has already checked every setting, so building can't fail on a
-//! value; what's left for here is what the schema can't know: whether a type
-//! exists (`config.lua` may define more with `dooit.widget`) and whether the
-//! ticker's keys are free.
+//! An entry's common settings are read with the rest of the file. Its own
+//! settings are read by type (`WidgetKind`) once the file is loaded, over the
+//! type's defaults; a type that isn't built in waits for `config.lua`, which
+//! may define it with `dooit.widget`, and is reported only if it doesn't.
 
+use std::sync::LazyLock;
+
+use serde::Deserialize;
 use toml::{Table, Value};
 
-use super::{Config, Problems};
-use crate::app::Mode;
-use crate::bar::{
-    BarWidget, DEFAULT_DATE_FORMAT, DEFAULT_TIME_FORMAT, External, LuaWidget, ModeLook,
-    POWERLINE_GLYPHS, PlatformInfo, Source, WIDGET_TYPES, WidgetKind, Width,
-};
+use super::problems::unknown_message;
+use super::values::{Color, Template, VALUE, style};
+use super::{Problems, read};
+use crate::bar::{BarWidget, External, LuaWidget, Source, WidgetKind, Width, widget_types};
 use crate::keys::{Binding, KeyMap, parse_sequence};
-use crate::markup::{Markup, TextStyle};
 
-/// dooit-extras' ticker keys
-pub const DEFAULT_RESUME_KEY: &str = "s";
-pub const DEFAULT_STOP_KEY: &str = "S";
-
-/// One checked `[[bar]]` entry, with its place in the file
-pub struct BarEntry<'a> {
-    /// 1-based, as problems name it (`bar[3]`)
-    pub number: usize,
-    pub table: &'a Table,
+/// One `[[bar]]` entry: what every widget takes, and the rest
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct BarEntry {
+    #[serde(rename = "type")]
+    pub kind: Option<String>,
+    /// 0: share the free space
+    pub width: Option<u16>,
+    pub format: Option<Template<VALUE>>,
+    pub color: Option<Color>,
+    pub bg: Option<Color>,
+    pub bold: Option<bool>,
+    /// The type's own settings, as written: a Lua widget's options
+    #[serde(flatten)]
+    pub options: Table,
+    /// A built-in type with its settings read; `None` for a rejected entry
+    /// and a type `config.lua` may define
+    #[serde(skip)]
+    pub widget: Option<WidgetKind>,
 }
 
-impl BarEntry<'_> {
-    fn path(&self, setting: &str) -> Vec<String> {
-        vec![format!("bar[{}]", self.number), setting.to_string()]
-    }
+/// What each type's settings are when an entry leaves them out
+const WIDGET_DEFAULTS: &str = r#"
+clock = { time_format = "%H:%M:%S" }
+date = { date_format = "%b %d" }
+workspace = { no_workspace_text = "" }
+text = { text = "" }
+platform = { icon = true }
+ticker = { resume_key = "s", stop_key = "S", default_text = "No Timers", paused_text = "Paused" }
+status_icons = { completed_icon = "\uf14a ", pending_icon = "\uf0c8 ", overdue_icon = "\uf2d3 " }
+command = { every = 5 }
+"#;
 
-    fn text(&self, name: &str) -> Option<&str> {
-        self.table.get(name).and_then(Value::as_str)
-    }
+static DEFAULTS: LazyLock<Table> =
+    LazyLock::new(|| WIDGET_DEFAULTS.parse().expect("widget defaults parse"));
 
-    fn markup(&self, name: &str, default: &str) -> Markup {
-        Markup::parse(self.text(name).unwrap_or(default))
+/// Reads each built-in entry's own settings, reporting what's wrong
+pub fn check(entries: &mut [BarEntry], problems: &mut Problems) {
+    for (index, entry) in entries.iter_mut().enumerate() {
+        let at = format!("bar[{}]", index + 1);
+        let Some(kind) = entry.kind.clone() else {
+            problems.add(&at, "needs a 'type'");
+            continue;
+        };
+        if widget_types().any(|t| t == kind) {
+            let defaults = DEFAULTS.get(&kind).cloned();
+            let tagged = |settings| Value::Table(Table::from_iter([(kind.clone(), settings)]));
+            let base = tagged(defaults.unwrap_or(Value::Table(Table::new())));
+            let user = tagged(Value::Table(entry.options.clone()));
+            entry.widget = read(&base, user, &at, 1, problems);
+        }
     }
 }
 
@@ -45,34 +73,10 @@ impl BarEntry<'_> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TickerKey {
     /// The setting it came from, for problems (`bar[3].resume_key`)
-    pub path: Vec<String>,
+    pub path: String,
     pub sequence: String,
     pub action: &'static str,
 }
-
-impl Config {
-    /// The checked `[[bar]]` entries; entries the schema rejected are left
-    /// out (their numbers with them)
-    pub fn bar_entries(&self) -> Vec<BarEntry<'_>> {
-        let items = self.get(&["bar"]).and_then(Value::as_array);
-        items
-            .into_iter()
-            .flatten()
-            .enumerate()
-            .filter_map(|(index, item)| {
-                let table = item.as_table().filter(|t| t.contains_key("type"))?;
-                Some(BarEntry {
-                    number: index + 1,
-                    table,
-                })
-            })
-            .collect()
-    }
-}
-
-/// Settings every widget takes; the rest of a Lua widget's entry is its
-/// function's options
-const COMMON: &[&str] = &["type", "width", "format", "color", "bg", "bold"];
 
 /// The widgets the entries describe, and the keys their tickers bind;
 /// `lua_widgets` are the types `config.lua` defined
@@ -85,166 +89,76 @@ pub fn build(
 ) -> (Vec<BarWidget>, Vec<TickerKey>) {
     let mut widgets = Vec::new();
     let mut keys = Vec::new();
-    for entry in entries {
-        let kind_name = entry.text("type").unwrap_or_default();
-        let lua_widget = lua_widgets.iter().find(|w| w.name == kind_name);
-        let kind = match lua_widget {
-            Some(widget) => Some(lua_kind(entry, widget)),
-            None => kind(entry, kind_name, &mut keys),
-        };
-        let Some(kind) = kind else {
-            let names = WIDGET_TYPES
-                .iter()
-                .copied()
-                .chain(lua_widgets.iter().map(|w| w.name.as_str()));
-            problems.unknown(&entry.path("type"), kind_name, names.collect::<Vec<_>>());
+    for (index, entry) in entries.iter().enumerate() {
+        let at = format!("bar[{}]", index + 1);
+        let Some(name) = entry.kind.as_deref() else {
             continue;
         };
-        let mut widget = BarWidget::new(kind);
-        let width = entry.table.get("width").and_then(Value::as_integer);
-        widget.width = match width {
-            Some(0) => Width::Fill,
-            Some(n) => Width::Fixed(n.clamp(1, u16::MAX.into()) as u16),
-            None => widget.width,
+        let lua_widget = lua_widgets.iter().find(|w| w.name == name);
+        let kind = match (lua_widget, &entry.widget) {
+            (Some(widget), _) => WidgetKind::External(External {
+                source: Source::Lua {
+                    widget: widget.clone(),
+                    options: entry.options.clone(),
+                },
+                text: Default::default(),
+            }),
+            (None, Some(kind)) => kind.clone(),
+            // reported when the file was read
+            (None, None) if widget_types().any(|t| t == name) => continue,
+            (None, None) => {
+                let mut names: Vec<&str> = widget_types().collect();
+                names.extend(lua_widgets.iter().map(|w| w.name.as_str()));
+                let message = unknown_message("value", name, names);
+                problems.add(&format!("{at}.type"), message);
+                continue;
+            }
         };
-        if let Some(format) = entry.text("format") {
-            widget.format = Markup::parse(format);
+        let kind = match kind {
+            WidgetKind::Ticker {
+                ref resume_key,
+                ref stop_key,
+                ..
+            } => {
+                let settings = [
+                    ("resume_key", resume_key, "ticker_resume"),
+                    ("stop_key", stop_key, "ticker_stop"),
+                ];
+                for (setting, sequence, action) in settings {
+                    if !sequence.is_empty() {
+                        let path = format!("{at}.{setting}");
+                        let sequence = sequence.clone();
+                        keys.push(TickerKey {
+                            path,
+                            sequence,
+                            action,
+                        });
+                    }
+                }
+                kind
+            }
+            WidgetKind::Command { run, every } => WidgetKind::External(External {
+                source: Source::Command {
+                    run,
+                    every: every.get(),
+                },
+                text: Default::default(),
+            }),
+            kind => kind,
+        };
+        let mut widget = BarWidget::new(kind);
+        match entry.width {
+            Some(0) => widget.width = Width::Fill,
+            Some(n) => widget.width = Width::Fixed(n),
+            None => {}
         }
-        widget.style = style(entry.table);
+        if let Some(format) = &entry.format {
+            widget.format = format.0.clone();
+        }
+        widget.style = style(&entry.color, &entry.bg, entry.bold);
         widgets.push(widget);
     }
     (widgets, keys)
-}
-
-/// `color`, `bg` and `bold` of a table
-fn style(table: &Table) -> TextStyle {
-    let text = |name| table.get(name).and_then(Value::as_str);
-    TextStyle::from_settings(
-        text("color"),
-        text("bg"),
-        table.get("bold").and_then(Value::as_bool),
-    )
-}
-
-/// The widget kind an entry describes; `None` if the type isn't built in
-fn kind(entry: &BarEntry, name: &str, keys: &mut Vec<TickerKey>) -> Option<WidgetKind> {
-    Some(match name {
-        "mode" => WidgetKind::Mode(mode_looks(entry)),
-        "spacer" => WidgetKind::Spacer,
-        "clock" => WidgetKind::Clock {
-            time_format: entry
-                .text("time_format")
-                .unwrap_or(DEFAULT_TIME_FORMAT)
-                .into(),
-        },
-        "date" => WidgetKind::Date {
-            date_format: entry
-                .text("date_format")
-                .unwrap_or(DEFAULT_DATE_FORMAT)
-                .into(),
-        },
-        "user" => WidgetKind::User,
-        "workspace" => WidgetKind::Workspace {
-            no_workspace_text: entry.markup("no_workspace_text", ""),
-        },
-        "text" => WidgetKind::Text(entry.markup("text", "")),
-        "platform" => WidgetKind::Platform {
-            info: PlatformInfo::detect(),
-            icon: entry
-                .table
-                .get("icon")
-                .and_then(Value::as_bool)
-                .unwrap_or(true),
-        },
-        "ticker" => {
-            let settings = [
-                ("resume_key", DEFAULT_RESUME_KEY, "ticker_resume"),
-                ("stop_key", DEFAULT_STOP_KEY, "ticker_stop"),
-            ];
-            for (setting, default, action) in settings {
-                let sequence = entry.text(setting).unwrap_or(default);
-                if !sequence.is_empty() {
-                    keys.push(TickerKey {
-                        path: entry.path(setting),
-                        sequence: sequence.into(),
-                        action,
-                    });
-                }
-            }
-            WidgetKind::Ticker {
-                default_text: entry.markup("default_text", "No Timers"),
-                paused_text: entry.markup("paused_text", "Paused"),
-            }
-        }
-        "status_icons" => WidgetKind::StatusIcons {
-            completed: entry.markup("completed_icon", "\u{f14a} "),
-            pending: entry.markup("pending_icon", "\u{f0c8} "),
-            overdue: entry.markup("overdue_icon", "\u{f2d3} "),
-        },
-        "workspace_progress" => WidgetKind::WorkspaceProgress,
-        "powerline" => {
-            let glyph = entry.text("glyph").unwrap_or_default();
-            let (_, glyph) = POWERLINE_GLYPHS.iter().find(|(n, _)| *n == glyph)?;
-            WidgetKind::Powerline(glyph)
-        }
-        "command" => WidgetKind::External(External {
-            source: Source::Command {
-                run: entry.text("run").unwrap_or_default().into(),
-                every: entry
-                    .table
-                    .get("every")
-                    .and_then(Value::as_integer)
-                    .map_or(5, |n| n.max(1) as u64),
-            },
-            text: Markup::default(),
-        }),
-        _ => return None,
-    })
-}
-
-/// A `dooit.widget` type: its function gets the entry's own settings
-fn lua_kind(entry: &BarEntry, widget: &LuaWidget) -> WidgetKind {
-    let options = entry
-        .table
-        .iter()
-        .filter(|(key, _)| !COMMON.contains(&key.as_str()))
-        .map(|(key, value)| (key.clone(), value.clone()))
-        .collect();
-    WidgetKind::External(External {
-        source: Source::Lua {
-            widget: widget.clone(),
-            options,
-        },
-        text: Markup::default(),
-    })
-}
-
-/// `modes = { insert = { label = "INS", bg = "green" } }`
-fn mode_looks(entry: &BarEntry) -> Vec<(Mode, ModeLook)> {
-    let Some(modes) = entry.table.get("modes").and_then(Value::as_table) else {
-        return Vec::new();
-    };
-    const MODES: [Mode; 5] = [
-        Mode::Normal,
-        Mode::Insert,
-        Mode::Search,
-        Mode::Sort,
-        Mode::Confirm,
-    ];
-    MODES
-        .into_iter()
-        .filter_map(|mode| {
-            let look = modes.get(&mode.name().to_lowercase())?.as_table()?;
-            let label = look.get("label").and_then(Value::as_str).map(Markup::parse);
-            Some((
-                mode,
-                ModeLook {
-                    label,
-                    style: style(look),
-                },
-            ))
-        })
-        .collect()
 }
 
 /// Binds the tickers' keys, after `[keys]`
@@ -263,10 +177,8 @@ pub fn bind_ticker_keys(keymap: &mut KeyMap, keys: &[TickerKey], problems: &mut 
         match clash {
             // another ticker bound it already
             Some((_, action, true)) if action == key.action => {}
-            Some((written, action, _)) => problems.add_at(
+            Some((written, action, _)) => problems.add(
                 &key.path,
-                // a default key has no line of its own: its entry's
-                problems.line(&key.path).or(problems.line(&key.path[..1])),
                 format!(
                     "'{}' clashes with the key '{written}' ({action}), so the ticker \
                      doesn't use it; pick another key, or unbind '{written}' in [keys]",

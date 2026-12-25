@@ -15,7 +15,7 @@ use super::handles::{WorkspaceHandle, to_lua, workspace_handle};
 use super::values::{Arg, all_todos};
 use super::{Hooks, LuaAction, Timer, WidgetFunction, raise, styled, with_app, with_app_mut};
 use crate::app::{ACTIONS, Job, RUN_ACTION};
-use crate::bar::{LuaWidget, WIDGET_TYPES};
+use crate::bar::{LuaWidget, widget_types};
 use crate::config::keys::UNBIND;
 use crate::config::problems::unknown_message;
 use crate::notify::Level;
@@ -26,7 +26,7 @@ use crate::theme::COLOR_NAMES;
 /// event loop spinning
 const SHORTEST_EVERY: f64 = 0.1;
 
-const STATUSES: &[&str] = &["pending", "completed", "overdue"];
+const STATUSES: &[&str] = <crate::store::Status as strum::VariantNames>::VARIANTS;
 
 /// Puts the `dooit` table in the globals
 pub fn install(lua: &Lua) -> mlua::Result<()> {
@@ -115,7 +115,7 @@ fn widget(lua: &Lua, (name, func, options): (String, Function, Option<Table>)) -
     if name.trim().is_empty() {
         return Err(raise(lua, "a widget needs a name"));
     }
-    if WIDGET_TYPES.contains(&name.as_str()) {
+    if widget_types().any(|t| t == name) {
         let message = format!("'{name}' is a built-in widget type; pick another name");
         return Err(raise(lua, message));
     }
@@ -221,8 +221,8 @@ fn run(lua: &Lua, (command, callback): (String, Option<Function>)) -> mlua::Resu
 fn notify(lua: &Lua, (message, level): (String, Option<String>)) -> mlua::Result<()> {
     let level = match level {
         None => Level::Info,
-        Some(name) => Level::from_name(&name).ok_or_else(|| {
-            let names = [Level::Info, Level::Warning, Level::Error].map(Level::name);
+        Some(name) => name.parse::<Level>().ok().ok_or_else(|| {
+            let names = <Level as strum::VariantNames>::VARIANTS.iter().copied();
             raise(lua, unknown_message("level", &name, names))
         })?,
     };

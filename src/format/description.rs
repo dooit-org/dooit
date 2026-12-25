@@ -71,12 +71,12 @@ impl DescriptionFormat {
             Some(with_children) => {
                 let counts = counts();
                 if counts.has_children(self.children) {
-                    (with_children, counts)
+                    (&with_children.0, counts)
                 } else {
-                    (&self.format, counts)
+                    (&self.format.0, counts)
                 }
             }
-            None => (&self.format, Counts::default()),
+            None => (&self.format.0, Counts::default()),
         };
         template.fill(|name| match name {
             "description" => Some(text.clone()),
@@ -96,7 +96,7 @@ impl DescriptionFormat {
                         .tag_format
                         .fill(|n| n.is_empty().then(|| Markup::plain(name)));
                     match &self.highlight_tags {
-                        Some(color) => result.append(tag.over(&TextStyle::fg(color))),
+                        Some(color) => result.append(tag.over(&TextStyle::fg(&color.0))),
                         None => result.append(tag),
                     }
                 }
@@ -116,7 +116,7 @@ impl DescriptionFormat {
             result.push(text, TextStyle::default());
             return;
         };
-        let link = TextStyle::fg(color)
+        let link = TextStyle::fg(&color.0)
             .with(Modifier::UNDERLINED)
             .with(Modifier::ITALIC);
         let mut rest = text;
@@ -202,9 +202,10 @@ fn find_link(text: &str) -> Option<(usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::values::{Color, Template};
 
     fn format() -> DescriptionFormat {
-        DescriptionFormat::default()
+        crate::config::defaults().todo.description.clone()
     }
 
     fn render(f: &DescriptionFormat, text: &str, completed: bool, counts: Counts) -> Markup {
@@ -249,7 +250,7 @@ mod tests {
     #[test]
     fn highlighted_tags_take_the_colour() {
         let f = DescriptionFormat {
-            highlight_tags: Some("blue".into()),
+            highlight_tags: Some(Color("blue".into())),
             ..format()
         };
         let m = render(&f, "Buy @milk now", false, Counts::default());
@@ -266,8 +267,8 @@ mod tests {
     #[test]
     fn tag_format_replaces_the_at_sign() {
         let f = DescriptionFormat {
-            highlight_tags: Some("primary".into()),
-            tag_format: Markup::parse("[bold]󰌪[/] {}"),
+            highlight_tags: Some(Color("primary".into())),
+            tag_format: Template(Markup::parse("[bold]󰌪[/] {}")),
             ..format()
         };
         let m = render(&f, "@[x]", false, Counts::default());
@@ -280,7 +281,7 @@ mod tests {
         );
         // without a colour the tag is reformatted but not coloured
         let f = DescriptionFormat {
-            tag_format: Markup::parse(" {}"),
+            tag_format: Template(Markup::parse(" {}")),
             ..format()
         };
         assert_eq!(render(&f, "a @b", false, Counts::default()).text(), "a  b");
@@ -289,7 +290,7 @@ mod tests {
     #[test]
     fn links_are_underlined_and_italic() {
         let f = DescriptionFormat {
-            highlight_links: Some("cyan".into()),
+            highlight_links: Some(Color("cyan".into())),
             ..format()
         };
         let link = Modifier::UNDERLINED | Modifier::ITALIC;
@@ -318,7 +319,7 @@ mod tests {
     fn completed_todos_can_be_struck_and_dimmed() {
         let f = DescriptionFormat {
             strike_completed: true,
-            highlight_tags: Some("blue".into()),
+            highlight_tags: Some(Color("blue".into())),
             ..format()
         };
         let strike = Modifier::CROSSED_OUT;
@@ -346,7 +347,9 @@ mod tests {
     fn only_the_description_is_struck_not_the_template() {
         let f = DescriptionFormat {
             strike_completed: true,
-            format_with_children: Some(Markup::parse("{description}[green] {done}/{total}[/]")),
+            format_with_children: Some(Template(Markup::parse(
+                "{description}[green] {done}/{total}[/]",
+            ))),
             ..format()
         };
         let counts = Counts {
@@ -366,9 +369,9 @@ mod tests {
     #[test]
     fn format_with_children_has_every_count() {
         let f = DescriptionFormat {
-            format_with_children: Some(Markup::parse(
+            format_with_children: Some(Template(Markup::parse(
                 "{description} {done} {total} {remaining} {percent} {workspaces}",
-            )),
+            ))),
             ..format()
         };
         let counts = Counts {
@@ -390,7 +393,7 @@ mod tests {
     #[test]
     fn which_children_count_for_a_workspace() {
         let with = |children| DescriptionFormat {
-            format_with_children: Some(Markup::parse("{description} ({workspaces})")),
+            format_with_children: Some(Template(Markup::parse("{description} ({workspaces})"))),
             children,
             ..format()
         };
@@ -429,8 +432,8 @@ mod tests {
     #[test]
     fn brackets_in_a_description_never_become_markup() {
         let f = DescriptionFormat {
-            format: Markup::parse("[bold]{description}[/]"),
-            highlight_tags: Some("red".into()),
+            format: Template(Markup::parse("[bold]{description}[/]")),
+            highlight_tags: Some(Color("red".into())),
             ..format()
         };
         let m = render(&f, "[green]x[/] @[red]y \\[z]", false, Counts::default());

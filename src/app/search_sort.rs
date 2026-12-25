@@ -9,7 +9,7 @@ use super::tree_actions::NO_ITEM;
 use super::{App, BarOverlay, Mode};
 use crate::input::Input;
 use crate::notify::Level;
-use crate::store::{SortKey, TODO_SORT_KEYS, WORKSPACE_SORT_KEYS};
+use crate::store::{SortKey, WORKSPACE_SORT_KEYS};
 use crate::tree::Node;
 
 /// The sort bar's state: which item's siblings, the options, the selection
@@ -24,7 +24,7 @@ impl SortBar {
     pub fn new(node: Node) -> Self {
         let options = match node {
             Node::Workspace(_) => WORKSPACE_SORT_KEYS.to_vec(),
-            Node::Todo(_) => TODO_SORT_KEYS.to_vec(),
+            Node::Todo(_) => SortKey::todo_keys(),
         };
         SortBar {
             node,

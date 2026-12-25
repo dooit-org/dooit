@@ -377,7 +377,7 @@ fn todo_fields(
         else {
             return Err(raise(lua, "field names must be text"));
         };
-        let column = match TodoColumn::from_name(&key) {
+        let column = match key.parse::<TodoColumn>().ok() {
             Some(column) if SETTABLE.contains(&key.as_str()) => column,
             _ => {
                 let message = unknown_message("field", &key, SETTABLE.iter().copied());

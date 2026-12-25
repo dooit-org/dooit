@@ -156,23 +156,32 @@ fn art_wider_than_the_pane_is_cut_not_wrapped() {
 }
 
 #[test]
-fn dashboard_mistakes_are_reported_and_the_line_kept() {
-    let toml = "[dashboard]\nlines = [\n  \"{due_tody} left\",\n  \"[gren]x[/]\",\n  3,\n]\n";
+fn dashboard_mistakes_are_reported_and_the_lines_kept() {
+    let toml = "[dashboard]\nlines = [\n  \"{due_tody} left\",\n  \"[gren]x[/]\",\n]\n";
     assert_eq!(
         problems(toml),
         [
-            "dashboard.lines (line 3): unknown placeholder '{due_tody}', did you mean \
+            "dashboard.lines[1] (line 3): unknown placeholder '{due_tody}', did you mean \
              '{due_today}'? (write {{ for a literal {)",
-            "dashboard.lines (line 4): '[gren]': unknown color or style 'gren', did you \
+            "dashboard.lines[2] (line 4): '[gren]': unknown color or style 'gren', did you \
              mean 'green'?",
-            "dashboard.lines (line 5): expected text, got 3",
         ]
     );
     let (config, _) = config::load_str(toml, None);
-    assert_eq!(config.dashboard().lines, ["{due_tody} left", "[gren]x[/]"]);
+    assert_eq!(config.dashboard.lines, ["{due_tody} left", "[gren]x[/]"]);
+    // a line that isn't text: the default lines
+    let toml = "[dashboard]\nlines = [\"a\", 3]\n";
+    assert_eq!(
+        problems(toml),
+        ["dashboard.lines[2] (line 2): invalid type: integer `3`, expected a string"]
+    );
+    let (config, _) = config::load_str(toml, None);
+    assert_eq!(config.dashboard.lines, config::defaults().dashboard.lines);
     assert_eq!(
         problems("[dashboard]\nalign = \"centre\"\n"),
-        ["dashboard.align (line 2): unknown value 'centre', did you mean 'center'?"]
+        [
+            "dashboard.align (line 2): unknown variant `centre`, expected one of `left`, `center`, `right`"
+        ]
     );
     assert_eq!(
         problems("[dashboard]\ndate_format = \"%Q\"\n"),
@@ -218,7 +227,20 @@ fn border_styles() {
 #[test]
 fn every_border_kind_draws() {
     let mut screens = String::new();
-    for kind in dooit::appearance::BorderKind::NAMES {
+    let kinds = [
+        "plain",
+        "rounded",
+        "double",
+        "thick",
+        "heavy",
+        "dashed",
+        "quadrant_inside",
+        "quadrant_outside",
+        "blank",
+        "hidden",
+        "none",
+    ];
+    for kind in kinds {
         let mut app = started(&format!(
             "[appearance]\nborder = \"{kind}\"\nfocused_border = \"{kind}\"\n"
         ));
@@ -231,17 +253,13 @@ fn every_border_kind_draws() {
 #[test]
 fn appearance_mistakes_are_reported() {
     assert_eq!(
-        problems("[appearance]\nborder = \"round\"\nfocused_border = \"panel\"\n"),
+        problems("[appearance]\nborder = \"round\"\nunfocused_opacity = 0\n"),
         [
-            "appearance.border (line 2): unknown value 'round', did you mean 'rounded'?",
-            "appearance.focused_border (line 3): unknown value 'panel', expected one of: plain, \
-             rounded, double, thick, heavy, dashed, quadrant_inside, quadrant_outside, blank, \
-             hidden, none",
+            "appearance.border (line 2): unknown variant `round`, expected one of `plain`, \
+             `rounded`, `double`, `heavy`, `thick`, `dashed`, `quadrant_inside`, \
+             `quadrant_outside`, `blank`, `hidden`, `none`",
+            "appearance.unfocused_opacity (line 3): expected a number from 1 to 100, got 0",
         ]
-    );
-    assert_eq!(
-        problems("[appearance]\nunfocused_opacity = 0\n"),
-        ["appearance.unfocused_opacity (line 2): expected a number from 1 to 100"]
     );
 }
 

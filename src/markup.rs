@@ -333,7 +333,8 @@ fn attribute(word: &str) -> Option<Modifier> {
         .map(|(_, m)| *m)
 }
 
-fn is_color(word: &str) -> bool {
+/// A theme colour name, `#RRGGBB` or `#RGB`
+pub fn is_color(word: &str) -> bool {
     COLOR_NAMES.contains(&word) || parse_hex(word).is_some()
 }
 

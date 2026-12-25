@@ -124,7 +124,7 @@ mod tests {
             "Switch focus between the workspace and the todo list"
         );
         assert_eq!(groups[0].rows.last().unwrap().keys, "?");
-        assert_eq!(groups[0].rows.len(), crate::keys::DEFAULT_KEYS.len());
+        assert_eq!(groups[0].rows.len(), crate::config::defaults().keys.len());
     }
 
     #[test]

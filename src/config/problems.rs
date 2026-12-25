@@ -1,12 +1,12 @@
 //! Everything wrong with a config file, as messages for the startup notice
 //!
-//! Each message names the setting (`general.confirm_delete`), the line where
-//! it's written when known, and what's wrong, with the closest valid value
-//! for a typo. Same wording as the Python TOML loader.
+//! Each message names the setting (`general.confirm_delete`, `bar[2].glyph`)
+//! and the line where it's written, when known.
 
 use std::collections::HashMap;
-use std::ops::Range;
 use std::path::Path;
+
+use toml::de::{DeTable, DeValue};
 
 use super::closest::closest;
 use crate::notify::Notice;
@@ -16,14 +16,11 @@ use crate::notify::Notice;
 pub struct Problems {
     /// The file's name, for the notice title ("Problems in config.toml")
     pub file_name: String,
-    /// The file's text, to turn byte offsets into line numbers
-    text: String,
-    /// The line each setting was written on, recorded while validating, so
-    /// problems found later (an unknown action when keys are bound) still
-    /// say where the setting is
-    lines: HashMap<Vec<String>, usize>,
+    /// The line each setting of the file is written on, by its path
+    lines: HashMap<String, usize>,
+    /// In file order (those about the whole file first)
     pub messages: Vec<String>,
-    /// The line of each message, to list them in file order
+    /// The line of each message, to keep them in file order
     message_lines: Vec<Option<usize>>,
 }
 
@@ -33,13 +30,18 @@ impl Problems {
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| "config.toml".into());
-        Problems {
+        let mut problems = Problems {
             file_name,
-            text: text.to_string(),
-            lines: HashMap::new(),
-            messages: Vec::new(),
-            message_lines: Vec::new(),
+            ..Problems::default()
+        };
+        if let Ok(document) = DeTable::parse(text) {
+            let line = |start: usize| text[..start.min(text.len())].matches('\n').count() + 1;
+            let mut record = |path: String, start| {
+                problems.lines.entry(path).or_insert(line(start));
+            };
+            walk(document.get_ref(), "", &mut record);
         }
+        problems
     }
 
     pub fn is_empty(&self) -> bool {
@@ -51,96 +53,71 @@ impl Problems {
         format!("Problems in {}", self.file_name)
     }
 
-    /// The 1-based line a byte offset of the file is on
-    pub fn line_of(&self, span: &Range<usize>) -> Option<usize> {
-        if span.start > self.text.len() || (span.start == 0 && span.end == 0) {
-            return None;
-        }
-        let before = self.text.get(..span.start)?;
-        Some(before.matches('\n').count() + 1)
-    }
-
-    /// Remembers where the setting at `path` is written
-    pub fn record(&mut self, path: &[String], span: &Range<usize>) {
-        if let Some(line) = self.line_of(span) {
-            self.lines.entry(path.to_vec()).or_insert(line);
-        }
-    }
-
-    /// Remembers the line of something with no span of its own (a list
-    /// item), for problems found later
-    pub fn record_line(&mut self, path: &[String], line: Option<usize>) {
-        if let Some(line) = line {
-            self.lines.entry(path.to_vec()).or_insert(line);
-        }
-    }
-
-    /// The line the setting at `path` is written on, if known
-    pub fn line(&self, path: &[String]) -> Option<usize> {
-        self.lines.get(path).copied()
-    }
-
-    /// Records a problem with the setting at `path` (`["general", "x"]`)
-    pub fn add(&mut self, path: &[String], message: impl AsRef<str>) {
-        self.add_at(path, self.line(path), message);
-    }
-
-    /// Records a problem, on a line other than the setting's own (a list item)
-    pub fn add_at(&mut self, path: &[String], line: Option<usize>, message: impl AsRef<str>) {
-        let mut place = path.join(".");
-        if let Some(line) = line {
-            place.push_str(&format!(" (line {line})"));
-        }
+    /// Records a problem with the setting at `path`, on the line of the
+    /// setting or of the nearest table holding it
+    pub fn add(&mut self, path: &str, message: impl AsRef<str>) {
+        let mut place = path;
+        let line = loop {
+            if let Some(line) = self.lines.get(place) {
+                break Some(*line);
+            }
+            match place.rfind(['.', '[']) {
+                Some(end) => place = &place[..end],
+                None => break None,
+            }
+        };
         let message = message.as_ref();
-        self.messages.push(if place.is_empty() {
-            message.to_string()
-        } else {
-            format!("{place}: {message}")
-        });
-        self.message_lines.push(line);
-    }
-
-    /// Records a value that isn't one of `valid`, suggesting the closest
-    pub fn unknown<'a>(
-        &mut self,
-        path: &[String],
-        value: &str,
-        valid: impl IntoIterator<Item = &'a str> + Clone,
-    ) {
-        self.add(path, unknown_message("value", value, valid));
-    }
-
-    /// Records a setting name that doesn't exist where it's written
-    pub fn unknown_setting<'a>(
-        &mut self,
-        path: &[String],
-        name: &str,
-        valid: impl IntoIterator<Item = &'a str> + Clone,
-    ) {
-        self.add(path, unknown_message("setting", name, valid));
-    }
-
-    /// The startup notice listing every problem in file order, if there
-    /// are any
-    pub fn notice(&self) -> Option<Notice> {
-        let mut ordered: Vec<(Option<usize>, &String)> = self
-            .message_lines
-            .iter()
-            .copied()
-            .zip(&self.messages)
-            .collect();
-        // stable: problems on one line (or with none) keep the order found
-        ordered.sort_by_key(|(line, _)| *line);
-        (!self.is_empty()).then(|| Notice {
-            title: self.title(),
-            messages: ordered.into_iter().map(|(_, m)| m.clone()).collect(),
-        })
+        let message = match line {
+            Some(line) => format!("{path} (line {line}): {message}"),
+            None => format!("{path}: {message}"),
+        };
+        self.insert(line, message);
     }
 
     /// A problem about the file as a whole (it couldn't be read or parsed)
     pub fn add_general(&mut self, message: impl Into<String>) {
-        self.messages.push(message.into());
-        self.message_lines.push(None);
+        self.insert(None, message.into());
+    }
+
+    /// After the messages on earlier lines and on the same one
+    fn insert(&mut self, line: Option<usize>, message: String) {
+        let at = self.message_lines.partition_point(|l| *l <= line);
+        self.message_lines.insert(at, line);
+        self.messages.insert(at, message);
+    }
+
+    /// The startup notice listing every problem, if there are any
+    pub fn notice(&self) -> Option<Notice> {
+        (!self.is_empty()).then(|| Notice {
+            title: self.title(),
+            messages: self.messages.clone(),
+        })
+    }
+}
+
+/// Calls `record` with the path and start of every key and list item
+fn walk(table: &DeTable, path: &str, record: &mut impl FnMut(String, usize)) {
+    for (key, value) in table {
+        let path = match path {
+            "" => key.get_ref().to_string(),
+            _ => format!("{path}.{}", key.get_ref()),
+        };
+        record(path.clone(), key.span().start);
+        walk_value(value.get_ref(), &path, record);
+    }
+}
+
+fn walk_value(value: &DeValue, path: &str, record: &mut impl FnMut(String, usize)) {
+    match value {
+        DeValue::Table(table) => walk(table, path, record),
+        DeValue::Array(items) => {
+            for (index, item) in items.iter().enumerate() {
+                let path = format!("{path}[{}]", index + 1);
+                record(path.clone(), item.span().start);
+                walk_value(item.get_ref(), &path, record);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -166,41 +143,46 @@ pub fn unknown_message<'a>(
 mod tests {
     use super::*;
 
-    fn path(parts: &[&str]) -> Vec<String> {
-        parts.iter().map(|p| p.to_string()).collect()
-    }
-
     #[test]
-    fn messages_name_the_setting_and_line() {
-        let mut problems = Problems::new(None, "a\nb\nc");
-        let setting = path(&["general", "confirm_delete"]);
-        problems.record(&setting, &(2..3));
-        problems.add(&setting, "expected true or false");
-        assert_eq!(
-            problems.messages,
-            ["general.confirm_delete (line 2): expected true or false"]
-        );
-    }
-
-    #[test]
-    fn unknown_values_suggest_or_list() {
-        let mut problems = Problems::new(None, "");
-        problems.unknown(&path(&["x"]), "descripton", ["status", "description"]);
-        problems.unknown(&path(&["y"]), "zzz", ["left", "right"]);
+    fn messages_name_the_setting_and_its_line() {
+        let mut problems = Problems::new(None, "a = 1\n[general]\nconfirm_delete = 2\n");
+        problems.add("general.confirm_delete", "expected true or false");
+        problems.add("general.nope.deeper", "x");
+        problems.add("elsewhere", "y");
         assert_eq!(
             problems.messages,
             [
-                "x: unknown value 'descripton', did you mean 'description'?",
-                "y: unknown value 'zzz', expected one of: left, right",
+                "elsewhere: y",
+                "general.nope.deeper (line 2): x",
+                "general.confirm_delete (line 3): expected true or false",
             ]
         );
     }
 
     #[test]
-    fn the_notice_lists_problems_in_file_order() {
-        let mut problems = Problems::new(None, "a\nb\nc");
-        problems.add_at(&path(&["c"]), Some(3), "third");
-        problems.add_at(&path(&["a"]), Some(1), "first");
+    fn list_items_have_lines_of_their_own() {
+        let mut problems = Problems::new(None, "[[bar]]\ntype = 1\n[[bar]]\ntype = 2\n");
+        problems.add("bar[2].type", "x");
+        assert_eq!(problems.messages, ["bar[2].type (line 4): x"]);
+    }
+
+    #[test]
+    fn unknown_values_suggest_or_list() {
+        assert_eq!(
+            unknown_message("value", "descripton", ["status", "description"]),
+            "unknown value 'descripton', did you mean 'description'?"
+        );
+        assert_eq!(
+            unknown_message("value", "zzz", ["left", "right"]),
+            "unknown value 'zzz', expected one of: left, right"
+        );
+    }
+
+    #[test]
+    fn problems_are_kept_in_file_order() {
+        let mut problems = Problems::new(None, "a = 1\nb = 1\nc = 1\n");
+        problems.add("c", "third");
+        problems.add("a", "first");
         problems.add_general("whole file");
         assert!(Problems::new(None, "").notice().is_none());
         assert_eq!(

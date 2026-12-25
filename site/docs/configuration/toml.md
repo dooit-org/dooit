@@ -23,7 +23,7 @@ Tables are merged setting by setting, so `[todo.due]` with only `casual = true` 
 
 ## Bad settings never stop dooit
 
-A mistake in `config.toml` never stops dooit from starting. The bad setting is left out, so its default applies, and everything else still loads. When dooit starts, a box lists what's wrong, with line numbers and the closest valid value. Press any key to close it.
+A mistake in `config.toml` never stops dooit from starting. The bad setting is left out, so its default applies, and everything else still loads. When dooit starts, a box lists what's wrong, with line numbers. Press any key to close it.
 
 For this file:
 
@@ -47,13 +47,13 @@ dooit starts with its defaults for those settings and shows:
 ```txt
 Problems in config.toml
 • theme (line 1): unknown value 'dooit-gruvbx', did you mean 'dooit-gruvbox'?
-• todo.due.format (line 4): renamed to 'date_format' (`format` is always a template now)
-• todo.due.color (line 5): unknown color 'cyna', did you mean 'cyan'?
+• todo.due.format (line 4): unknown field `format`, expected one of `date_format`, `time_format`, `casual`, `today`, `icons`, `color`, `bg`, `bold`
+• todo.due.color (line 5): expected a theme color name or a color like '#88C0D0', got 'cyna'
 • keys.<ctrl+g> (line 8): unknown value 'move_dwn', did you mean 'move_down'?
 • bar[1].type (line 11): unknown value 'clok', did you mean 'clock'?
 ```
 
-A key binding with a mistake is skipped, so the key keeps its default. A bar widget with a mistake is left out; if no widget is left, the default bar is used. A file that isn't valid TOML at all is reported with its line and column, and dooit runs on its defaults.
+A list with a bad item (`todos = ["status", "descripton"]`) keeps its default as a whole. A key binding with a mistake is skipped, so the key keeps its default. A bar widget of an unknown type, or without a setting it needs, is left out; if no widget is left, the default bar is used. A file that isn't valid TOML at all is reported with its line, and dooit runs on its defaults.
 
 ## Colors and markup
 
@@ -390,7 +390,7 @@ lines = [
 - Lines take [markup](#colors-and-markup). A tag can stay open across the lines of one entry, as in the cat above.
 - These placeholders fill in with live counts every time the dashboard shows: `{due_today}` (pending todos due today), `{overdue}`, `{pending}` (overdue included), `{completed}`, `{total}` (todos at any depth), and `{date}`. Write <code v-pre>{{</code> for a literal `{`.
 - The dashboard is centred vertically. One that's too tall starts at the top.
-- A line with a mistake (bad markup, an unknown placeholder) is reported but still shown, as well as it can be.
+- A line with a mistake (bad markup, an unknown placeholder) is reported but still shown, as well as it can be. An entry that isn't text brings back the default lines.
 - A [`dooit.dashboard`](./lua.md#dashboard) function in `config.lua` replaces these lines.
 
 ## Appearance
@@ -439,7 +439,7 @@ Every widget takes:
 | `type` | | the widget type (below), or a type `config.lua` defines with [`dooit.widget`](./lua.md#bar-widgets) |
 | `format` | `" {} "` | the text around the widget's value, which goes in `{}`; takes [markup](#colors-and-markup) |
 | `color`, `bg`, `bold` | the type's own | the style, over the type's own colors |
-| `width` | none | a fixed width; without one a widget is as wide as its text, and left out when it has no text |
+| `width` | none | a fixed width, or `0` to fill the free space; without one a widget is as wide as its text, and left out when it has no text |
 
 | Type | Shows | Own settings | Default style |
 |---|---|---|---|

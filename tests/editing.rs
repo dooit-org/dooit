@@ -305,7 +305,7 @@ fn edits_survive_a_restart_in_python_encodings() {
         let work = store.add_workspace(None, "Work").unwrap();
         store.add_todo(TodoParent::Workspace(work), "t").unwrap();
         let mut app = app(store);
-        app.todo_layout = TodoColumn::ALL.to_vec();
+        app.todo_layout = <TodoColumn as strum::IntoEnumIterator>::iter().collect();
         press(&mut app, &["j", "tab", "j"]);
         for (key, value) in [
             ("i", "Ship it"),

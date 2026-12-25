@@ -12,19 +12,15 @@
 
 use chrono::NaiveDateTime;
 
+use serde::Deserialize;
+use strum::VariantNames;
+
+use crate::config::Problems;
+use crate::config::problems::unknown_message;
+use crate::config::values::Strftime;
 use crate::format::strftime;
 use crate::markup::Markup;
 use crate::store::Store;
-
-/// The Python default `[dashboard] lines`
-pub const DEFAULT_LINES: [&str; 3] = [
-    "Welcome to Dooit!",
-    "",
-    "If you're stuck, press '?' for help.",
-];
-
-/// `{date}`'s default strftime pattern: "Friday, 25 Dec"
-pub const DEFAULT_DATE_FORMAT: &str = "%A, %d %b";
 
 /// The placeholders a line can use
 pub const PLACEHOLDERS: [&str; 6] = [
@@ -37,26 +33,16 @@ pub const PLACEHOLDERS: [&str; 6] = [
 ];
 
 /// Where each block sits across the pane
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, VariantNames)]
+#[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum Align {
     Left,
-    #[default]
     Center,
     Right,
 }
 
 impl Align {
-    pub const NAMES: [&str; 3] = ["left", "center", "right"];
-
-    pub fn from_name(name: &str) -> Option<Align> {
-        match name {
-            "left" => Some(Align::Left),
-            "center" => Some(Align::Center),
-            "right" => Some(Align::Right),
-            _ => None,
-        }
-    }
-
     /// The column a block `width` wide starts at in a pane `room` wide;
     /// negative when the block is wider and gets cut on the left
     pub fn offset(self, room: usize, width: usize) -> i32 {
@@ -71,21 +57,35 @@ impl Align {
 }
 
 /// The `[dashboard]` settings
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Dashboard {
     /// One entry per block, as written (markup and placeholders unread)
     pub lines: Vec<String>,
     pub align: Align,
     /// `{date}`'s strftime pattern
-    pub date_format: String,
+    pub date_format: Strftime,
 }
 
-impl Default for Dashboard {
-    fn default() -> Self {
-        Dashboard {
-            lines: DEFAULT_LINES.iter().map(|l| l.to_string()).collect(),
-            align: Align::Center,
-            date_format: DEFAULT_DATE_FORMAT.into(),
+impl Dashboard {
+    /// Reports mistakes in `lines` (bad markup, unknown placeholders)
+    ///
+    /// A line with a mistake is kept, shown as well as it can be: losing a
+    /// whole ASCII-art dashboard to one typo would be worse.
+    pub fn check(&self, problems: &mut Problems) {
+        let written: Vec<String> = PLACEHOLDERS.iter().map(|n| format!("{{{n}}}")).collect();
+        for (index, text) in self.lines.iter().enumerate() {
+            let path = format!("dashboard.lines[{}]", index + 1);
+            for message in Markup::problems(text) {
+                problems.add(&path, message);
+            }
+            for name in crate::markup::escaped_placeholders(text) {
+                if !PLACEHOLDERS.contains(&name) {
+                    let written = written.iter().map(String::as_str);
+                    let message = unknown_message("placeholder", &format!("{{{name}}}"), written);
+                    problems.add(&path, format!("{message} (write {{{{ for a literal {{)"));
+                }
+            }
         }
     }
 }
@@ -247,7 +247,7 @@ mod tests {
                 "[green]{due_today}[/] {overdue} {pending}/{total} {completed} {date} {{x}} {nope}"
                     .into(),
             ],
-            ..Dashboard::default()
+            ..crate::config::defaults().dashboard.clone()
         };
         let now = at("2026-12-25 10:30");
         let text = |store: &Store| dashboard.entries(store, now)[0].lines[0].text();
@@ -268,7 +268,7 @@ mod tests {
         let dashboard = Dashboard {
             // a backslash right before a tag is doubled, as in Rich
             lines: vec!["one".into(), " /\\\n[red]/__\\\\[/]\n".into()],
-            ..Dashboard::default()
+            ..crate::config::defaults().dashboard.clone()
         };
         let entries = dashboard.entries(&store(), at("2026-12-25 10:30"));
         assert!(!entries[0].keep_shape);

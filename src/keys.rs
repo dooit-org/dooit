@@ -190,51 +190,14 @@ impl KeyMap {
     }
 }
 
-/// The built-in bindings, as in the Python default config
-pub fn default_keymap() -> KeyMap {
-    let mut map = KeyMap::new();
-    for (keys, action) in DEFAULT_KEYS {
-        map.bind(keys, Binding::action(action));
-    }
-    map
-}
-
-/// In the order of the Python `default.toml`, which the help screen follows
-pub const DEFAULT_KEYS: &[(&str, &str)] = &[
-    ("<tab>", "switch_focus"),
-    ("j", "move_down"),
-    ("k", "move_up"),
-    ("i", "edit_description"),
-    ("d", "edit_due"),
-    ("r", "edit_recurrence"),
-    ("e", "edit_effort"),
-    ("a", "add_sibling"),
-    ("z", "toggle_expand"),
-    ("Z", "toggle_expand_parent"),
-    ("gg", "go_to_top"),
-    ("G", "go_to_bottom"),
-    ("A", "add_child_node"),
-    ("J", "shift_down"),
-    ("K", "shift_up"),
-    ("xx", "remove_node"),
-    ("y", "copy_description_to_clipboard"),
-    ("Y", "copy_model"),
-    ("p", "paste_model_below"),
-    ("P", "paste_model_above"),
-    ("c", "toggle_complete"),
-    ("=", "increase_urgency"),
-    ("+", "increase_urgency"),
-    ("-", "decrease_urgency"),
-    ("_", "decrease_urgency"),
-    ("/", "start_search"),
-    ("<ctrl+s>", "start_sort"),
-    ("<ctrl+q>", "quit"),
-    ("?", "show_help"),
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn default_keymap() -> KeyMap {
+        let store = crate::store::Store::open_in_memory().unwrap();
+        crate::app::App::new(store).keys
+    }
 
     fn press(code: KeyCode, modifiers: KeyModifiers) -> String {
         key_name(&KeyEvent::new(code, modifiers))

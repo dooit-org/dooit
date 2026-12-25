@@ -4,7 +4,11 @@
 //! `[keys]` entry can be checked (name and arguments) before it's bound.
 //! Later tickets add their actions here (`toggle_workspaces`, ...).
 
+use strum::VariantNames;
+
 use crate::config::problems::unknown_message;
+use crate::format::TodoColumn;
+use crate::notify::Level;
 
 /// An action keys can be bound to
 #[derive(Debug)]
@@ -43,19 +47,6 @@ const fn action(name: &'static str, help: &'static str) -> Action {
     }
 }
 
-/// The column names `edit` takes: any todo column (workspaces only have
-/// `description`, which the action reports when it runs)
-const COLUMNS: &[&str] = &[
-    "status",
-    "description",
-    "due",
-    "urgency",
-    "effort",
-    "recurrence",
-];
-
-const LEVELS: &[&str] = &["info", "warning", "error"];
-
 /// Every action, in the order the Python API lists them
 pub const ACTIONS: &[Action] = &[
     action(
@@ -86,7 +77,9 @@ pub const ACTIONS: &[Action] = &[
         params: &[Param {
             name: "column",
             required: true,
-            values: Values::OneOf(COLUMNS),
+            // any todo column: workspaces only have `description`, which the
+            // action reports when it runs
+            values: Values::OneOf(TodoColumn::VARIANTS),
         }],
     },
     action("add_sibling", "Add a sibling to highlighted item"),
@@ -139,7 +132,7 @@ pub const ACTIONS: &[Action] = &[
             Param {
                 name: "level",
                 required: false,
-                values: Values::OneOf(LEVELS),
+                values: Values::OneOf(Level::VARIANTS),
             },
         ],
     },
@@ -273,14 +266,5 @@ mod tests {
             set_theme.check_args(&[], &themes),
             Err("'set_theme' takes args = [name], got 0".into())
         );
-    }
-
-    #[test]
-    fn edit_takes_every_todo_column() {
-        let names: Vec<&str> = crate::format::TodoColumn::ALL
-            .iter()
-            .map(|c| c.name())
-            .collect();
-        assert_eq!(names, COLUMNS);
     }
 }

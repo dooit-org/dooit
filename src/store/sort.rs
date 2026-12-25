@@ -7,12 +7,14 @@
 use std::cmp::Ordering;
 
 use chrono::NaiveDateTime;
+use strum::{EnumIter, EnumString, IntoEnumIterator, IntoStaticStr};
 
 use super::structure::missing;
 use super::{Id, Result, Store, Todo};
 
 /// What the sort bar offers, in its order
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, EnumIter, EnumString, IntoStaticStr)]
+#[strum(serialize_all = "lowercase")]
 pub enum SortKey {
     /// Flips the current order
     Reverse,
@@ -25,35 +27,17 @@ pub enum SortKey {
     Pending,
 }
 
-/// The todo sort options: `reverse`, then Python's comparable todo fields
-pub const TODO_SORT_KEYS: [SortKey; 7] = [
-    SortKey::Reverse,
-    SortKey::Description,
-    SortKey::Due,
-    SortKey::Effort,
-    SortKey::Recurrence,
-    SortKey::Urgency,
-    SortKey::Pending,
-];
-
 /// The workspace sort options
 pub const WORKSPACE_SORT_KEYS: [SortKey; 2] = [SortKey::Reverse, SortKey::Description];
 
 impl SortKey {
     pub fn name(self) -> &'static str {
-        match self {
-            SortKey::Reverse => "reverse",
-            SortKey::Description => "description",
-            SortKey::Due => "due",
-            SortKey::Effort => "effort",
-            SortKey::Recurrence => "recurrence",
-            SortKey::Urgency => "urgency",
-            SortKey::Pending => "pending",
-        }
+        self.into()
     }
 
-    pub fn from_name(name: &str) -> Option<SortKey> {
-        TODO_SORT_KEYS.into_iter().find(|k| k.name() == name)
+    /// The todo sort options: `reverse`, then Python's comparable todo fields
+    pub fn todo_keys() -> Vec<SortKey> {
+        SortKey::iter().collect()
     }
 
     /// How two todos compare by this key (`Reverse` has no comparison)
@@ -287,9 +271,9 @@ mod tests {
 
     #[test]
     fn names_round_trip() {
-        for key in TODO_SORT_KEYS {
-            assert_eq!(SortKey::from_name(key.name()), Some(key));
+        for key in SortKey::todo_keys() {
+            assert_eq!(key.name().parse().ok(), Some(key));
         }
-        assert_eq!(SortKey::from_name("status"), None);
+        assert_eq!("status".parse::<SortKey>().ok(), None);
     }
 }

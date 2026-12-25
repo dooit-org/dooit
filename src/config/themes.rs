@@ -11,46 +11,80 @@
 //! colours naming each other in a loop), reporting each. `build` then can't
 //! fail; it still guards against loops so it's safe on unchecked tables.
 
-use toml::{Table, Value};
+use indexmap::IndexMap;
 
-use super::problems::Problems;
-use crate::theme::{BUILTIN_THEMES, Theme};
+use super::Config;
+use super::problems::{Problems, unknown_message};
+use super::values::Color;
+use crate::theme::{BUILTIN_THEMES, COLOR_NAMES, Theme};
 
-/// Checks `theme` and every user theme in a merged config table, removing
-/// what can't be used so the defaults apply there
-pub fn check(table: &mut Table, problems: &mut Problems) {
-    let user_themes: Vec<String> = section(table).keys().cloned().collect();
+/// A user theme: each colour (or `extends`) by name, as written
+pub type Colors = IndexMap<String, String>;
+
+/// Checks `theme` and every user theme, removing what can't be used so the
+/// defaults apply there
+pub fn check(config: &mut Config, problems: &mut Problems) {
+    let themes = &mut config.themes;
+    themes.retain(|name, colors| {
+        if BUILTIN_THEMES.contains(&name.as_str()) {
+            problems.add(
+                &format!("themes.{name}"),
+                "is a built-in theme, pick another name",
+            );
+            return false;
+        }
+        colors.retain(|key, value| {
+            let path = format!("themes.{name}.{key}");
+            let wrong = if key == "extends" {
+                return true;
+            } else if !COLOR_NAMES.contains(&key.as_str()) {
+                let valid = std::iter::once("extends").chain(COLOR_NAMES);
+                unknown_message("setting", key, valid)
+            } else {
+                match Color::try_from(value.clone()) {
+                    Ok(_) => return true,
+                    Err(message) => message,
+                }
+            };
+            problems.add(&path, wrong);
+            false
+        });
+        true
+    });
+
+    let names: Vec<String> = themes.keys().cloned().collect();
     let mut all: Vec<&str> = BUILTIN_THEMES.to_vec();
-    all.extend(user_themes.iter().map(String::as_str));
+    all.extend(names.iter().map(String::as_str));
     all.sort();
 
-    for name in &user_themes {
-        let Some(base) = extends(table, name) else {
+    for name in &names {
+        let Some(base) = themes[name].get("extends").cloned() else {
             continue;
         };
         if base == *name || !all.contains(&base.as_str()) {
             let others: Vec<&str> = all.iter().copied().filter(|t| t != name).collect();
-            problems.unknown(&path(&[name, "extends"]), &base, others);
-            remove(table, name, "extends");
+            let message = unknown_message("value", &base, others);
+            problems.add(&format!("themes.{name}.extends"), message);
+            themes[name].shift_remove("extends");
         }
     }
 
-    for name in &user_themes {
-        if let Some((at, chain)) = extends_loop(table, name) {
+    for name in &names {
+        if let Some((at, chain)) = extends_loop(themes, name) {
             let message = format!(
                 "themes extend each other in a loop ({}), so '{at}' extends {} instead",
                 chain.join(" → "),
                 BUILTIN_THEMES[0]
             );
-            problems.add(&path(&[&at, "extends"]), message);
-            remove(table, &at, "extends");
+            problems.add(&format!("themes.{at}.extends"), message);
+            themes[&at].shift_remove("extends");
         }
     }
 
-    for name in &user_themes {
-        let keys: Vec<String> = colors(table, name).keys().cloned().collect();
+    for name in &names {
+        let keys: Vec<String> = themes[name].keys().cloned().collect();
         for key in keys {
-            if let Some((at, chain)) = color_loop(colors(table, name), &key) {
+            if let Some((at, chain)) = color_loop(&themes[name], &key) {
                 let message = if chain.len() == 2 {
                     format!("'{at}' refers to itself")
                 } else {
@@ -59,25 +93,20 @@ pub fn check(table: &mut Table, problems: &mut Problems) {
                         chain.join(" → ")
                     )
                 };
-                problems.add(&path(&[name, &at]), message);
-                remove(table, name, &at);
+                problems.add(&format!("themes.{name}.{at}"), message);
+                themes[name].shift_remove(&at);
             }
         }
     }
 
-    let theme = table
-        .get("theme")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_string();
-    if !all.contains(&theme.as_str()) {
-        problems.unknown(&["theme".to_string()], &theme, all);
-        table.insert("theme".into(), Value::String(BUILTIN_THEMES[0].into()));
+    if !all.contains(&config.theme.as_str()) {
+        problems.add("theme", unknown_message("value", &config.theme, all));
+        config.theme = BUILTIN_THEMES[0].into();
     }
 }
 
 /// Every theme there is: the built-ins, then the user's in file order
-pub fn build(themes: &Table) -> Vec<Theme> {
+pub fn build(themes: &IndexMap<String, Colors>) -> Vec<Theme> {
     let mut built = Theme::builtins();
     for name in themes.keys() {
         build_one(name, themes, &mut built, &mut Vec::new());
@@ -86,26 +115,28 @@ pub fn build(themes: &Table) -> Vec<Theme> {
 }
 
 /// Builds `name` (and what it extends) into `built`, returning it
-fn build_one(name: &str, themes: &Table, built: &mut Vec<Theme>, seen: &mut Vec<String>) -> Theme {
+fn build_one(
+    name: &str,
+    themes: &IndexMap<String, Colors>,
+    built: &mut Vec<Theme>,
+    seen: &mut Vec<String>,
+) -> Theme {
     if let Some(theme) = built.iter().find(|t| t.name == name) {
         return theme.clone();
     }
-    let options = themes.get(name).and_then(Value::as_table);
+    let options = themes.get(name);
     let parent = options
         .and_then(|o| o.get("extends"))
-        .and_then(Value::as_str)
-        .filter(|p| !seen.iter().any(|s| s == p) && *p != name)
-        .unwrap_or(BUILTIN_THEMES[0]);
+        .filter(|p| !seen.contains(p) && *p != name)
+        .map_or(BUILTIN_THEMES[0], String::as_str);
     seen.push(name.to_string());
     let base = build_one(parent, themes, built, seen);
 
     let mut theme = base.clone();
     theme.name = name.to_string();
-    if let Some(options) = options {
-        for key in options.keys() {
-            if let Some(color) = resolve(options, &base, key, &mut Vec::new()) {
-                theme.set(key, color);
-            }
+    for key in options.into_iter().flat_map(|o| o.keys()) {
+        if let Some(color) = resolve(options.unwrap(), &base, key, &mut Vec::new()) {
+            theme.set(key, color);
         }
     }
     built.push(theme.clone());
@@ -114,17 +145,17 @@ fn build_one(name: &str, themes: &Table, built: &mut Vec<Theme>, seen: &mut Vec<
 
 /// The colour `key` gets in a theme with these `options` over `base`
 fn resolve(
-    options: &Table,
+    options: &Colors,
     base: &Theme,
     key: &str,
     seen: &mut Vec<String>,
 ) -> Option<ratatui::style::Color> {
-    let value = options.get(key).and_then(Value::as_str)?;
+    let value = options.get(key)?;
     if let Some(color) = crate::theme::parse_hex(value) {
         return Some(color);
     }
     seen.push(key.to_string());
-    let defined_here = options.contains_key(value) && !seen.iter().any(|s| s == value);
+    let defined_here = options.contains_key(value) && !seen.contains(value);
     if defined_here {
         resolve(options, base, value, seen)
     } else {
@@ -134,73 +165,39 @@ fn resolve(
 
 /// If following `extends` from `name` comes back round, the theme whose
 /// `extends` closes the loop and the loop itself (`a → b → a`)
-fn extends_loop(table: &Table, name: &str) -> Option<(String, Vec<String>)> {
+fn extends_loop(themes: &IndexMap<String, Colors>, name: &str) -> Option<(String, Vec<String>)> {
     let mut chain = vec![name.to_string()];
     let mut current = name.to_string();
-    while let Some(parent) = extends(table, &current) {
-        if let Some(start) = chain.iter().position(|c| *c == parent) {
+    while let Some(parent) = themes.get(&current).and_then(|t| t.get("extends")) {
+        if let Some(start) = chain.iter().position(|c| c == parent) {
             let mut cycle = chain[start..].to_vec();
-            cycle.push(parent);
+            cycle.push(parent.clone());
             return Some((current, cycle));
         }
         chain.push(parent.clone());
-        current = parent;
+        current = parent.clone();
     }
     None
 }
 
 /// If following colour names from `key` within one theme comes back round,
 /// the colour that closes the loop and the loop itself
-fn color_loop(colors: &Table, key: &str) -> Option<(String, Vec<String>)> {
+fn color_loop(colors: &Colors, key: &str) -> Option<(String, Vec<String>)> {
     let mut chain = vec![key.to_string()];
     let mut current = key.to_string();
     loop {
-        let value = colors.get(&current).and_then(Value::as_str)?;
+        let value = colors.get(&current)?;
         if value == "extends" || !colors.contains_key(value) {
             return None;
         }
         if let Some(start) = chain.iter().position(|c| c == value) {
             let mut cycle = chain[start..].to_vec();
-            cycle.push(value.to_string());
+            cycle.push(value.clone());
             return Some((current, cycle));
         }
-        chain.push(value.to_string());
-        current = value.to_string();
+        chain.push(value.clone());
+        current = value.clone();
     }
-}
-
-fn section(table: &Table) -> &Table {
-    super::section(table, "themes")
-}
-
-static EMPTY: std::sync::LazyLock<Table> = std::sync::LazyLock::new(Table::new);
-
-/// A user theme's settings
-fn colors<'a>(table: &'a Table, name: &str) -> &'a Table {
-    section(table)
-        .get(name)
-        .and_then(Value::as_table)
-        .unwrap_or(&EMPTY)
-}
-
-fn extends(table: &Table, name: &str) -> Option<String> {
-    colors(table, name)
-        .get("extends")
-        .and_then(Value::as_str)
-        .map(String::from)
-}
-
-fn remove(table: &mut Table, name: &str, key: &str) {
-    if let Some(Value::Table(theme)) = table.get_mut("themes").and_then(|t| t.get_mut(name)) {
-        theme.remove(key);
-    }
-}
-
-fn path(parts: &[&str]) -> Vec<String> {
-    std::iter::once("themes")
-        .chain(parts.iter().copied())
-        .map(String::from)
-        .collect()
 }
 
 #[cfg(test)]
@@ -211,7 +208,7 @@ mod tests {
 
     fn themes(text: &str) -> (Vec<Theme>, Vec<String>) {
         let (config, problems) = load_str(text, None);
-        (config.themes(), problems.messages)
+        (build(&config.themes), problems.messages)
     }
 
     fn named<'a>(themes: &'a [Theme], name: &str) -> &'a Theme {
@@ -326,7 +323,7 @@ mod tests {
 
     #[test]
     fn build_never_loops_on_an_unchecked_table() {
-        let table: Table = toml::from_str(
+        let table: IndexMap<String, Colors> = toml::from_str(
             "[a]\nextends = \"b\"\n[b]\nextends = \"a\"\n[c]\nprimary = \"secondary\"\nsecondary = \"primary\"\n",
         )
         .unwrap();
@@ -341,9 +338,9 @@ mod tests {
             None,
         );
         assert!(problems.is_empty());
-        assert_eq!(config.theme(), "mine");
+        assert_eq!(config.theme, "mine");
         let (config, problems) = load_str("theme = \"dooit-nymf\"\n", None);
-        assert_eq!(config.theme(), "dooit-nord");
+        assert_eq!(config.theme, "dooit-nord");
         assert_eq!(
             problems.messages,
             ["theme (line 1): unknown value 'dooit-nymf', did you mean 'dooit-nymph'?"]
@@ -351,7 +348,7 @@ mod tests {
     }
 
     #[test]
-    fn bad_colours_suggest_the_closest_name() {
+    fn bad_colours_are_reported() {
         let (_, problems) = themes(
             "[themes.mine]\nprimary = \"cyna\"\nred = \"#12345\"\nblue = 3\n\
              [todo.effort]\ncolor = \"yelow\"\n",
@@ -359,11 +356,13 @@ mod tests {
         assert_eq!(
             problems,
             [
-                "themes.mine.primary (line 2): unknown color 'cyna', did you mean 'cyan'?",
+                "themes.mine.primary (line 2): expected a theme color name or a color like \
+                 '#88C0D0', got 'cyna'",
                 "themes.mine.red (line 3): expected a theme color name or a color like \
                  '#88C0D0', got '#12345'",
-                "themes.mine.blue (line 4): expected a color like '#88C0D0', got 3",
-                "todo.effort.color (line 6): unknown color 'yelow', did you mean 'yellow'?",
+                "themes.mine.blue (line 4): invalid type: integer `3`, expected a string",
+                "todo.effort.color (line 6): expected a theme color name or a color like \
+                 '#88C0D0', got 'yelow'",
             ]
         );
     }

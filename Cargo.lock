@@ -493,6 +493,7 @@ dependencies = [
  "chrono",
  "clap",
  "dirs",
+ "indexmap",
  "insta",
  "jiff",
  "libc",
@@ -500,6 +501,9 @@ dependencies = [
  "parse_datetime",
  "ratatui",
  "rusqlite",
+ "serde",
+ "serde_path_to_error",
+ "strum",
  "tempfile",
  "toml",
  "unicode-width",
@@ -738,6 +742,8 @@ checksum = "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78"
 dependencies = [
  "equivalent",
  "hashbrown",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -1682,6 +1688,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "serde_path_to_error"
+version = "0.1.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "10a9ff822e371bb5403e391ecd83e182e0e77ba7f6fe0160b795797109d1b457"
+dependencies = [
+ "itoa",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]

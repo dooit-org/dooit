@@ -12,8 +12,8 @@ mod options;
 
 pub use description::{Counts, percent};
 pub use options::{
-    Children, DescriptionFormat, DueFormat, Formats, IconFormat, PerStatus, StyledText, Today,
-    UrgencyFormat,
+    Children, DescriptionFormat, DueFormat, Formats, IconFormat, PerStatus, StyledText,
+    TodoFormats, UrgencyFormat, WorkspaceFormats,
 };
 
 use std::cell::RefCell;
@@ -22,15 +22,32 @@ use std::collections::HashMap;
 use chrono::{Datelike, NaiveDateTime, TimeDelta, Timelike};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
+use serde::Deserialize;
+use strum::{EnumIter, EnumString, IntoStaticStr, VariantNames};
 
 use crate::app::App;
+use crate::config::values::style;
 use crate::lua::drawing;
 use crate::markup::{Markup, TextStyle};
 use crate::store::{Id, Status, Store, Todo, Workspace};
 use crate::theme::Theme;
 
 /// A column of the todo pane, as named in `[layout] todos`
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    Deserialize,
+    EnumIter,
+    EnumString,
+    IntoStaticStr,
+    VariantNames,
+)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum TodoColumn {
     Status,
     Description,
@@ -41,38 +58,10 @@ pub enum TodoColumn {
 }
 
 impl TodoColumn {
-    pub const ALL: [TodoColumn; 6] = [
-        TodoColumn::Status,
-        TodoColumn::Description,
-        TodoColumn::Due,
-        TodoColumn::Urgency,
-        TodoColumn::Effort,
-        TodoColumn::Recurrence,
-    ];
-
     pub fn name(self) -> &'static str {
-        match self {
-            TodoColumn::Status => "status",
-            TodoColumn::Description => "description",
-            TodoColumn::Due => "due",
-            TodoColumn::Urgency => "urgency",
-            TodoColumn::Effort => "effort",
-            TodoColumn::Recurrence => "recurrence",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|c| c.name() == name)
+        self.into()
     }
 }
-
-/// The Python default `[layout] todos`
-pub const DEFAULT_TODO_LAYOUT: [TodoColumn; 4] = [
-    TodoColumn::Status,
-    TodoColumn::Description,
-    TodoColumn::Due,
-    TodoColumn::Urgency,
-];
 
 /// Formats cells with the column settings and theme in effect
 ///
@@ -153,27 +142,28 @@ impl Formatter<'_> {
         let formats = self.formats;
         match column {
             TodoColumn::Status => styled(match todo.status(self.now) {
-                Status::Pending => &formats.status.pending,
-                Status::Completed => &formats.status.completed,
-                Status::Overdue => &formats.status.overdue,
+                Status::Pending => &formats.todo.status.pending,
+                Status::Completed => &formats.todo.status.completed,
+                Status::Overdue => &formats.todo.status.overdue,
             }),
             TodoColumn::Description => {
                 formats
-                    .todo_description
+                    .todo
+                    .description
                     .render(&todo.description, todo.is_completed(), || {
                         let children = self.store.child_todos(todo.id);
                         self.counts(&children, 0)
                     })
             }
             TodoColumn::Due => self.due(todo),
-            TodoColumn::Urgency => urgency(&formats.urgency, todo.urgency),
-            TodoColumn::Effort if todo.effort == 0 && !formats.effort.show_zero => {
+            TodoColumn::Urgency => urgency(&formats.todo.urgency, todo.urgency),
+            TodoColumn::Effort if todo.effort == 0 && !formats.todo.effort.show_zero => {
                 Markup::default()
             }
-            TodoColumn::Effort => with_icon(&formats.effort, todo.effort.to_string()),
+            TodoColumn::Effort => with_icon(&formats.todo.effort, todo.effort.to_string()),
             TodoColumn::Recurrence => todo
                 .recurrence
-                .map(|r| with_icon(&formats.recurrence, recurrence_string(r)))
+                .map(|r| with_icon(&formats.todo.recurrence, recurrence_string(r)))
                 .unwrap_or_default(),
         }
     }
@@ -195,7 +185,8 @@ impl Formatter<'_> {
             return markup.line(self.theme);
         }
         self.formats
-            .workspace_description
+            .workspace
+            .description
             .render(&workspace.description, false, || {
                 let todos = self.store.workspace_todos(workspace.id);
                 let workspaces = self.store.child_workspaces(workspace.id).len();
@@ -221,8 +212,8 @@ impl Formatter<'_> {
         let Some(due) = todo.due else {
             return Markup::default();
         };
-        let format = &self.formats.due;
-        let mut style = format.style.clone();
+        let format = &self.formats.todo.due;
+        let mut style = style(&format.color, &format.bg, format.bold);
         let mut text = if format.casual {
             casual_date(due, self.now)
         } else {
@@ -231,7 +222,7 @@ impl Formatter<'_> {
         if let Some(today) = &format.today
             && due.date() == self.now.date()
         {
-            style = style.patch(&today.style);
+            style = style.patch(&today.style());
             if let Some(replacement) = &today.text {
                 text = replacement.clone();
             }
@@ -253,7 +244,7 @@ impl Formatter<'_> {
 
 fn styled(text: &StyledText) -> Markup {
     let mut markup = Markup::default();
-    markup.push(text.text.clone(), text.style.clone());
+    markup.push(text.text.clone().unwrap_or_default(), text.style());
     markup
 }
 
@@ -282,11 +273,12 @@ pub fn strftime(value: NaiveDateTime, pattern: &str) -> String {
 /// An icon before the value: the style covers both, or the icon only
 fn with_icon(format: &IconFormat, value: String) -> Markup {
     let mut markup = Markup::default();
+    let style = style(&format.color, &format.bg, format.bold);
     if format.style_icon_only {
-        markup.push(format.icon.clone(), format.style.clone());
+        markup.push(format.icon.clone(), style);
         markup.push(value, TextStyle::default());
     } else {
-        markup.push(format!("{}{value}", format.icon), format.style.clone());
+        markup.push(format!("{}{value}", format.icon), style);
     }
     markup
 }
@@ -296,9 +288,8 @@ fn urgency(format: &UrgencyFormat, urgency: i64) -> Markup {
         return Markup::default();
     }
     let index = urgency.clamp(1, 4) as usize - 1;
-    let style = format
-        .style
-        .patch(&TextStyle::fg(format.colors[index].clone()));
+    let style =
+        style(&None, &format.bg, format.bold).patch(&TextStyle::fg(&format.colors[index].0));
     let mut markup = Markup::default();
     markup.push(format.icons[index].clone(), style);
     markup
@@ -537,15 +528,16 @@ mod tests {
 
     const NONE: Modifier = Modifier::empty();
 
+    /// The column settings with this TOML over the defaults
+    fn formats(toml: &str) -> Formats {
+        let (config, problems) = crate::config::load_str(toml, None);
+        assert!(problems.is_empty(), "{:?}", problems.messages);
+        config.formats()
+    }
+
     #[test]
     fn casual_dates_drop_the_year_when_its_this_year() {
-        let formats = Formats {
-            due: DueFormat {
-                casual: true,
-                ..Formats::default().due
-            },
-            ..Formats::default()
-        };
+        let formats = formats("[todo.due]\ncasual = true");
         let mut t = todo();
         let cell = |t: &Todo| text(&cell_with(&formats, t, TodoColumn::Due));
         t.due = Some(at("2026-12-27 00:00:00"));
@@ -558,25 +550,12 @@ mod tests {
 
     #[test]
     fn date_and_time_formats_are_strftime() {
-        let formats = Formats {
-            due: DueFormat {
-                date_format: "%d/%m".into(),
-                time_format: "@%H".into(),
-                ..Formats::default().due
-            },
-            ..Formats::default()
-        };
+        let mut formats = formats("[todo.due]\ndate_format = '%d/%m'\ntime_format = '@%H'");
         let mut t = todo();
         t.due = Some(at("2027-01-02 14:05:00"));
         assert_eq!(text(&cell_with(&formats, &t, TodoColumn::Due)), "02/01 @14");
         // an empty time format never shows the time
-        let formats = Formats {
-            due: DueFormat {
-                time_format: String::new(),
-                ..formats.due
-            },
-            ..formats
-        };
+        formats.todo.due.time_format.0.clear();
         assert_eq!(text(&cell_with(&formats, &t, TodoColumn::Due)), "02/01");
         // a bad pattern shows as written rather than panicking
         assert_eq!(strftime(at("2027-01-02 14:05:00"), "%Q"), "%Q");
@@ -585,41 +564,29 @@ mod tests {
     #[test]
     fn today_replaces_the_date_and_styles_over_the_due_style() {
         let theme = Theme::nord();
-        let formats = Formats {
-            due: DueFormat {
-                style: TextStyle::fg("blue").with(Modifier::ITALIC),
-                today: Some(Today {
-                    text: Some("Today".into()),
-                    style: TextStyle::from_settings(Some("red"), None, Some(true)),
-                }),
-                ..Formats::default().due
-            },
-            ..Formats::default()
-        };
+        let formats = formats(
+            "[todo.due]\ncolor = 'blue'\ntoday = { text = 'Today', color = 'red', bold = true }",
+        );
         let mut t = todo();
         t.due = Some(at("2026-12-25 18:00:00"));
         assert_eq!(
             spans(&cell_with(&formats, &t, TodoColumn::Due)),
-            [span(
-                "Today (18:00)",
-                Some(theme.red),
-                Modifier::ITALIC | Modifier::BOLD
-            )]
+            [span("Today (18:00)", Some(theme.red), Modifier::BOLD)]
         );
         t.due = Some(at("2026-12-26 00:00:00"));
         assert_eq!(
             spans(&cell_with(&formats, &t, TodoColumn::Due)),
-            [span("2026-12-26", Some(theme.blue), Modifier::ITALIC)]
+            [span("2026-12-26", Some(theme.blue), NONE)]
         );
     }
 
     #[test]
     fn due_icons_follow_the_status() {
         let theme = Theme::nord();
-        let mut formats = Formats::default();
-        formats.due.icons.pending.text = "P ".into();
-        formats.due.icons.completed.text = "C ".into();
-        formats.due.icons.overdue.text = "O ".into();
+        let formats = formats(
+            "[todo.due.icons]\npending = { text = 'P ' }\ncompleted = { text = 'C ' }\n\
+             overdue = { text = 'O ' }",
+        );
         let mut t = todo();
         let cell = |t: &Todo| spans(&cell_with(&formats, t, TodoColumn::Due));
 
@@ -642,14 +609,11 @@ mod tests {
     #[test]
     fn status_and_urgency_take_their_settings() {
         let theme = Theme::nord();
-        let mut formats = Formats::default();
-        formats.status.pending = StyledText {
-            text: "[ ]".into(),
-            style: TextStyle::from_settings(Some("blue"), None, Some(false)),
-        };
-        formats.urgency.icons[1] = "  U2".into();
-        formats.urgency.colors[1] = "purple".into();
-        formats.urgency.style = TextStyle::from_settings(None, Some("background2"), None);
+        let formats = formats(
+            "[todo.status]\npending = { text = '[ ]', color = 'blue', bold = false }\n\
+             [todo.urgency]\nicons = ['!1', '  U2', '!3', '!4']\n\
+             colors = ['green', 'purple', 'orange', 'red']\nbg = 'background2'\nbold = false",
+        );
         let mut t = todo();
         t.urgency = 2;
         // literal brackets: status text isn't markup
@@ -665,33 +629,29 @@ mod tests {
     #[test]
     fn effort_icon_styles_all_or_just_the_icon() {
         let theme = Theme::nord();
-        let mut formats = Formats::default();
-        formats.effort.icon = "E ".into();
-        formats.effort.style = TextStyle::fg("orange");
+        let mut formats = formats("[todo.effort]\nicon = 'E '\ncolor = 'orange'");
         let mut t = todo();
         t.effort = 3;
         assert_eq!(
             spans(&cell_with(&formats, &t, TodoColumn::Effort)),
             [span("E 3", Some(theme.orange), NONE)]
         );
-        formats.effort.style_icon_only = true;
+        formats.todo.effort.style_icon_only = true;
         assert_eq!(
             spans(&cell_with(&formats, &t, TodoColumn::Effort)),
             [span("E ", Some(theme.orange), NONE), span("3", None, NONE)]
         );
         t.effort = 0;
         assert_eq!(text(&cell_with(&formats, &t, TodoColumn::Effort)), "E 0");
-        formats.effort.show_zero = false;
+        formats.todo.effort.show_zero = false;
         assert_eq!(text(&cell_with(&formats, &t, TodoColumn::Effort)), "");
     }
 
     #[test]
     fn recurrence_icon_styles_all_or_just_the_icon() {
         let theme = Theme::nord();
-        let mut formats = Formats::default();
-        formats.recurrence.icon = "R ".into();
-        formats.recurrence.style = TextStyle::fg("primary");
-        formats.recurrence.style_icon_only = true;
+        let formats =
+            formats("[todo.recurrence]\nicon = 'R '\ncolor = 'primary'\nstyle_icon_only = true");
         let mut t = todo();
         assert_eq!(text(&cell_with(&formats, &t, TodoColumn::Recurrence)), "");
         t.recurrence = Some(TimeDelta::days(3));
@@ -717,13 +677,12 @@ mod tests {
             todo.pending = !done;
             store.save_todo(todo).unwrap();
         }
-        let mut formats = Formats::default();
-        formats.todo_description.format_with_children = Some(Markup::parse(
-            "{description} {done}/{total} {remaining} {percent}%",
-        ));
-        formats.workspace_description.format_with_children = Some(Markup::parse(
-            "{description} [primary]({workspaces}, {total})[/]",
-        ));
+        let formats = formats(
+            "[todo.description]\n\
+             format_with_children = '{description} {done}/{total} {remaining} {percent}%'\n\
+             [workspace.description]\n\
+             format_with_children = '{description} [primary]({workspaces}, {total})[/]'",
+        );
         let theme = Theme::nord();
         let f = formatter(&theme, &formats, &store);
 
@@ -747,8 +706,7 @@ mod tests {
 
     #[test]
     fn colours_follow_the_theme_in_use() {
-        let mut formats = Formats::default();
-        formats.todo_description.highlight_tags = Some("primary".into());
+        let formats = formats("[todo.description]\nhighlight_tags = 'primary'");
         let store = Store::open_in_memory().unwrap();
         let mut t = todo();
         t.description = "@x".into();
@@ -765,9 +723,9 @@ mod tests {
 
     #[test]
     fn column_names_round_trip() {
-        for column in TodoColumn::ALL {
-            assert_eq!(TodoColumn::from_name(column.name()), Some(column));
+        for column in <TodoColumn as strum::IntoEnumIterator>::iter() {
+            assert_eq!(column.name().parse().ok(), Some(column));
         }
-        assert_eq!(TodoColumn::from_name("colour"), None);
+        assert_eq!("colour".parse::<TodoColumn>().ok(), None);
     }
 }

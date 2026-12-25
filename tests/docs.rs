@@ -12,15 +12,17 @@ mod common;
 use std::path::Path;
 
 use common::{app, render};
-use dooit::app::{ACTIONS, App, BarOverlay};
+use dooit::app::{ACTIONS, App, BarOverlay, Mode};
 use dooit::appearance::BorderKind;
-use dooit::config::schema::{self, BAR_COMMON, BAR_WIDGETS, MODES, POWERLINE_GLYPH_NAMES};
+use dooit::bar::Glyph;
 use dooit::config::{self, keys::UNBIND};
 use dooit::dashboard::{Align, PLACEHOLDERS};
+use dooit::format::{Children, TodoColumn};
 use dooit::lua::{self, EVENTS, FORMATTERS, LuaSource};
 use dooit::notify::Level;
 use dooit::store::{Store, TodoParent};
 use dooit::theme::{BUILTIN_THEMES, COLOR_NAMES};
+use strum::VariantNames;
 
 const TOML_PAGE: &str = "site/docs/configuration/toml.md";
 const LUA_PAGE: &str = "site/docs/configuration/lua.md";
@@ -51,46 +53,70 @@ fn assert_names(page: &str, file: &str, words: impl IntoIterator<Item = impl AsR
     assert!(missing.is_empty(), "{file} doesn't mention {missing:?}");
 }
 
+/// The starter file (`dooit config init`) uncommented: it shows every
+/// setting (a config test makes sure)
+fn starter_file() -> toml::Table {
+    let text: Vec<&str> = config::TEMPLATE_TOML
+        .lines()
+        .map(|l| l.strip_prefix("# ").unwrap_or(l))
+        .collect();
+    toml::from_str(&text.join("\n")).unwrap()
+}
+
+/// What a styled entry (`pending = { text = "o", color = "red" }`) is made
+/// of; its parts are explained once rather than for every entry
+const ENTRY_PARTS: &[&str] = &["text", "label", "color", "bg", "bold"];
+
+/// Checks every setting in `table`, at `path`, is in the page under its
+/// section's header
+fn assert_documented(toml: &str, table: &toml::Table, path: &[&str]) {
+    for (name, value) in table {
+        let mut inner = path.to_vec();
+        inner.push(name);
+        match value.as_table() {
+            Some(entry) if entry.keys().all(|k| ENTRY_PARTS.contains(&k.as_str())) => {
+                assert_names(toml, TOML_PAGE, entry.keys().chain([name]));
+            }
+            Some(table) => {
+                assert_documented(toml, table, &inner);
+                continue;
+            }
+            None => assert_names(toml, TOML_PAGE, [name]),
+        }
+        if !path.is_empty() {
+            let header = format!("[{}]", path.join("."));
+            assert!(toml.contains(&header), "{TOML_PAGE} has no {header}");
+        }
+    }
+}
+
 #[test]
 fn every_setting_is_documented() {
     let toml = page(TOML_PAGE);
-    for setting in schema::settings() {
-        let path = &setting.path;
-        let (name, parents) = path.split_last().unwrap();
-        // sections with their own rules, checked below
-        if parents.is_empty() && ["themes", "keys", "bar"].contains(name) {
-            let header = format!("[{name}");
-            assert!(toml.contains(&header), "{TOML_PAGE} has no {header}");
-            continue;
-        }
-        // the section header the setting is under: a styled entry's parts
-        // are under their entry's section
-        let section = if setting.in_entry {
-            &parents[..parents.len() - 1]
-        } else {
-            parents
-        };
-        if !section.is_empty() {
-            let header = format!("[{}]", section.join("."));
-            assert!(toml.contains(&header), "{TOML_PAGE} has no {header}");
-        }
-        if setting.in_entry {
-            assert_names(&toml, TOML_PAGE, [parents.last().unwrap()]);
-        }
-        assert_names(&toml, TOML_PAGE, [name]);
+    let mut starter = starter_file();
+    // sections with their own rules, checked below
+    let mut own_rules = Vec::new();
+    for name in ["themes", "keys", "bar"] {
+        let header = format!("[{name}");
+        assert!(toml.contains(&header), "{TOML_PAGE} has no {header}");
+        own_rules.push(starter.remove(name).unwrap());
     }
+    assert_documented(&toml, &starter, &[]);
 
     // [[bar]]: every type and its settings
     assert!(toml.contains("[[bar]]"));
-    for (kind, fields) in BAR_WIDGETS {
+    for kind in dooit::bar::widget_types() {
         let entry = format!("type = \"{kind}\"");
         assert!(toml.contains(&entry), "{TOML_PAGE} has no {entry} example");
-        assert_names(&toml, TOML_PAGE, fields.iter().map(|(f, _)| *f));
     }
-    assert_names(&toml, TOML_PAGE, BAR_COMMON);
-    assert_names(&toml, TOML_PAGE, MODES);
+    for entry in own_rules[2].as_array().unwrap() {
+        let entry = entry.as_table().unwrap();
+        assert_names(&toml, TOML_PAGE, entry.keys());
+    }
+    let modes = Mode::VARIANTS.iter().map(|m| m.to_lowercase());
+    assert_names(&toml, TOML_PAGE, modes);
     assert_names(&toml, TOML_PAGE, ["label"]);
-    assert_names(&toml, TOML_PAGE, POWERLINE_GLYPH_NAMES);
+    assert_names(&toml, TOML_PAGE, Glyph::VARIANTS);
 
     // [keys] and [themes]
     assert_names(&toml, TOML_PAGE, ["action", "args", "help", "group", "run"]);
@@ -100,10 +126,11 @@ fn every_setting_is_documented() {
     assert_names(&toml, TOML_PAGE, BUILTIN_THEMES);
 
     // the values settings take
-    assert_names(&toml, TOML_PAGE, BorderKind::NAMES);
-    assert_names(&toml, TOML_PAGE, Align::NAMES);
-    assert_names(&toml, TOML_PAGE, schema::WORKSPACE_CHILDREN);
-    assert_names(&toml, TOML_PAGE, schema::TODO_COLUMNS);
+    assert_names(&toml, TOML_PAGE, BorderKind::VARIANTS);
+    assert_names(&toml, TOML_PAGE, ["heavy", "hidden"]);
+    assert_names(&toml, TOML_PAGE, Align::VARIANTS);
+    assert_names(&toml, TOML_PAGE, Children::VARIANTS);
+    assert_names(&toml, TOML_PAGE, TodoColumn::VARIANTS);
     assert_names(&toml, TOML_PAGE, PLACEHOLDERS.map(|p| format!("{{{p}}}")));
     assert_names(
         &toml,

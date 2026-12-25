@@ -148,7 +148,7 @@ glyph = "right_ice"
 #[test]
 fn every_powerline_glyph() {
     let mut toml = String::new();
-    for (name, _) in dooit::bar::POWERLINE_GLYPHS {
+    for name in <dooit::bar::Glyph as strum::VariantNames>::VARIANTS {
         toml.push_str(&format!(
             "[[bar]]\ntype = \"powerline\"\nglyph = \"{name}\"\n"
         ));

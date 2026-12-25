@@ -18,7 +18,7 @@ mod structure;
 
 pub use copy::{TodoCopy, WorkspaceCopy};
 pub use lives::Life;
-pub use sort::{SortKey, TODO_SORT_KEYS, WORKSPACE_SORT_KEYS};
+pub use sort::{SortKey, WORKSPACE_SORT_KEYS};
 pub use status::FieldChange;
 pub use structure::Removed;
 
@@ -49,7 +49,8 @@ pub struct Todo {
 }
 
 /// What a todo's status column shows
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::VariantNames)]
+#[strum(serialize_all = "lowercase")]
 pub enum Status {
     Pending,
     Completed,
@@ -58,11 +59,7 @@ pub enum Status {
 
 impl Status {
     pub fn name(self) -> &'static str {
-        match self {
-            Status::Pending => "pending",
-            Status::Completed => "completed",
-            Status::Overdue => "overdue",
-        }
+        self.into()
     }
 }
 

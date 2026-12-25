@@ -5,9 +5,14 @@
 
 use ratatui::symbols::border;
 use ratatui::widgets::BorderType;
+use serde::de::Error;
+use serde::{Deserialize, Deserializer};
+use strum::VariantNames;
 
-/// How a pane's border is drawn
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// How a pane's border is drawn; `heavy` is `thick` and `hidden` is `none`
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, VariantNames)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum BorderKind {
     /// `┌─┐`
     Plain,
@@ -16,7 +21,7 @@ pub enum BorderKind {
     /// `╔═╗`
     Double,
     /// `┏━┓`, the default (Textual's "heavy")
-    #[default]
+    #[serde(alias = "heavy")]
     Thick,
     /// `┏╍┓`, Textual's "dashed"
     Dashed,
@@ -28,41 +33,11 @@ pub enum BorderKind {
     Blank,
     /// No border at all: the pane's content takes its space, and there's no
     /// title (Textual's "none" and "hidden")
+    #[serde(alias = "hidden")]
     None,
 }
 
 impl BorderKind {
-    /// Every name `border`/`focused_border` take; `heavy` is `thick` and
-    /// `hidden` is `none`
-    pub const NAMES: [&str; 11] = [
-        "plain",
-        "rounded",
-        "double",
-        "thick",
-        "heavy",
-        "dashed",
-        "quadrant_inside",
-        "quadrant_outside",
-        "blank",
-        "hidden",
-        "none",
-    ];
-
-    pub fn from_name(name: &str) -> Option<BorderKind> {
-        Some(match name {
-            "plain" => BorderKind::Plain,
-            "rounded" => BorderKind::Rounded,
-            "double" => BorderKind::Double,
-            "thick" | "heavy" => BorderKind::Thick,
-            "dashed" => BorderKind::Dashed,
-            "quadrant_inside" => BorderKind::QuadrantInside,
-            "quadrant_outside" => BorderKind::QuadrantOutside,
-            "blank" => BorderKind::Blank,
-            "none" | "hidden" => BorderKind::None,
-            _ => return None,
-        })
-    }
-
     /// The characters to draw it with; `None` for no border
     pub fn set(self) -> Option<border::Set<'static>> {
         let kind = match self {
@@ -81,10 +56,12 @@ impl BorderKind {
 }
 
 /// The `[appearance]` settings
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Appearance {
     /// 1–100: how much of the unfocused tree pane shows over the background
     /// (100: no fading)
+    #[serde(deserialize_with = "opacity")]
     pub unfocused_opacity: u8,
     /// The border of unfocused panes and of the dashboard
     pub border: BorderKind,
@@ -92,13 +69,12 @@ pub struct Appearance {
     pub focused_border: BorderKind,
 }
 
-impl Default for Appearance {
-    fn default() -> Self {
-        Appearance {
-            unfocused_opacity: 100,
-            border: BorderKind::Thick,
-            focused_border: BorderKind::Thick,
-        }
+fn opacity<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
+    match u8::deserialize(deserializer)? {
+        n @ 1..=100 => Ok(n),
+        n => Err(D::Error::custom(format!(
+            "expected a number from 1 to 100, got {n}"
+        ))),
     }
 }
 
@@ -127,16 +103,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_name_has_a_kind() {
-        for name in BorderKind::NAMES {
-            assert!(BorderKind::from_name(name).is_some(), "{name}");
-        }
-        assert_eq!(BorderKind::from_name("heavy"), Some(BorderKind::Thick));
-        assert_eq!(BorderKind::from_name("round"), None);
+    fn borders_draw_with_their_characters() {
         assert_eq!(BorderKind::Thick.set().unwrap().top_left, "┏");
         assert_eq!(BorderKind::Dashed.set().unwrap().horizontal_top, "╍");
         assert_eq!(BorderKind::Blank.set().unwrap().top_left, " ");
-        assert_eq!(BorderKind::from_name("hidden"), Some(BorderKind::None));
         assert!(BorderKind::None.set().is_none());
     }
 
@@ -144,10 +114,10 @@ mod tests {
     fn only_the_unfocused_pane_fades() {
         let appearance = Appearance {
             unfocused_opacity: 60,
-            ..Appearance::default()
+            ..crate::config::defaults().appearance
         };
         assert_eq!(appearance.opacity(true), 1.0);
         assert_eq!(appearance.opacity(false), 0.6);
-        assert_eq!(Appearance::default().opacity(false), 1.0);
+        assert_eq!(crate::config::defaults().appearance.opacity(false), 1.0);
     }
 }

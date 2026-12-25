@@ -10,7 +10,6 @@
 
 use super::{Config, Problems, bar, keys};
 use crate::app::App;
-use crate::bar::default_bar;
 use crate::keys::KeyMap;
 use crate::lua::{self, LuaSource};
 
@@ -38,11 +37,11 @@ pub fn apply_with_lua(
 /// The sections that name nothing Lua defines
 pub fn apply_settings(app: &mut App, config: &Config) {
     apply_themes(app, config);
-    app.settings = config.settings();
+    app.settings = config.general.clone();
     app.todo_layout = config.todo_layout();
     app.formats = config.formats();
-    app.dashboard = config.dashboard();
-    app.appearance = config.appearance();
+    app.dashboard = config.dashboard.clone();
+    app.appearance = config.appearance;
 }
 
 /// `[keys]` and `[[bar]]`, after `config.lua` has run
@@ -56,12 +55,11 @@ pub fn apply_bindings(app: &mut App, config: &Config, problems: &mut Problems) {
 /// theirs only where `[keys]` left room.
 pub fn apply_bar(app: &mut App, config: &Config, problems: &mut Problems) {
     let lua_widgets = app.lua.as_ref().map(|s| s.widgets()).unwrap_or_default();
-    let (widgets, ticker_keys) = bar::build(&config.bar_entries(), &lua_widgets, problems);
-    app.bar = if widgets.is_empty() {
-        default_bar()
-    } else {
-        widgets
-    };
+    let (mut widgets, mut ticker_keys) = bar::build(&config.bar, &lua_widgets, problems);
+    if widgets.is_empty() {
+        (widgets, ticker_keys) = bar::build(&super::defaults().bar, &[], problems);
+    }
+    app.bar = widgets;
     bar::bind_ticker_keys(&mut app.keys, &ticker_keys, problems);
 }
 
@@ -69,8 +67,8 @@ pub fn apply_bar(app: &mut App, config: &Config, problems: &mut Problems) {
 /// and the chosen one is shown. Before the keys, which check `set_theme`'s
 /// argument against these.
 pub fn apply_themes(app: &mut App, config: &Config) {
-    app.themes = config.themes();
-    let chosen = app.themes.iter().find(|t| t.name == config.theme());
+    app.themes = super::themes::build(&config.themes);
+    let chosen = app.themes.iter().find(|t| t.name == config.theme);
     // `theme` is checked at load, so it's always found
     app.theme = chosen.cloned().unwrap_or_default();
 }
@@ -82,6 +80,7 @@ pub fn apply_keys(app: &mut App, config: &Config, problems: &mut Problems) {
     let themes: Vec<&str> = app.themes.iter().map(|t| t.name.as_str()).collect();
     let lua_actions = app.lua_actions();
     let lua_actions: Vec<&str> = lua_actions.iter().map(String::as_str).collect();
-    keys::bind(&mut keymap, &config.keys, &themes, &lua_actions, problems);
+    let entries = config.keys.iter().chain(&config.user_keys);
+    keys::bind(&mut keymap, entries, &themes, &lua_actions, problems);
     app.keys = keymap;
 }

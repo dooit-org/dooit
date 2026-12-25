@@ -2,12 +2,14 @@
 
 use chrono::{NaiveDateTime, TimeDelta};
 use ratatui::text::Line;
+use strum::{EnumIter, EnumString, IntoStaticStr, VariantNames};
 
 /// How long a notification stays up (decision G)
 pub const NOTIFICATION_TIME: TimeDelta = TimeDelta::seconds(1);
 
 /// A notification's kind, which picks its colour
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, EnumIter, EnumString, IntoStaticStr, VariantNames)]
+#[strum(serialize_all = "lowercase")]
 pub enum Level {
     Info,
     Warning,
@@ -16,17 +18,7 @@ pub enum Level {
 
 impl Level {
     pub fn name(self) -> &'static str {
-        match self {
-            Level::Info => "info",
-            Level::Warning => "warning",
-            Level::Error => "error",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Option<Self> {
-        [Level::Info, Level::Warning, Level::Error]
-            .into_iter()
-            .find(|l| l.name() == name)
+        self.into()
     }
 }
 
@@ -76,8 +68,8 @@ mod tests {
     #[test]
     fn level_names_round_trip() {
         for level in [Level::Info, Level::Warning, Level::Error] {
-            assert_eq!(Level::from_name(level.name()), Some(level));
+            assert_eq!(level.name().parse().ok(), Some(level));
         }
-        assert_eq!(Level::from_name("fatal"), None);
+        assert_eq!("fatal".parse::<Level>().ok(), None);
     }
 }
