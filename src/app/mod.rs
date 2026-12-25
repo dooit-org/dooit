@@ -9,7 +9,7 @@ mod reload;
 mod search_sort;
 mod tree_actions;
 
-pub use actions::{ACTIONS, Action, Param, Values, action_help, find_action};
+pub use actions::{Action, action_help};
 pub use commands::{Commands, Job, RUN_ACTION};
 pub use help::{HelpGroup, HelpRow, HelpScreen};
 pub use lua::{LuaCall, MAX_ROUNDS};
@@ -423,70 +423,75 @@ impl App {
 
     /// Runs an action by name, as bound in the key map
     pub fn run_action(&mut self, name: &str, args: &[String]) -> Result<(), String> {
-        match name {
-            "quit" => self.should_quit = true,
-            "no_op" => {}
-            RUN_ACTION => match args.first() {
-                Some(command) => self.run_key_command(command),
-                None => return Err("run needs a command".into()),
-            },
-            "switch_focus" => self.switch_focus(),
-            "toggle_workspaces" => self.toggle_workspaces(),
-            "move_down" => self.with_focused_tree(|t, rows| t.move_down(rows)),
-            "move_up" => self.with_focused_tree(|t, rows| t.move_up(rows)),
-            "go_to_top" => self.with_focused_tree(|t, rows| t.go_to_top(rows)),
-            "go_to_bottom" => self.with_focused_tree(|t, rows| t.go_to_bottom(rows)),
-            "edit" => match args.first() {
-                Some(column) => self.start_edit(column),
-                None => return Err("edit needs a column name".into()),
-            },
-            "edit_description" => self.start_edit("description"),
-            "edit_due" => self.start_edit("due"),
-            "edit_recurrence" => self.start_edit("recurrence"),
-            "edit_effort" => self.start_edit("effort"),
-            "add_sibling" => self.add_sibling()?,
-            "add_child_node" => self.add_child()?,
-            "remove_node" => self.remove_node()?,
-            "shift_up" => self.shift(true)?,
-            "shift_down" => self.shift(false)?,
-            "toggle_expand" => self.toggle_expand()?,
-            "toggle_expand_parent" => self.toggle_expand_parent()?,
-            "toggle_complete" => self.toggle_complete()?,
-            "increase_urgency" => self.change_urgency(1)?,
-            "decrease_urgency" => self.change_urgency(-1)?,
-            "copy_description_to_clipboard" => self.copy_description()?,
-            "copy_model" => self.copy_model()?,
-            "paste_model_below" => self.paste_model(true)?,
-            "paste_model_above" => self.paste_model(false)?,
-            "start_search" => self.start_search()?,
-            "start_sort" => self.start_sort()?,
-            "show_help" => self.show_help(),
-            "ticker_resume" => {
+        let Ok(action) = name.parse::<Action>() else {
+            match args.first() {
+                Some(command) if name == RUN_ACTION => self.run_key_command(command),
+                None if name == RUN_ACTION => return Err("run needs a command".into()),
+                // run by `run_lua` once the key is handled
+                _ if self.is_lua_action(name) => self.lua_queue.push_back(LuaCall::Action {
+                    name: name.to_string(),
+                    args: args.to_vec(),
+                }),
+                _ => return Err(format!("Unknown action: {name}")),
+            }
+            return Ok(());
+        };
+        let arg = args.first().map(String::as_str);
+        match action {
+            Action::Quit => self.should_quit = true,
+            Action::NoOp => {}
+            Action::SwitchFocus => self.switch_focus(),
+            Action::ToggleWorkspaces => self.toggle_workspaces(),
+            Action::MoveDown => self.with_focused_tree(|t, rows| t.move_down(rows)),
+            Action::MoveUp => self.with_focused_tree(|t, rows| t.move_up(rows)),
+            Action::GoToTop => self.with_focused_tree(|t, rows| t.go_to_top(rows)),
+            Action::GoToBottom => self.with_focused_tree(|t, rows| t.go_to_bottom(rows)),
+            Action::Edit => self.start_edit(arg.ok_or("edit needs a column name")?),
+            Action::EditDescription => self.start_edit("description"),
+            Action::EditDue => self.start_edit("due"),
+            Action::EditRecurrence => self.start_edit("recurrence"),
+            Action::EditEffort => self.start_edit("effort"),
+            Action::AddSibling => self.add_sibling()?,
+            Action::AddChildNode => self.add_child()?,
+            Action::RemoveNode => self.remove_node()?,
+            Action::ShiftUp => self.shift(true)?,
+            Action::ShiftDown => self.shift(false)?,
+            Action::ToggleExpand => self.toggle_expand()?,
+            Action::ToggleExpandParent => self.toggle_expand_parent()?,
+            Action::ToggleComplete => self.toggle_complete()?,
+            Action::IncreaseUrgency => self.change_urgency(1)?,
+            Action::DecreaseUrgency => self.change_urgency(-1)?,
+            Action::CopyDescriptionToClipboard => self.copy_description()?,
+            Action::CopyModel => self.copy_model()?,
+            Action::PasteModelBelow => self.paste_model(true)?,
+            Action::PasteModelAbove => self.paste_model(false)?,
+            Action::StartSearch => self.start_search()?,
+            Action::StartSort => self.start_sort()?,
+            Action::ShowHelp => self.show_help(),
+            Action::TickerResume => {
                 let now = self.ticker_now();
                 self.ticker.resume(now);
             }
-            "ticker_stop" => {
+            Action::TickerStop => {
                 let now = self.ticker_now();
                 self.ticker.stop(now);
             }
-            "set_theme" => {
-                let name = args.first().map(String::as_str).unwrap_or_default();
-                if let Err(message) = self.set_theme(name) {
+            Action::SetTheme => {
+                if let Err(message) = self.set_theme(arg.unwrap_or_default()) {
                     self.notify(Level::Warning, message);
                 }
             }
-            "notify" => {
-                let message = args.first().cloned().unwrap_or_default();
-                let level = args.get(1).and_then(|l| l.parse().ok());
-                self.notify(level.unwrap_or(Level::Info), message);
+            Action::Notify => {
+                let level = args.get(1).map(|l| l.parse::<Level>());
+                let level = level.transpose().map_err(|_| {
+                    let levels = Level::VARIANTS.join(", ");
+                    format!("notify's level is one of {levels}")
+                })?;
+                self.notify(
+                    level.unwrap_or(Level::Info),
+                    arg.unwrap_or_default().to_string(),
+                );
             }
-            _ if find_action(name).is_some() => {}
-            // run by `run_lua` once the key is handled
-            _ if self.is_lua_action(name) => self.lua_queue.push_back(LuaCall::Action {
-                name: name.to_string(),
-                args: args.to_vec(),
-            }),
-            _ => return Err(format!("Unknown action: {name}")),
         }
         Ok(())
     }

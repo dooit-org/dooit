@@ -168,23 +168,6 @@ fn set_theme_with_an_unknown_name_warns_and_keeps_the_theme() {
     assert_eq!(buffer[(1, 5)].bg, app.theme.yellow);
 }
 
-#[test]
-fn a_key_for_an_unknown_theme_is_reported_at_startup() {
-    let (config, mut problems) = config::load_str(
-        "[keys]\n\"<ctrl+g>\" = { action = \"set_theme\", args = [\"dooit-gruvbx\"] }\n",
-        None,
-    );
-    let mut app = app(sample());
-    config::apply(&mut app, &config, &mut problems);
-    assert_eq!(
-        problems.messages,
-        [
-            "keys.<ctrl+g> (line 2): name of 'set_theme': unknown value 'dooit-gruvbx', \
-          did you mean 'dooit-gruvbox'?"
-        ]
-    );
-}
-
 /// Everything drawn under `theme`, on several screens
 fn screens(theme: &str) -> Vec<Buffer> {
     let odd = "[themes.odd]\n\

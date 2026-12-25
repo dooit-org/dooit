@@ -14,7 +14,7 @@ use super::events::EVENTS;
 use super::handles::{WorkspaceHandle, to_lua, workspace_handle};
 use super::values::{Arg, all_todos};
 use super::{Hooks, LuaAction, Timer, WidgetFunction, raise, styled, with_app, with_app_mut};
-use crate::app::{ACTIONS, Job, RUN_ACTION};
+use crate::app::{Action, Job, RUN_ACTION};
 use crate::bar::{LuaWidget, widget_types};
 use crate::config::keys::UNBIND;
 use crate::config::problems::unknown_message;
@@ -95,7 +95,7 @@ fn action(lua: &Lua, (name, func, help): (String, Function, Option<String>)) -> 
     if name.trim().is_empty() {
         return Err(raise(lua, "an action needs a name"));
     }
-    if ACTIONS.iter().any(|a| a.name == name) || name == RUN_ACTION || name == UNBIND {
+    if name.parse::<Action>().is_ok() || name == RUN_ACTION || name == UNBIND {
         let message = format!("'{name}' is a built-in action; pick another name");
         return Err(raise(lua, message));
     }

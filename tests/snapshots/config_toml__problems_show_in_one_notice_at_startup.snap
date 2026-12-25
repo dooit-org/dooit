@@ -1,6 +1,5 @@
 ---
 source: tests/config_toml.rs
-assertion_line: 54
 expression: text(&buffer)
 ---
 ┏━ Workspaces ━━━━━┓┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -15,9 +14,9 @@ expression: text(&buffer)
 ┃ ┃ • layout.todos[2] (line 5): unknown variant `descripton`, expected one of `status`,          ┃ ┃
 ┃ ┃   `description`, `due`, `urgency`, `effort`, `recurrence`                                    ┃ ┃
 ┃ ┃ • keys.D (line 7): unknown value 'remove_nod', did you mean 'remove_node'?                   ┃ ┃
-┃ ┃ • keys.E (line 8): column of 'edit': unknown value 'dew', did you mean 'due'?                ┃ ┃
 ┃ ┃                                                                                              ┃ ┃
 ┃ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Press any key to continue ━┛ ┃
+┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃

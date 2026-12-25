@@ -301,25 +301,19 @@ fn user_keys_replace_defaults_key_by_key() {
 
 #[test]
 fn a_rejected_binding_keeps_the_default() {
-    let (app, problems) = applied(
-        "[keys]\n\"j\" = \"move_dwn\"\n\"k\" = { action = \"quit\", args = [\"x\"] }\n\"i\" = { action = 5 }\n\"Q\" = \"nope\"\n",
-    );
+    let (app, problems) =
+        applied("[keys]\n\"j\" = \"move_dwn\"\n\"i\" = { action = 5 }\n\"Q\" = \"nope\"\n");
     let report = problems.join("\n");
-    assert_eq!(problems.len(), 4, "{report}");
+    assert_eq!(problems.len(), 3, "{report}");
     assert!(
         report.contains("keys.j (line 2): unknown value 'move_dwn', did you mean 'move_down'?"),
         "{report}"
     );
     assert!(
-        report.contains("keys.k (line 3): 'quit' takes no args, got 1"),
-        "{report}"
-    );
-    assert!(
-        report.contains("keys.i.action (line 4): invalid type: integer `5`, expected a string"),
+        report.contains("keys.i.action (line 3): invalid type: integer `5`, expected a string"),
         "{report}"
     );
     assert_eq!(binding(&app, "j").unwrap().action, "move_down");
-    assert_eq!(binding(&app, "k").unwrap().action, "move_up");
     assert_eq!(binding(&app, "i").unwrap().action, "edit_description");
     assert_eq!(binding(&app, "Q"), None);
 }
@@ -337,52 +331,32 @@ fn a_binding_needs_an_action_or_a_command() {
 }
 
 #[test]
-fn actions_take_their_arguments() {
-    let (app, problems) = applied(
-        "[keys]\n\"E\" = { action = \"edit\", args = [\"effort\"] }\n\"N\" = { action = \"notify\", args = [\"hi\", \"warning\"] }\n\"F\" = { action = \"edit\" }\n\"G\" = { action = \"edit\", args = [\"dew\"] }\n",
+fn actions_take_their_arguments_checked_when_the_key_runs() {
+    let (mut app, problems) = applied(
+        "[keys]\n\"E\" = { action = \"edit\", args = [\"effort\"] }\n\"N\" = { action = \"notify\", args = [\"hi\", \"warning\"] }\n\"F\" = { action = \"edit\" }\n",
     );
-    let report = problems.join("\n");
-    assert_eq!(problems.len(), 2, "{report}");
-    assert!(
-        report.contains("keys.F (line 4): 'edit' takes args = [column], got 0"),
-        "{report}"
-    );
-    assert!(
-        report.contains(
-            "keys.G (line 5): column of 'edit': unknown value 'dew', did you mean 'due'?"
-        ),
-        "{report}"
-    );
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(binding(&app, "E").unwrap().args, ["effort"]);
     assert_eq!(binding(&app, "N").unwrap().args, ["hi", "warning"]);
-    assert_eq!(binding(&app, "F"), None);
+    assert_eq!(
+        app.run_action("edit", &[]),
+        Err("edit needs a column name".into())
+    );
+    let level = ["hi".to_string(), "loud".to_string()];
+    assert_eq!(
+        app.run_action("notify", &level),
+        Err("notify's level is one of info, warning, error".into())
+    );
 }
 
 #[test]
 fn every_action_can_be_bound_by_name() {
-    use crate::app::Values;
-    for action in crate::app::ACTIONS {
-        let args: Vec<String> = action
-            .params
-            .iter()
-            .filter(|p| p.required)
-            .map(|p| {
-                let value = match p.values {
-                    Values::Any => "x",
-                    Values::OneOf(values) => values[0],
-                    Values::Theme => "dooit-gruvbox",
-                };
-                format!("\"{value}\"")
-            })
-            .collect();
-        let text = format!(
-            "[keys]\n\"Q\" = {{ action = \"{}\", args = [{}] }}\n",
-            action.name,
-            args.join(", ")
-        );
+    use strum::VariantNames;
+    for &name in crate::app::Action::VARIANTS {
+        let text = format!("[keys]\n\"Q\" = \"{name}\"\n");
         let (app, problems) = applied(&text);
         assert!(problems.is_empty(), "{text}: {problems:?}");
-        assert_eq!(binding(&app, "Q").unwrap().action, action.name);
+        assert_eq!(binding(&app, "Q").unwrap().action, name);
     }
     // no_op is bindable too (the Python TOML loader rejected it)
     let (app, problems) = applied("[keys]\n\"j\" = \"no_op\"\n");
@@ -547,11 +521,10 @@ fn the_starter_file_shows_every_setting() {
             "no key shows {field}"
         );
     }
-    for action in crate::app::ACTIONS {
+    for name in <crate::app::Action as strum::VariantNames>::VARIANTS {
         assert!(
-            TEMPLATE_TOML.contains(action.name),
-            "the action list leaves out {}",
-            action.name
+            TEMPLATE_TOML.contains(name),
+            "the action list leaves out {name}"
         );
     }
     let themes = template["themes"].as_table().unwrap();

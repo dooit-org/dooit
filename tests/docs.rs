@@ -12,7 +12,7 @@ mod common;
 use std::path::Path;
 
 use common::{app, render};
-use dooit::app::{ACTIONS, App, BarOverlay, Mode};
+use dooit::app::{Action, App, BarOverlay, Mode};
 use dooit::appearance::BorderKind;
 use dooit::bar::Glyph;
 use dooit::config::{self, keys::UNBIND};
@@ -156,15 +156,11 @@ fn every_setting_is_documented() {
 #[test]
 fn every_action_is_documented_with_its_arguments() {
     let toml = page(TOML_PAGE);
-    for action in ACTIONS {
-        assert_names(&toml, TOML_PAGE, [action.name]);
-        assert_names(&toml, TOML_PAGE, action.params.iter().map(|p| p.name));
-        for param in action.params {
-            if let dooit::app::Values::OneOf(values) = param.values {
-                assert_names(&toml, TOML_PAGE, values.iter());
-            }
-        }
-    }
+    assert_names(&toml, TOML_PAGE, Action::VARIANTS.iter());
+    // the arguments: `edit`'s column, `notify`'s message and level, `set_theme`'s name
+    assert_names(&toml, TOML_PAGE, ["column", "message", "level", "name"]);
+    assert_names(&toml, TOML_PAGE, TodoColumn::VARIANTS.iter());
+    assert_names(&toml, TOML_PAGE, Level::VARIANTS.iter());
 }
 
 /// The names in the global `dooit` table

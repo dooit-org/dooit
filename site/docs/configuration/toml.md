@@ -190,7 +190,7 @@ List only the keys you want to change; the rest keep their defaults.
 | `quit` | | quit dooit |
 | `no_op` | | do nothing |
 
-Arguments are checked when dooit starts: `{ action = "edit", args = ["efort"] }` is reported (with "did you mean 'effort'?") and the key keeps its default.
+Action names are checked when dooit starts: an unknown one is reported (with "did you mean …?") and the key keeps its default. Arguments are checked when the key runs: `{ action = "edit", args = ["efort"] }` shows "No such column: efort" in the bar.
 
 ## Shell commands
 

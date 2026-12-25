@@ -21,7 +21,7 @@ use crate::shell::{Outcome, Runner};
 use crate::store::{Id, Todo};
 
 /// The key map's action for a `run = "..."` key; its one argument is the
-/// command. Not in `ACTIONS`, so `[keys]` can't name it as an action, and
+/// command. Not an `Action`, so `[keys]` can't name it as an action, and
 /// `dooit.action` refuses the name too.
 pub const RUN_ACTION: &str = "run";
 

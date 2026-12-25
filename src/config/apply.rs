@@ -64,8 +64,7 @@ pub fn apply_bar(app: &mut App, config: &Config, problems: &mut Problems) {
 }
 
 /// `theme` and `[themes]`: every theme becomes available to `set_theme`,
-/// and the chosen one is shown. Before the keys, which check `set_theme`'s
-/// argument against these.
+/// and the chosen one is shown
 pub fn apply_themes(app: &mut App, config: &Config) {
     app.themes = super::themes::build(&config.themes);
     let chosen = app.themes.iter().find(|t| t.name == config.theme);
@@ -77,10 +76,9 @@ pub fn apply_themes(app: &mut App, config: &Config) {
 /// replacing its key's binding in place (or leaving it, if rejected)
 pub fn apply_keys(app: &mut App, config: &Config, problems: &mut Problems) {
     let mut keymap = KeyMap::new();
-    let themes: Vec<&str> = app.themes.iter().map(|t| t.name.as_str()).collect();
     let lua_actions = app.lua_actions();
     let lua_actions: Vec<&str> = lua_actions.iter().map(String::as_str).collect();
     let entries = config.keys.iter().chain(&config.user_keys);
-    keys::bind(&mut keymap, entries, &themes, &lua_actions, problems);
+    keys::bind(&mut keymap, entries, &lua_actions, problems);
     app.keys = keymap;
 }

@@ -13,7 +13,9 @@ use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 use super::problems::{Problems, unknown_message};
-use crate::app::{ACTIONS, RUN_ACTION, find_action};
+use strum::VariantNames;
+
+use crate::app::{Action, RUN_ACTION};
 use crate::keys::{Binding, KeyMap};
 
 /// The action name that removes a binding
@@ -95,14 +97,12 @@ impl<'de> Deserialize<'de> for KeyBinding {
 
 /// Binds entries in order (defaults first, then the user's)
 ///
-/// An unknown action or wrong arguments are reported and the entry skipped,
-/// so the key keeps whatever was bound before: its default. `themes` are
-/// the theme names `set_theme` can take; `lua_actions` the actions
-/// `config.lua` defined, which take any arguments.
+/// An unknown action is reported and the entry skipped, so the key keeps
+/// whatever was bound before: its default. `lua_actions` are the actions
+/// `config.lua` defined. Arguments are checked when the key runs.
 pub fn bind<'a>(
     keymap: &mut KeyMap,
     entries: impl IntoIterator<Item = (&'a String, &'a KeyBinding)>,
-    themes: &[&str],
     lua_actions: &[&str],
     problems: &mut Problems,
 ) {
@@ -112,21 +112,17 @@ pub fn bind<'a>(
             _ if sequence.is_empty() => problems.add(&path, "a key binding can't be empty"),
             KeyBinding::Unbind => keymap.unbind(sequence),
             KeyBinding::Run(binding) => keymap.bind(sequence, binding.clone()),
-            KeyBinding::Action(binding) if lua_actions.contains(&binding.action.as_str()) => {
+            KeyBinding::Action(binding)
+                if binding.action.parse::<Action>().is_ok()
+                    || lua_actions.contains(&binding.action.as_str()) =>
+            {
                 keymap.bind(sequence, binding.clone());
             }
-            KeyBinding::Action(binding) => match find_action(&binding.action) {
-                None => {
-                    let valid = ACTIONS.iter().map(|a| a.name);
-                    let valid = valid.chain(lua_actions.iter().copied()).chain([UNBIND]);
-                    let valid: Vec<&str> = valid.collect();
-                    problems.add(&path, unknown_message("value", &binding.action, valid));
-                }
-                Some(action) => match action.check_args(&binding.args, themes) {
-                    Ok(()) => keymap.bind(sequence, binding.clone()),
-                    Err(message) => problems.add(&path, message),
-                },
-            },
+            KeyBinding::Action(binding) => {
+                let valid = Action::VARIANTS.iter().chain(lua_actions).copied();
+                let valid: Vec<&str> = valid.chain([UNBIND]).collect();
+                problems.add(&path, unknown_message("value", &binding.action, valid));
+            }
         }
     }
 }
