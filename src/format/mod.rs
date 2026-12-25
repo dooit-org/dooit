@@ -29,7 +29,7 @@ use crate::app::App;
 use crate::config::values::style;
 use crate::lua::drawing;
 use crate::markup::{Markup, TextStyle};
-use crate::store::{Id, Status, Store, Todo, Workspace};
+use crate::store::{Id, Node, Status, Store, Todo, Workspace};
 use crate::theme::Theme;
 
 /// A column of the todo pane, as named in `[layout] todos`
@@ -151,7 +151,7 @@ impl Formatter<'_> {
                     .todo
                     .description
                     .render(&todo.description, todo.is_completed(), || {
-                        let children = self.store.child_todos(todo.id);
+                        let children = self.store.children(Node::Todo(todo.id));
                         self.counts(&children, 0)
                     })
             }
@@ -181,7 +181,7 @@ impl Formatter<'_> {
             .description
             .render(&workspace.description, false, || {
                 let todos = self.store.workspace_todos(workspace.id);
-                let workspaces = self.store.child_workspaces(workspace.id).len();
+                let workspaces = self.store.children(Node::Workspace(workspace.id)).len();
                 self.counts(&todos, workspaces)
             })
             .line(self.theme)
@@ -651,13 +651,13 @@ mod tests {
             text(&f.todo_cell(plan, TodoColumn::Description)),
             "Plan 1/3 2 33%"
         );
-        let step = store.todo(store.child_todos(parent)[0]).unwrap();
+        let step = store.todo(store.children(Node::Todo(parent))[0]).unwrap();
         assert_eq!(text(&f.todo_cell(step, TodoColumn::Description)), "step");
 
         let line = f.workspace_description(store.workspace(work).unwrap());
         assert_eq!(text(&line), "Work (1, 1)");
         assert_eq!(line.spans[1].style.fg, Some(theme.primary));
-        let sub = store.child_workspaces(work)[0];
+        let sub = store.children(Node::Workspace(work))[0];
         assert_eq!(
             text(&f.workspace_description(store.workspace(sub).unwrap())),
             "Sub"

@@ -8,7 +8,7 @@ use chrono::{NaiveDateTime, Timelike};
 
 use crate::app::App;
 use crate::format::recurrence_string;
-use crate::store::{Id, Store, Todo, TodoField, Workspace};
+use crate::store::{Id, Node, Store, Todo, TodoField, Workspace};
 
 /// A value on its way to Lua
 #[derive(Clone, Debug, PartialEq)]
@@ -81,7 +81,7 @@ pub fn todo_field(app: &App, id: Id, name: &str) -> Option<Arg> {
     };
     let store = &app.store;
     Some(match name {
-        "todos" => handles(store.child_todos(id), Arg::Todo),
+        "todos" => handles(store.children(Node::Todo(id)), Arg::Todo),
         "parent" => todo.parent_todo.map_or(Arg::Nil, Arg::Todo),
         "workspace" => store.todo_workspace(id).map_or(Arg::Nil, Arg::Workspace),
         _ => todo_value(todo, name, app.now()),
@@ -101,7 +101,7 @@ pub fn workspace_field(app: &App, id: Id, name: &str) -> Option<Arg> {
         "id" => Arg::Int(id),
         "description" => Arg::Text(workspace.description.clone()),
         "todos" => handles(store.workspace_todos(id), Arg::Todo),
-        "workspaces" => handles(store.child_workspaces(id), Arg::Workspace),
+        "workspaces" => handles(store.children(Node::Workspace(id)), Arg::Workspace),
         // top-level workspaces have the hidden root as parent
         _ => workspace
             .parent
@@ -177,11 +177,11 @@ pub fn all_todos(store: &Store, workspace: Option<Id>) -> Vec<Id> {
     fn todos_under(store: &Store, ids: Vec<Id>, out: &mut Vec<Id>) {
         for id in ids {
             out.push(id);
-            todos_under(store, store.child_todos(id), out);
+            todos_under(store, store.children(Node::Todo(id)), out);
         }
     }
     fn workspaces_under(store: &Store, parent: Id, out: &mut Vec<Id>) {
-        for ws in store.child_workspaces(parent) {
+        for ws in store.children(Node::Workspace(parent)) {
             todos_under(store, store.workspace_todos(ws), out);
             workspaces_under(store, ws, out);
         }

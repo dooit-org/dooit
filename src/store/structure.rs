@@ -5,7 +5,7 @@
 
 use rusqlite::params;
 
-use super::{Id, Result, Store, Todo, Workspace};
+use super::{Id, Node, Result, Store, Todo, Workspace};
 
 /// Everything a removal took away, children included, for "removed" events
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -15,106 +15,75 @@ pub struct Removed {
 }
 
 impl Store {
-    /// Adds a workspace right below `sibling`, under the same parent
-    pub fn insert_workspace_after(&mut self, sibling: Id, description: &str) -> Result<Id> {
-        let parent = self.workspace_parent(sibling)?;
-        let position = self.workspace_position(sibling)? + 1;
-        let id = self.add_workspace(Some(parent), description)?;
-        self.place_workspace(id, position)?;
-        Ok(id)
-    }
-
-    /// Adds a todo right below `sibling`, under the same parent
-    pub fn insert_todo_after(&mut self, sibling: Id, description: &str) -> Result<Id> {
-        let parent = self.todo_parent(sibling).ok_or(missing())?;
-        let position = self.todo_position(sibling)? + 1;
-        let id = self.add_todo(parent, description)?;
-        self.place_todo(id, position)?;
-        Ok(id)
-    }
-
-    /// Moves a workspace to `position` among its siblings (clamped), saving
-    /// the new order of those siblings only
-    pub fn place_workspace(&mut self, id: Id, position: usize) -> Result<()> {
-        let parent = self.workspace_parent(id)?;
-        let mut order = self.child_workspaces(parent);
-        order.retain(|&w| w != id);
-        order.insert(position.min(order.len()), id);
-        self.renumber_workspaces(&order)
-    }
-
-    /// Moves a todo to `position` among its siblings (clamped), saving the new
-    /// order of those siblings only
-    pub fn place_todo(&mut self, id: Id, position: usize) -> Result<()> {
-        let parent = self.todo_parent(id).ok_or(missing())?;
-        let mut order = self.todo_children(parent);
-        order.retain(|&t| t != id);
-        order.insert(position.min(order.len()), id);
-        self.renumber_todos(&order)
-    }
-
-    /// Swaps a workspace with its sibling above (`up`) or below; false at the end
-    pub fn shift_workspace(&mut self, id: Id, up: bool) -> Result<bool> {
-        let parent = self.workspace_parent(id)?;
-        let count = self.child_workspaces(parent).len();
-        let position = self.workspace_position(id)?;
-        let Some(target) = shifted(position, count, up) else {
-            return Ok(false);
+    /// Adds an item right below `sibling`, under the same parent
+    pub fn insert_after(&mut self, sibling: Node, description: &str) -> Result<Node> {
+        let position = self.position(sibling)? + 1;
+        let node = match sibling {
+            Node::Workspace(id) => {
+                let parent = self.workspace_parent(id)?;
+                Node::Workspace(self.add_workspace(Some(parent), description)?)
+            }
+            Node::Todo(id) => {
+                let parent = self.todo_parent(id).ok_or(missing())?;
+                Node::Todo(self.add_todo(parent, description)?)
+            }
         };
-        self.place_workspace(id, target)?;
-        Ok(true)
+        self.place(node, position)?;
+        Ok(node)
     }
 
-    /// Swaps a todo with its sibling above (`up`) or below; false at the end
-    pub fn shift_todo(&mut self, id: Id, up: bool) -> Result<bool> {
-        let parent = self.todo_parent(id).ok_or(missing())?;
-        let count = self.todo_children(parent).len();
-        let position = self.todo_position(id)?;
-        let Some(target) = shifted(position, count, up) else {
-            return Ok(false);
+    /// Moves an item to `position` among its siblings (clamped), saving the
+    /// new order of those siblings only
+    pub fn place(&mut self, node: Node, position: usize) -> Result<()> {
+        let mut order = self.siblings(node)?;
+        order.retain(|&n| n != node);
+        order.insert(position.min(order.len()), node);
+        self.renumber(&order)
+    }
+
+    /// Swaps an item with its sibling above (`up`) or below; false at the end
+    pub fn shift(&mut self, node: Node, up: bool) -> Result<bool> {
+        let count = self.siblings(node)?.len();
+        let position = self.position(node)?;
+        let target = if up {
+            position.checked_sub(1)
+        } else {
+            Some(position + 1).filter(|&p| p < count)
         };
-        self.place_todo(id, target)?;
-        Ok(true)
+        match target {
+            Some(target) => self.place(node, target).map(|_| true),
+            None => Ok(false),
+        }
     }
 
-    /// Deletes a todo and every todo under it
-    pub fn remove_todo(&mut self, id: Id) -> Result<Removed> {
-        if self.todo(id).is_none() {
+    /// Deletes an item and everything under it; a workspace takes its
+    /// sub-workspaces and all of their todos, like the ORM's cascades
+    pub fn remove(&mut self, node: Node) -> Result<Removed> {
+        let exists = match node {
+            Node::Workspace(id) => self.workspace(id).is_some_and(|w| !w.is_root),
+            Node::Todo(id) => self.todo(id).is_some(),
+        };
+        if !exists {
             return Err(missing());
         }
         let mut removed = Removed::default();
-        self.collect_todo(id, &mut removed.todos);
+        self.collect(node, &mut removed);
         self.delete(&removed)?;
         Ok(removed)
     }
 
-    /// Deletes a workspace with its sub-workspaces and all of their todos,
-    /// like the ORM's cascades
-    pub fn remove_workspace(&mut self, id: Id) -> Result<Removed> {
-        match self.workspace(id) {
-            Some(w) if !w.is_root => {}
-            _ => return Err(missing()),
+    fn collect(&self, node: Node, removed: &mut Removed) {
+        match node {
+            Node::Workspace(id) => {
+                removed.workspaces.extend(self.workspace(id).cloned());
+                for todo in self.workspace_todos(id) {
+                    self.collect(Node::Todo(todo), removed);
+                }
+            }
+            Node::Todo(id) => removed.todos.extend(self.todo(id).cloned()),
         }
-        let mut removed = Removed::default();
-        self.collect_workspace(id, &mut removed);
-        self.delete(&removed)?;
-        Ok(removed)
-    }
-
-    fn collect_todo(&self, id: Id, todos: &mut Vec<Todo>) {
-        todos.extend(self.todo(id).cloned());
-        for child in self.child_todos(id) {
-            self.collect_todo(child, todos);
-        }
-    }
-
-    fn collect_workspace(&self, id: Id, removed: &mut Removed) {
-        removed.workspaces.extend(self.workspace(id).cloned());
-        for todo in self.workspace_todos(id) {
-            self.collect_todo(todo, &mut removed.todos);
-        }
-        for child in self.child_workspaces(id) {
-            self.collect_workspace(child, removed);
+        for child in self.children(node) {
+            self.collect(node.like(child), removed);
         }
     }
 
@@ -140,74 +109,47 @@ impl Store {
         Ok(())
     }
 
-    /// Saves `order_index = position` for every listed workspace whose index changes
-    pub(super) fn renumber_workspaces(&mut self, order: &[Id]) -> Result<()> {
+    /// Saves `order_index = position` for every listed item whose index changes
+    pub(super) fn renumber(&mut self, order: &[Node]) -> Result<()> {
         let tx = self.conn.savepoint()?;
-        for (index, &id) in order.iter().enumerate() {
+        for (index, &node) in order.iter().enumerate() {
             let index = index as i64;
-            if let Some(w) = self.workspaces.get_mut(&id)
-                && w.order_index != index
+            let slot = match node {
+                Node::Workspace(id) => self.workspaces.get_mut(&id).map(|w| &mut w.order_index),
+                Node::Todo(id) => self.todos.get_mut(&id).map(|t| &mut t.order_index),
+            };
+            if let Some(slot) = slot
+                && *slot != index
             {
-                tx.execute(
-                    "UPDATE workspace SET order_index = ?1 WHERE id = ?2",
-                    params![index, id],
-                )?;
-                w.order_index = index;
+                let sql = format!("UPDATE {} SET order_index = ?1 WHERE id = ?2", node.table());
+                tx.execute(&sql, params![index, node.id()])?;
+                *slot = index;
             }
         }
         tx.commit()
     }
 
-    /// Saves `order_index = position` for every listed todo whose index changes
-    pub(super) fn renumber_todos(&mut self, order: &[Id]) -> Result<()> {
-        let tx = self.conn.savepoint()?;
-        for (index, &id) in order.iter().enumerate() {
-            let index = index as i64;
-            if let Some(t) = self.todos.get_mut(&id)
-                && t.order_index != index
-            {
-                tx.execute(
-                    "UPDATE todo SET order_index = ?1 WHERE id = ?2",
-                    params![index, id],
-                )?;
-                t.order_index = index;
-            }
-        }
-        tx.commit()
-    }
-
-    pub(super) fn workspace_parent(&self, id: Id) -> Result<Id> {
+    fn workspace_parent(&self, id: Id) -> Result<Id> {
         self.workspace(id)
             .filter(|w| !w.is_root)
             .and_then(|w| w.parent)
             .ok_or(missing())
     }
 
-    /// Where a workspace is among its siblings, from 0
-    pub fn workspace_position(&self, id: Id) -> Result<usize> {
-        let parent = self.workspace_parent(id)?;
-        self.child_workspaces(parent)
-            .iter()
-            .position(|&w| w == id)
-            .ok_or(missing())
+    /// An item and its siblings, in order
+    pub(super) fn siblings(&self, node: Node) -> Result<Vec<Node>> {
+        let ids = match node {
+            Node::Workspace(id) => self.children(Node::Workspace(self.workspace_parent(id)?)),
+            Node::Todo(id) => self.todo_children(self.todo_parent(id).ok_or(missing())?),
+        };
+        Ok(ids.into_iter().map(|id| node.like(id)).collect())
     }
 
-    /// Where a todo is among its siblings, from 0
-    pub fn todo_position(&self, id: Id) -> Result<usize> {
-        let parent = self.todo_parent(id).ok_or(missing())?;
-        self.todo_children(parent)
-            .iter()
-            .position(|&t| t == id)
+    /// Where an item is among its siblings, from 0
+    pub fn position(&self, node: Node) -> Result<usize> {
+        (self.siblings(node)?.iter())
+            .position(|&n| n == node)
             .ok_or(missing())
-    }
-}
-
-/// The position one step up or down, if there is one
-fn shifted(position: usize, count: usize, up: bool) -> Option<usize> {
-    if up {
-        position.checked_sub(1)
-    } else {
-        Some(position + 1).filter(|&p| p < count)
     }
 }
 
@@ -256,12 +198,12 @@ mod tests {
     #[test]
     fn inserting_a_sibling_puts_it_right_below() {
         let (mut store, w, [a, ..]) = sample();
-        let new = store.insert_todo_after(a, "new").unwrap();
+        let new = store.insert_after(Node::Todo(a), "new").unwrap();
         assert_eq!(
             names(&store, store.workspace_todos(w)),
             ["a", "new", "b", "c"]
         );
-        assert_eq!(db_order(&store, new), 1);
+        assert_eq!(db_order(&store, new.id()), 1);
     }
 
     #[test]
@@ -272,16 +214,19 @@ mod tests {
         let o2 = store.add_todo(TodoParent::Workspace(other), "o2").unwrap();
         let before = orders(&store, &[b1, b2, o1, o2]);
 
-        store.insert_todo_after(a, "new").unwrap();
+        store.insert_after(Node::Todo(a), "new").unwrap();
         assert_eq!(orders(&store, &[b1, b2, o1, o2]), before);
         assert_eq!(orders(&store, &[a, b, c]), [0, 2, 3]);
         assert_eq!(db_order(&store, c), 3);
         assert_eq!(db_order(&store, o2), 1);
 
         // and inserting a child only renumbers the other children
-        store.insert_todo_after(b1, "b1.5").unwrap();
+        store.insert_after(Node::Todo(b1), "b1.5").unwrap();
         assert_eq!(orders(&store, &[a, b, c, o1, o2]), [0, 2, 3, 0, 1]);
-        assert_eq!(names(&store, store.child_todos(b)), ["b1", "b1.5", "b2"]);
+        assert_eq!(
+            names(&store, store.children(Node::Todo(b))),
+            ["b1", "b1.5", "b2"]
+        );
         let _ = w;
     }
 
@@ -291,8 +236,8 @@ mod tests {
         let a = store.add_workspace(None, "a").unwrap();
         let b = store.add_workspace(None, "b").unwrap();
         let a1 = store.add_workspace(Some(a), "a1").unwrap();
-        let new = store.insert_workspace_after(a, "new").unwrap();
-        assert_eq!(store.child_workspaces(store.root()), [a, new, b]);
+        let new = store.insert_after(Node::Workspace(a), "new").unwrap().id();
+        assert_eq!(store.children(Node::Workspace(store.root())), [a, new, b]);
         assert_eq!(store.workspace(a1).unwrap().order_index, 0);
         assert_eq!(store.workspace(new).unwrap().parent, Some(store.root()));
     }
@@ -300,7 +245,7 @@ mod tests {
     #[test]
     fn appending_after_a_gap_still_goes_last() {
         let (mut store, w, [a, b, c, ..]) = sample();
-        store.remove_todo(b).unwrap();
+        store.remove(Node::Todo(b)).unwrap();
         let d = store.add_todo(TodoParent::Workspace(w), "d").unwrap();
         assert_eq!(store.workspace_todos(w), [a, c, d]);
     }
@@ -308,12 +253,12 @@ mod tests {
     #[test]
     fn shifting_swaps_with_the_neighbour_and_stops_at_the_ends() {
         let (mut store, w, [a, b, c, ..]) = sample();
-        assert!(store.shift_todo(c, true).unwrap());
+        assert!(store.shift(Node::Todo(c), true).unwrap());
         assert_eq!(store.workspace_todos(w), [a, c, b]);
-        assert!(store.shift_todo(a, false).unwrap());
+        assert!(store.shift(Node::Todo(a), false).unwrap());
         assert_eq!(store.workspace_todos(w), [c, a, b]);
-        assert!(!store.shift_todo(c, true).unwrap());
-        assert!(!store.shift_todo(b, false).unwrap());
+        assert!(!store.shift(Node::Todo(c), true).unwrap());
+        assert!(!store.shift(Node::Todo(b), false).unwrap());
         assert_eq!(db_order(&store, b), 2);
     }
 
@@ -329,18 +274,18 @@ mod tests {
         store.save_todo(todo).unwrap();
 
         // Python's +-1 would give 1 and 6 and change nothing
-        store.shift_todo(y, true).unwrap();
+        store.shift(Node::Todo(y), true).unwrap();
         assert_eq!(store.workspace_todos(w), [y, x]);
 
-        assert!(store.shift_workspace(a, true).unwrap());
-        assert_eq!(store.child_workspaces(store.root()), [a, w]);
+        assert!(store.shift(Node::Workspace(a), true).unwrap());
+        assert_eq!(store.children(Node::Workspace(store.root())), [a, w]);
     }
 
     #[test]
     fn removing_a_todo_removes_its_subtree() {
         let (mut store, w, [a, b, c, b1, b2]) = sample();
         let deep = store.add_todo(TodoParent::Todo(b1), "deep").unwrap();
-        let removed = store.remove_todo(b).unwrap();
+        let removed = store.remove(Node::Todo(b)).unwrap();
         let ids: Vec<Id> = removed.todos.iter().map(|t| t.id).collect();
         assert_eq!(ids, [b, b1, deep, b2]);
         assert_eq!(store.workspace_todos(w), [a, c]);
@@ -363,7 +308,7 @@ mod tests {
         let keep = store.add_workspace(None, "keep").unwrap();
         let kept = store.add_todo(TodoParent::Workspace(keep), "k").unwrap();
 
-        let removed = store.remove_workspace(w).unwrap();
+        let removed = store.remove(Node::Workspace(w)).unwrap();
         assert_eq!(removed.workspaces.len(), 2);
         assert_eq!(removed.todos.len(), 7);
         assert_eq!(store.workspaces().map(|w| w.id).collect::<Vec<_>>(), [keep]);
@@ -380,8 +325,8 @@ mod tests {
     fn the_root_and_missing_items_cannot_be_removed() {
         let (mut store, ..) = sample();
         let root = store.root();
-        assert!(store.remove_workspace(root).is_err());
-        assert!(store.remove_workspace(999).is_err());
-        assert!(store.remove_todo(999).is_err());
+        assert!(store.remove(Node::Workspace(root)).is_err());
+        assert!(store.remove(Node::Workspace(999)).is_err());
+        assert!(store.remove(Node::Todo(999)).is_err());
     }
 }

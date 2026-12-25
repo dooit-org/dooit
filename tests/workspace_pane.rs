@@ -1,7 +1,7 @@
 mod common;
 
 use common::{app, press, render, text};
-use dooit::store::Store;
+use dooit::store::{Node, Store};
 use dooit::theme::{Theme, blend};
 use ratatui::style::Color;
 
@@ -58,7 +58,7 @@ fn unfocused_pane_keeps_a_dim_highlight() {
 #[test]
 fn expanded_workspaces_are_indented() {
     let mut app = app(sample());
-    let work = app.store.child_workspaces(app.store.root())[0];
+    let work = app.store.children(Node::Workspace(app.store.root()))[0];
     app.expanded.set(dooit::tree::Node::Workspace(work), true);
     let buffer = render(&mut app, 100, 12);
     insta::assert_snapshot!(text(&buffer));

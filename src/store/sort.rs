@@ -9,8 +9,7 @@ use std::cmp::Ordering;
 use chrono::NaiveDateTime;
 use strum::{EnumIter, EnumString, IntoEnumIterator, IntoStaticStr};
 
-use super::structure::missing;
-use super::{Id, Result, Store, Todo};
+use super::{Node, Result, Store, Todo};
 
 /// What the sort bar offers, in its order
 #[derive(Clone, Copy, Debug, PartialEq, Eq, EnumIter, EnumString, IntoStaticStr)]
@@ -40,11 +39,11 @@ impl SortKey {
         SortKey::iter().collect()
     }
 
-    /// How two todos compare by this key (`Reverse` has no comparison)
+    /// How two todos compare by this key (`Reverse` and `Description` sort in
+    /// `sort_siblings`)
     fn compare(self, a: &Todo, b: &Todo) -> Ordering {
         match self {
-            SortKey::Reverse => Ordering::Equal,
-            SortKey::Description => a.description.cmp(&b.description),
+            SortKey::Reverse | SortKey::Description => Ordering::Equal,
             SortKey::Due => nulls_last(a.due, b.due),
             SortKey::Effort => a.effort.cmp(&b.effort),
             SortKey::Recurrence => nulls_last(a.recurrence, b.recurrence),
@@ -67,40 +66,23 @@ fn nulls_last<T: Ord>(a: Option<T>, b: Option<T>) -> Ordering {
 }
 
 impl Store {
-    /// Sorts a todo and its siblings by `key`, saving their new order
-    pub fn sort_todo_siblings(&mut self, id: Id, key: SortKey) -> Result<()> {
-        let parent = self.todo_parent(id).ok_or(missing())?;
-        let mut order = self.todo_children(parent);
-        if key == SortKey::Reverse {
-            order.reverse();
-        } else {
-            // a stable sort, so ties keep their current order
-            order.sort_by(|&a, &b| match (self.todo(a), self.todo(b)) {
-                (Some(a), Some(b)) => key.compare(a, b),
-                _ => Ordering::Equal,
-            });
-        }
-        self.renumber_todos(&order)
-    }
-
-    /// Sorts a workspace and its siblings, saving their new order
+    /// Sorts an item and its siblings by `key`, saving their new order
     ///
-    /// Workspaces only sort by description (or reverse); other keys keep the
-    /// order.
-    pub fn sort_workspace_siblings(&mut self, id: Id, key: SortKey) -> Result<()> {
-        let parent = self.workspace_parent(id)?;
-        let mut order = self.child_workspaces(parent);
+    /// Workspaces only sort by description (or reverse); other keys keep
+    /// their order.
+    pub fn sort_siblings(&mut self, node: Node, key: SortKey) -> Result<()> {
+        let mut order = self.siblings(node)?;
+        // stable sorts, so ties keep their current order
         match key {
             SortKey::Reverse => order.reverse(),
-            SortKey::Description => {
-                order.sort_by(|&a, &b| match (self.workspace(a), self.workspace(b)) {
-                    (Some(a), Some(b)) => a.description.cmp(&b.description),
-                    _ => Ordering::Equal,
-                });
-            }
-            _ => return Ok(()),
+            SortKey::Description => order.sort_by_key(|&n| self.description(n)),
+            _ if matches!(node, Node::Workspace(_)) => return Ok(()),
+            _ => order.sort_by(|a, b| match (self.todo(a.id()), self.todo(b.id())) {
+                (Some(a), Some(b)) => key.compare(a, b),
+                _ => Ordering::Equal,
+            }),
         }
-        self.renumber_workspaces(&order)
+        self.renumber(&order)
     }
 }
 
@@ -109,7 +91,7 @@ mod tests {
     use chrono::TimeDelta;
 
     use super::*;
-    use crate::store::{TodoField, TodoParent};
+    use crate::store::{Id, TodoField, TodoParent};
 
     fn date(day: u32) -> NaiveDateTime {
         chrono::NaiveDate::from_ymd_opt(2026, 1, day)
@@ -155,7 +137,7 @@ mod tests {
 
     fn sorted(key: SortKey) -> Vec<String> {
         let (mut store, w, ids, child) = sample();
-        store.sort_todo_siblings(ids[2], key).unwrap();
+        store.sort_siblings(Node::Todo(ids[2]), key).unwrap();
         assert_eq!(store.todo(child).unwrap().order_index, 0);
         // saved, not just in memory
         store.reload().unwrap();
@@ -227,10 +209,10 @@ mod tests {
         let (mut store, w, ids, _) = sample();
         let second = store.add_todo(TodoParent::Todo(ids[0]), "a child").unwrap();
         store
-            .sort_todo_siblings(second, SortKey::Description)
+            .sort_siblings(Node::Todo(second), SortKey::Description)
             .unwrap();
         let names: Vec<String> = store
-            .child_todos(ids[0])
+            .children(Node::Todo(ids[0]))
             .into_iter()
             .map(|id| store.todo(id).unwrap().description.clone())
             .collect();
@@ -250,21 +232,23 @@ mod tests {
         let root = store.root();
         let names_now = |store: &Store| -> Vec<String> {
             store
-                .child_workspaces(root)
+                .children(Node::Workspace(root))
                 .into_iter()
                 .map(|id| store.workspace(id).unwrap().description.clone())
                 .collect()
         };
 
         store
-            .sort_workspace_siblings(ids[0], SortKey::Reverse)
+            .sort_siblings(Node::Workspace(ids[0]), SortKey::Reverse)
             .unwrap();
         assert_eq!(names_now(&store), ["errands", "Work", "home"]);
         store
-            .sort_workspace_siblings(ids[0], SortKey::Description)
+            .sort_siblings(Node::Workspace(ids[0]), SortKey::Description)
             .unwrap();
         assert_eq!(names_now(&store), ["Work", "errands", "home"]);
-        store.sort_workspace_siblings(ids[0], SortKey::Due).unwrap();
+        store
+            .sort_siblings(Node::Workspace(ids[0]), SortKey::Due)
+            .unwrap();
         assert_eq!(names_now(&store), ["Work", "errands", "home"]);
         assert_eq!(store.workspace(sub).unwrap().order_index, 0);
     }

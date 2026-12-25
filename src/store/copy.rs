@@ -8,7 +8,7 @@
 use chrono::{NaiveDateTime, TimeDelta};
 
 use super::structure::missing;
-use super::{Id, Result, Store, TodoField, TodoParent};
+use super::{Id, Node, Result, Store, TodoField, TodoParent};
 
 /// A todo's own values and its sub-todos, in order
 #[derive(Clone, Debug, PartialEq)]
@@ -42,7 +42,7 @@ impl Store {
             urgency: todo.urgency,
             pending: todo.pending,
             children: self
-                .child_todos(id)
+                .children(Node::Todo(id))
                 .into_iter()
                 .filter_map(|child| self.copy_todo(child))
                 .collect(),
@@ -55,7 +55,7 @@ impl Store {
         Some(WorkspaceCopy {
             description: workspace.description.clone(),
             workspaces: self
-                .child_workspaces(id)
+                .children(Node::Workspace(id))
                 .into_iter()
                 .filter_map(|child| self.copy_workspace(child))
                 .collect(),
@@ -77,7 +77,7 @@ impl Store {
     ) -> Result<Id> {
         self.in_transaction(|store| {
             let id = store.add_todo_copy(copy, parent)?;
-            store.place_todo(id, position)?;
+            store.place(Node::Todo(id), position)?;
             Ok(id)
         })
     }
@@ -96,7 +96,7 @@ impl Store {
         }
         self.in_transaction(|store| {
             let id = store.add_workspace_copy(copy, parent)?;
-            store.place_workspace(id, position)?;
+            store.place(Node::Workspace(id), position)?;
             Ok(id)
         })
     }
@@ -168,7 +168,7 @@ mod tests {
         for id in ids {
             let todo = store.todo(id).unwrap();
             out.push(format!("{}{}", "  ".repeat(depth), todo.description));
-            outline(store, store.child_todos(id), depth + 1, out);
+            outline(store, store.children(Node::Todo(id)), depth + 1, out);
         }
     }
 
@@ -204,7 +204,7 @@ mod tests {
 
         assert_eq!(todo_outline(&store, other), ["a", "  b", "    c", "  d"]);
         assert_eq!(store.copy_todo(new), Some(copy));
-        let new_b = store.child_todos(new)[0];
+        let new_b = store.children(Node::Todo(new))[0];
         assert_ne!(new_b, b);
         let new_b = store.todo(new_b).unwrap();
         assert_eq!(
@@ -247,15 +247,18 @@ mod tests {
         let copy = store.copy_workspace(w).unwrap();
         // inside itself, below its own sub-workspace
         let new = store.paste_workspace(&copy, Some(w), 1).unwrap();
-        assert_eq!(store.child_workspaces(w), [sub, new]);
+        assert_eq!(store.children(Node::Workspace(w)), [sub, new]);
         assert_eq!(store.copy_workspace(new), Some(copy.clone()));
-        let new_sub = store.child_workspaces(new)[0];
+        let new_sub = store.children(Node::Workspace(new))[0];
         assert_eq!(todo_outline(&store, new), ["t", "  t1"]);
         assert_eq!(todo_outline(&store, new_sub), ["s", "  s1"]);
 
         // at the top level, between w and after
         let top = store.paste_workspace(&copy, None, 1).unwrap();
-        assert_eq!(store.child_workspaces(store.root()), [w, top, after]);
+        assert_eq!(
+            store.children(Node::Workspace(store.root())),
+            [w, top, after]
+        );
     }
 
     #[test]

@@ -8,7 +8,7 @@ use chrono::NaiveDateTime;
 use common::{app, press, render, style_dump, text};
 use dooit::app::{App, Focus};
 use dooit::config;
-use dooit::store::{Store, Todo, TodoField, TodoParent};
+use dooit::store::{Node, Store, Todo, TodoField, TodoParent};
 
 fn at(value: &str) -> NaiveDateTime {
     NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M").unwrap()
@@ -114,7 +114,7 @@ fn placeholders_refresh_every_time_the_dashboard_shows() {
     assert!(line(&mut app).contains("2 2 5 1 6 Friday, 25 Dec {x}"));
 
     // completing "Write the report" completes its overdue sub-todo too
-    let work = app.store.child_workspaces(app.store.root())[0];
+    let work = app.store.children(Node::Workspace(app.store.root()))[0];
     let report = app.store.workspace_todos(work)[0];
     app.set_todo_field(report, TodoField::Pending(false))
         .unwrap();

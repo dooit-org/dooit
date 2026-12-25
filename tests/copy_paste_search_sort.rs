@@ -58,7 +58,7 @@ fn lines(app: &App) -> Vec<String> {
     };
     rows.iter()
         .map(|r| {
-            let name = app.description(r.node);
+            let name = app.store.description(r.node);
             let name = if r.dimmed {
                 format!("[{name}]")
             } else {
@@ -72,12 +72,13 @@ fn lines(app: &App) -> Vec<String> {
 fn todo_lines(app: &App) -> Vec<String> {
     app.todo_rows()
         .iter()
-        .map(|r| format!("{}{}", "  ".repeat(r.depth), app.description(r.node)))
+        .map(|r| format!("{}{}", "  ".repeat(r.depth), app.store.description(r.node)))
         .collect()
 }
 
 fn cursor_name(app: &App) -> Option<String> {
-    app.focused_node().map(|n| app.description(n).to_string())
+    app.focused_node()
+        .map(|n| app.store.description(n).to_string())
 }
 
 fn bar_line(buffer: &Buffer) -> String {
@@ -422,7 +423,7 @@ fn a_todo_copied_in_one_workspace_pastes_into_another() {
         ["one", "Call mom", "  milk the cow", "two"]
     );
     let copy = app.current_todo().unwrap();
-    let child = app.store.child_todos(copy)[0];
+    let child = app.store.children(Node::Todo(copy))[0];
     assert!(app.store.todo(child).unwrap().due.is_some());
 
     // above "one"

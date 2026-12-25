@@ -51,23 +51,17 @@ impl App {
             return Ok(());
         }
         let node = match self.focus {
-            Focus::Workspaces => Node::Workspace(if self.workspace_rows().is_empty() {
-                self.add_workspace(None)?
-            } else {
-                let current = self.current_workspace().ok_or(NO_ITEM)?;
-                self.insert_workspace_after(current)?
-            }),
-            Focus::Todos => {
-                let Some(ws) = self.current_workspace() else {
-                    return Ok(());
-                };
-                Node::Todo(if self.todo_rows().is_empty() {
-                    self.add_todo(TodoParent::Workspace(ws))?
-                } else {
-                    let current = self.current_todo().ok_or(NO_ITEM)?;
-                    self.insert_todo_after(current)?
-                })
+            Focus::Workspaces if self.workspace_rows().is_empty() => {
+                Node::Workspace(self.add_workspace(None)?)
             }
+            Focus::Todos => match self.current_workspace() {
+                None => return Ok(()),
+                Some(ws) if self.todo_rows().is_empty() => {
+                    Node::Todo(self.add_todo(TodoParent::Workspace(ws))?)
+                }
+                Some(_) => self.insert_after(self.require_node()?)?,
+            },
+            Focus::Workspaces => self.insert_after(self.require_node()?)?,
         };
         self.highlight(node);
         self.start_edit("description");
@@ -129,11 +123,7 @@ impl App {
         let rows_before = self.tree_rows(todo_workspace);
         let cursor_index = self.tree_state(todo_workspace).index(&rows_before);
 
-        let removed = match node {
-            Node::Workspace(id) => self.store.remove_workspace(id),
-            Node::Todo(id) => self.store.remove_todo(id),
-        }
-        .map_err(db)?;
+        let removed = self.store.remove(node).map_err(db)?;
         self.fire_removed(&removed);
 
         for workspace in &removed.workspaces {
@@ -162,12 +152,8 @@ impl App {
 
     /// `K`/`J`: swaps the highlighted item with its sibling above/below
     pub(super) fn shift(&mut self, up: bool) -> Result<(), String> {
-        match self.require_node()? {
-            Node::Workspace(id) => self.store.shift_workspace(id, up),
-            Node::Todo(id) => self.store.shift_todo(id, up),
-        }
-        .map(|_| ())
-        .map_err(db)
+        let node = self.require_node()?;
+        self.store.shift(node, up).map(|_| ()).map_err(db)
     }
 
     /// `z`: expands or collapses the highlighted item
@@ -179,20 +165,7 @@ impl App {
 
     /// `Z`: jumps to the highlighted item's parent and expands or collapses it
     pub(super) fn toggle_expand_parent(&mut self) -> Result<(), String> {
-        let parent = match self.require_node()? {
-            Node::Workspace(id) => self
-                .store
-                .workspace(id)
-                .and_then(|w| w.parent)
-                .filter(|&p| p != self.store.root())
-                .map(Node::Workspace),
-            Node::Todo(id) => self
-                .store
-                .todo(id)
-                .and_then(|t| t.parent_todo)
-                .map(Node::Todo),
-        };
-        if let Some(parent) = parent {
+        if let Some(parent) = self.store.parent(self.require_node()?) {
             self.highlight(parent);
             self.expanded.toggle(parent);
         }

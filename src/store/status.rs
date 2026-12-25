@@ -16,7 +16,7 @@
 
 use chrono::NaiveDateTime;
 
-use super::{Id, Result, Store, TodoField};
+use super::{Id, Node, Result, Store, TodoField};
 
 /// One field of one todo that a change touched, for "field changed" events
 #[derive(Clone, Debug, PartialEq)]
@@ -112,7 +112,7 @@ impl Store {
 
     fn reopen_down(&mut self, id: Id, changes: &mut Changes) -> Result<()> {
         self.write(id, TodoField::Pending(true), changes)?;
-        let children = self.child_todos(id);
+        let children = self.children(Node::Todo(id));
         if children.iter().all(|&c| self.is_completed(c)) {
             for child in children {
                 self.reopen_down(child, changes)?;
@@ -137,7 +137,7 @@ impl Store {
         if let Some(parent) = parent
             && !self.is_completed(parent)
             && self
-                .child_todos(parent)
+                .children(Node::Todo(parent))
                 .iter()
                 .all(|&c| self.is_completed(c))
         {
@@ -150,7 +150,7 @@ impl Store {
     /// never hides pending work
     fn complete_down(&mut self, id: Id, changes: &mut Changes) -> Result<()> {
         self.write(id, TodoField::Pending(false), changes)?;
-        for child in self.child_todos(id) {
+        for child in self.children(Node::Todo(id)) {
             self.complete_down(child, changes)?;
         }
         Ok(())

@@ -93,7 +93,7 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
-    use crate::store::{Store, TodoParent};
+    use crate::store::{Node, Store, TodoParent};
 
     #[test]
     fn an_id_reused_after_a_removal_starts_a_new_life() {
@@ -103,7 +103,7 @@ mod tests {
         let b = store.add_todo(TodoParent::Workspace(ws), "b").unwrap();
         let (life_a, life_b) = (store.todo_life(a), store.todo_life(b));
 
-        store.remove_todo(b).unwrap();
+        store.remove(Node::Todo(b)).unwrap();
         assert_eq!(store.todo_life(b), None);
         let c = store.add_todo(TodoParent::Workspace(ws), "c").unwrap();
         assert_eq!(c, b, "SQLite reuses the newest id");

@@ -19,7 +19,7 @@ use crate::bar::{LuaWidget, widget_types};
 use crate::config::keys::UNBIND;
 use crate::config::problems::unknown_message;
 use crate::notify::Level;
-use crate::store::Status;
+use crate::store::{Node, Status};
 use crate::theme::COLOR_NAMES;
 
 /// The shortest interval `dooit.every` takes, so a timer can't keep the
@@ -270,7 +270,9 @@ fn current_todo(lua: &Lua, (): ()) -> mlua::Result<Value> {
 
 /// `dooit.workspaces()`: the top-level workspaces
 fn workspaces(lua: &Lua, (): ()) -> mlua::Result<Value> {
-    let ids = with_app(lua, |app| app.store.child_workspaces(app.store.root()))?;
+    let ids = with_app(lua, |app| {
+        app.store.children(Node::Workspace(app.store.root()))
+    })?;
     to_lua(
         lua,
         Arg::List(ids.into_iter().map(Arg::Workspace).collect()),

@@ -38,7 +38,7 @@ use crate::store::{
     FieldChange, Id, Removed, Store, TodoCopy, TodoField, TodoParent, WorkspaceCopy,
 };
 use crate::theme::Theme;
-use crate::tree::{Expanded, Node, Row, TreeState, todo_rows, workspace_rows};
+use crate::tree::{Expanded, Node, Row, TreeState};
 
 /// The mode: `NORMAL` as the bar shows it, `normal` in `[[bar]] modes`
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, IntoStaticStr, VariantNames)]
@@ -263,33 +263,33 @@ impl App {
     /// While the tree has a search filter every node shows expanded and rows
     /// that don't match are dimmed (decision E).
     pub fn tree_rows(&self, todo_workspace: Option<Id>) -> Vec<Row> {
-        let (mut rows, filter) = match todo_workspace {
-            None => {
-                let filter = self.workspace_tree.filter.as_str();
-                let expand = self.settings.expand_workspaces || !filter.is_empty();
-                (workspace_rows(&self.store, &self.expanded, expand), filter)
-            }
-            Some(ws) => {
-                let filter = self.todo_trees.get(&ws).map_or("", |t| t.filter.as_str());
-                let expand = self.settings.expand_todos || !filter.is_empty();
-                (todo_rows(&self.store, ws, &self.expanded, expand), filter)
-            }
+        let (top, filter, expand) = match todo_workspace {
+            None => (
+                (self
+                    .store
+                    .children(Node::Workspace(self.store.root()))
+                    .into_iter())
+                .map(Node::Workspace)
+                .collect(),
+                self.workspace_tree.filter.as_str(),
+                self.settings.expand_workspaces,
+            ),
+            Some(ws) => (
+                (self.store.workspace_todos(ws).into_iter())
+                    .map(Node::Todo)
+                    .collect(),
+                self.todo_trees.get(&ws).map_or("", |t| t.filter.as_str()),
+                self.settings.expand_todos,
+            ),
         };
+        let expand = expand || !filter.is_empty();
+        let mut rows = crate::tree::rows(&self.store, top, &self.expanded, expand);
         if !filter.is_empty() {
             for row in &mut rows {
-                row.dimmed = !search::matches(filter, self.description(row.node));
+                row.dimmed = !search::matches(filter, self.store.description(row.node));
             }
         }
         rows
-    }
-
-    /// An item's description, empty if it's gone
-    pub fn description(&self, node: Node) -> &str {
-        match node {
-            Node::Workspace(id) => self.store.workspace(id).map(|w| w.description.as_str()),
-            Node::Todo(id) => self.store.todo(id).map(|t| t.description.as_str()),
-        }
-        .unwrap_or("")
     }
 
     /// The state of the workspace tree (`None`) or of a workspace's todo tree
@@ -625,14 +625,13 @@ impl App {
         Ok(id)
     }
 
-    /// Adds an empty todo right below `sibling` (see `add_todo`)
-    pub fn insert_todo_after(&mut self, sibling: Id) -> Result<Id, String> {
-        let id = self
-            .store
-            .insert_todo_after(sibling, "")
-            .map_err(|e| e.to_string())?;
-        self.reopen_ancestors(id)?;
-        Ok(id)
+    /// Adds an empty item right below `sibling` (see `add_todo`)
+    pub fn insert_after(&mut self, sibling: Node) -> Result<Node, String> {
+        let node = (self.store.insert_after(sibling, "")).map_err(|e| e.to_string())?;
+        if let Node::Todo(id) = node {
+            self.reopen_ancestors(id)?;
+        }
+        Ok(node)
     }
 
     /// Adds an empty workspace, last under `parent` (top level for `None`;
@@ -640,13 +639,6 @@ impl App {
     pub fn add_workspace(&mut self, parent: Option<Id>) -> Result<Id, String> {
         self.store
             .add_workspace(parent, "")
-            .map_err(|e| e.to_string())
-    }
-
-    /// Adds an empty workspace right below `sibling` (see `add_todo`)
-    pub fn insert_workspace_after(&mut self, sibling: Id) -> Result<Id, String> {
-        self.store
-            .insert_workspace_after(sibling, "")
             .map_err(|e| e.to_string())
     }
 
@@ -777,7 +769,7 @@ mod tests {
         use crate::store::TodoParent;
 
         let mut app = app_with(&["a", "b"]);
-        let [a, b] = app.store.child_workspaces(app.store.root())[..] else {
+        let [a, b] = app.store.children(Node::Workspace(app.store.root()))[..] else {
             unreachable!()
         };
         for ws in [a, b] {

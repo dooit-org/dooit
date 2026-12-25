@@ -7,22 +7,8 @@
 
 use std::collections::HashSet;
 
-use crate::store::{Id, Store};
-
-/// One item in either tree
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Node {
-    Workspace(Id),
-    Todo(Id),
-}
-
-impl Node {
-    pub fn id(self) -> Id {
-        match self {
-            Node::Workspace(id) | Node::Todo(id) => id,
-        }
-    }
-}
+pub use crate::store::Node;
+use crate::store::Store;
 
 /// A visible row: the item, how deep it is nested, and whether a search
 /// filtered it out
@@ -88,49 +74,17 @@ impl Expanded {
     }
 }
 
-/// Visible rows of the workspace tree
-pub fn workspace_rows(store: &Store, expanded: &Expanded, expand_all: bool) -> Vec<Row> {
+/// Visible rows of a tree whose top-level items are `top`
+pub fn rows(store: &Store, top: Vec<Node>, expanded: &Expanded, expand_all: bool) -> Vec<Row> {
     let mut rows = Vec::new();
-    let mut stack: Vec<(Id, usize)> = store
-        .child_workspaces(store.root())
-        .into_iter()
-        .rev()
-        .map(|id| (id, 0))
-        .collect();
-
-    while let Some((id, depth)) = stack.pop() {
-        let node = Node::Workspace(id);
+    let mut stack: Vec<(Node, usize)> = top.into_iter().rev().map(|n| (n, 0)).collect();
+    while let Some((node, depth)) = stack.pop() {
         rows.push(Row::new(node, depth));
         if expand_all || expanded.is_expanded(node) {
-            for child in store.child_workspaces(id).into_iter().rev() {
-                stack.push((child, depth + 1));
-            }
+            let children = store.children(node).into_iter().rev();
+            stack.extend(children.map(|id| (node.like(id), depth + 1)));
         }
     }
-
-    rows
-}
-
-/// Visible rows of one workspace's todo tree
-pub fn todo_rows(store: &Store, workspace: Id, expanded: &Expanded, expand_all: bool) -> Vec<Row> {
-    let mut rows = Vec::new();
-    let mut stack: Vec<(Id, usize)> = store
-        .workspace_todos(workspace)
-        .into_iter()
-        .rev()
-        .map(|id| (id, 0))
-        .collect();
-
-    while let Some((id, depth)) = stack.pop() {
-        let node = Node::Todo(id);
-        rows.push(Row::new(node, depth));
-        if expand_all || expanded.is_expanded(node) {
-            for child in store.child_todos(id).into_iter().rev() {
-                stack.push((child, depth + 1));
-            }
-        }
-    }
-
     rows
 }
 
@@ -231,7 +185,17 @@ impl TreeState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::TodoParent;
+    use crate::store::{Id, TodoParent};
+
+    fn workspace_rows(store: &Store, expanded: &Expanded, expand_all: bool) -> Vec<Row> {
+        let top = store.children(Node::Workspace(store.root()));
+        rows(
+            store,
+            top.into_iter().map(Node::Workspace).collect(),
+            expanded,
+            expand_all,
+        )
+    }
 
     fn sample() -> (Store, Id, Id, Id) {
         let mut store = Store::open_in_memory().unwrap();
@@ -270,7 +234,8 @@ mod tests {
         let (mut store, work, _, _) = sample();
         let a = store.add_todo(TodoParent::Workspace(work), "a").unwrap();
         let b = store.add_todo(TodoParent::Todo(a), "b").unwrap();
-        let rows = todo_rows(&store, work, &Expanded::default(), true);
+        let top = vec![Node::Todo(a)];
+        let rows = rows(&store, top, &Expanded::default(), true);
         assert_eq!(rows[1], Row::new(Node::Todo(b), 1));
     }
 

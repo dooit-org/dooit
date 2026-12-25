@@ -127,10 +127,6 @@ impl App {
 
     /// Sorts an item's siblings, saving their new order
     pub fn sort(&mut self, node: Node, key: SortKey) -> Result<(), String> {
-        match node {
-            Node::Workspace(id) => self.store.sort_workspace_siblings(id, key),
-            Node::Todo(id) => self.store.sort_todo_siblings(id, key),
-        }
-        .map_err(|e| e.to_string())
+        (self.store.sort_siblings(node, key)).map_err(|e| e.to_string())
     }
 }

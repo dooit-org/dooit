@@ -87,7 +87,7 @@ fn started(toml: &str) -> App {
 
 /// Both trees expanded, the todo pane focused on the first todo
 fn scene(app: &mut App) -> Buffer {
-    let work = app.store.child_workspaces(app.store.root())[0];
+    let work = app.store.children(Node::Workspace(app.store.root()))[0];
     app.expanded.set(Node::Workspace(work), true);
     let trip = app.store.workspace_todos(work)[0];
     app.expanded.set(Node::Todo(trip), true);
@@ -138,7 +138,7 @@ fn typed_brackets_stay_literal_with_markup_templates() {
 #[test]
 fn links_are_highlighted() {
     let mut app = started("[todo.description]\nhighlight_links = \"primary\"\n");
-    let work = app.store.child_workspaces(app.store.root())[0];
+    let work = app.store.children(Node::Workspace(app.store.root()))[0];
     add(
         &mut app.store,
         TodoParent::Workspace(work),

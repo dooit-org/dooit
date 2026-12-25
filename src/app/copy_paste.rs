@@ -18,7 +18,7 @@ impl App {
     /// `y`: queues the highlighted item's description for the system clipboard
     pub(super) fn copy_description(&mut self) -> Result<(), String> {
         let node = self.focused_node().ok_or(NO_ITEM)?;
-        self.clipboard_text = Some(self.description(node).to_string());
+        self.clipboard_text = Some(self.store.description(node).to_string());
         Ok(())
     }
 
@@ -57,7 +57,7 @@ impl App {
                 let (parent, position) = match self.current_workspace() {
                     Some(id) => (
                         self.store.workspace(id).and_then(|w| w.parent),
-                        self.store.workspace_position(id).map_err(db)? + offset,
+                        self.store.position(Node::Workspace(id)).map_err(db)? + offset,
                     ),
                     None => (None, usize::MAX),
                 };
@@ -75,7 +75,7 @@ impl App {
                 let (parent, position) = match self.current_todo() {
                     Some(id) => (
                         self.store.todo_parent(id).ok_or(NO_ITEM)?,
-                        self.store.todo_position(id).map_err(db)? + offset,
+                        self.store.position(Node::Todo(id)).map_err(db)? + offset,
                     ),
                     None => (TodoParent::Workspace(workspace), usize::MAX),
                 };

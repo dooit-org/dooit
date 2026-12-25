@@ -64,6 +64,15 @@ impl Status {
 }
 
 impl Todo {
+    /// What it hangs off: its parent todo, else its workspace
+    pub fn parent(&self) -> Option<TodoParent> {
+        match (self.parent_todo, self.parent_workspace) {
+            (Some(t), _) => Some(TodoParent::Todo(t)),
+            (None, Some(w)) => Some(TodoParent::Workspace(w)),
+            (None, None) => None,
+        }
+    }
+
     pub fn is_completed(&self) -> bool {
         !self.pending
     }
@@ -284,92 +293,59 @@ impl Store {
         self.todos.values()
     }
 
-    /// Sub-workspaces of `parent`, in order
-    pub fn child_workspaces(&self, parent: Id) -> Vec<Id> {
-        let mut children: Vec<&Workspace> = self
-            .workspaces
-            .values()
-            .filter(|w| w.parent == Some(parent) && !w.is_root)
-            .collect();
-        children.sort_by_key(|w| (w.order_index, w.id));
-        children.into_iter().map(|w| w.id).collect()
+    /// The items directly under `node` in its own tree, in order: a
+    /// workspace's sub-workspaces or a todo's sub-todos
+    pub fn children(&self, node: Node) -> Vec<Id> {
+        match node {
+            Node::Workspace(id) => ordered(
+                self.workspaces
+                    .values()
+                    .filter(|w| w.parent == Some(id))
+                    .map(|w| (w.order_index, w.id)),
+            ),
+            Node::Todo(id) => self.todo_children(TodoParent::Todo(id)),
+        }
     }
 
     /// Top-level todos of a workspace, in order
     pub fn workspace_todos(&self, workspace: Id) -> Vec<Id> {
-        self.sorted_todos(|t| t.parent_workspace == Some(workspace) && t.parent_todo.is_none())
-    }
-
-    /// Sub-todos of a todo, in order
-    pub fn child_todos(&self, todo: Id) -> Vec<Id> {
-        self.sorted_todos(|t| t.parent_todo == Some(todo))
-    }
-
-    fn sorted_todos(&self, keep: impl Fn(&Todo) -> bool) -> Vec<Id> {
-        let mut todos: Vec<&Todo> = self.todos.values().filter(|t| keep(t)).collect();
-        todos.sort_by_key(|t| (t.order_index, t.id));
-        todos.into_iter().map(|t| t.id).collect()
-    }
-
-    /// How many workspaces sit above this one (top-level is 0)
-    pub fn workspace_depth(&self, id: Id) -> usize {
-        let mut depth = 0;
-        let mut current = self.workspace(id).and_then(|w| w.parent);
-        while let Some(parent) = current {
-            if parent == self.root {
-                break;
-            }
-            depth += 1;
-            current = self.workspace(parent).and_then(|w| w.parent);
-        }
-        depth
-    }
-
-    /// How many todos sit above this one (top-level is 0)
-    pub fn todo_depth(&self, id: Id) -> usize {
-        let mut depth = 0;
-        let mut current = self.todo(id).and_then(|t| t.parent_todo);
-        while let Some(parent) = current {
-            depth += 1;
-            current = self.todo(parent).and_then(|t| t.parent_todo);
-        }
-        depth
-    }
-
-    /// An `order_index` after every child of `parent`
-    ///
-    /// Not the child count: deleting leaves gaps, and a count could then land
-    /// in the middle.
-    fn next_workspace_index(&self, parent: Id) -> i64 {
-        self.child_workspaces(parent)
-            .last()
-            .and_then(|&id| self.workspace(id))
-            .map_or(0, |w| w.order_index + 1)
-    }
-
-    fn next_todo_index(&self, parent: TodoParent) -> i64 {
-        self.todo_children(parent)
-            .last()
-            .and_then(|&id| self.todo(id))
-            .map_or(0, |t| t.order_index + 1)
+        self.todo_children(TodoParent::Workspace(workspace))
     }
 
     /// The todos directly under a workspace or a todo, in order
     pub fn todo_children(&self, parent: TodoParent) -> Vec<Id> {
-        match parent {
-            TodoParent::Workspace(w) => self.workspace_todos(w),
-            TodoParent::Todo(t) => self.child_todos(t),
+        ordered(
+            self.todos
+                .values()
+                .filter(|t| t.parent() == Some(parent))
+                .map(|t| (t.order_index, t.id)),
+        )
+    }
+
+    /// The item one level up in its own tree; `None` at the top
+    pub fn parent(&self, node: Node) -> Option<Node> {
+        match node {
+            Node::Workspace(id) => self
+                .workspace(id)?
+                .parent
+                .filter(|&p| p != self.root)
+                .map(Node::Workspace),
+            Node::Todo(id) => self.todo(id)?.parent_todo.map(Node::Todo),
         }
+    }
+
+    /// An item's description, empty if it's gone
+    pub fn description(&self, node: Node) -> &str {
+        match node {
+            Node::Workspace(id) => self.workspace(id).map(|w| w.description.as_str()),
+            Node::Todo(id) => self.todo(id).map(|t| t.description.as_str()),
+        }
+        .unwrap_or("")
     }
 
     /// What a todo hangs off
     pub fn todo_parent(&self, id: Id) -> Option<TodoParent> {
-        let todo = self.todo(id)?;
-        match (todo.parent_todo, todo.parent_workspace) {
-            (Some(t), _) => Some(TodoParent::Todo(t)),
-            (None, Some(w)) => Some(TodoParent::Workspace(w)),
-            (None, None) => None,
-        }
+        self.todo(id)?.parent()
     }
 
     /// The workspace whose todo tree shows this todo
@@ -384,7 +360,12 @@ impl Store {
     /// Adds a workspace at the end of `parent` (the root when `None`)
     pub fn add_workspace(&mut self, parent: Option<Id>, description: &str) -> Result<Id> {
         let parent = parent.unwrap_or(self.root);
-        let order_index = self.next_workspace_index(parent);
+        // after the last sibling: not the count, as deleting leaves gaps
+        let order_index = (self.workspaces.values())
+            .filter(|w| w.parent == Some(parent))
+            .map(|w| w.order_index + 1)
+            .max()
+            .unwrap_or(0);
         self.conn.execute(
             "INSERT INTO workspace (order_index, description, is_root, parent_workspace_id)
              VALUES (?1, ?2, 0, ?3)",
@@ -406,10 +387,16 @@ impl Store {
 
     /// Adds a todo at the end of a workspace or of another todo
     pub fn add_todo(&mut self, parent: TodoParent, description: &str) -> Result<Id> {
-        let (workspace, todo, order_index) = match parent {
-            TodoParent::Workspace(w) => (Some(w), None, self.next_todo_index(parent)),
-            TodoParent::Todo(t) => (None, Some(t), self.next_todo_index(parent)),
+        let (workspace, todo) = match parent {
+            TodoParent::Workspace(w) => (Some(w), None),
+            TodoParent::Todo(t) => (None, Some(t)),
         };
+        // after the last sibling, as for workspaces
+        let order_index = (self.todos.values())
+            .filter(|t| t.parent() == Some(parent))
+            .map(|t| t.order_index + 1)
+            .max()
+            .unwrap_or(0);
         let todo = Todo {
             id: 0,
             order_index,
@@ -573,6 +560,44 @@ impl TodoField {
     }
 }
 
+/// One item in either tree
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Node {
+    Workspace(Id),
+    Todo(Id),
+}
+
+impl Node {
+    pub fn id(self) -> Id {
+        match self {
+            Node::Workspace(id) | Node::Todo(id) => id,
+        }
+    }
+
+    /// The item `id` of the same kind
+    pub fn like(self, id: Id) -> Node {
+        match self {
+            Node::Workspace(_) => Node::Workspace(id),
+            Node::Todo(_) => Node::Todo(id),
+        }
+    }
+
+    /// Its table in the database
+    fn table(self) -> &'static str {
+        match self {
+            Node::Workspace(_) => "workspace",
+            Node::Todo(_) => "todo",
+        }
+    }
+}
+
+/// Ids by `(order_index, id)`
+fn ordered(items: impl Iterator<Item = (i64, Id)>) -> Vec<Id> {
+    let mut items: Vec<_> = items.collect();
+    items.sort();
+    items.into_iter().map(|(_, id)| id).collect()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TodoParent {
     Workspace(Id),
@@ -701,9 +726,13 @@ mod tests {
         let b = store.add_workspace(None, "b").unwrap();
         let child = store.add_workspace(Some(a), "child").unwrap();
 
-        assert_eq!(store.child_workspaces(store.root()), vec![a, b]);
-        assert_eq!(store.child_workspaces(a), vec![child]);
-        assert_eq!(store.workspace_depth(child), 1);
+        assert_eq!(store.children(Node::Workspace(store.root())), vec![a, b]);
+        assert_eq!(store.children(Node::Workspace(a)), vec![child]);
+        assert_eq!(
+            store.parent(Node::Workspace(child)),
+            Some(Node::Workspace(a))
+        );
+        assert_eq!(store.parent(Node::Workspace(a)), None);
     }
 
     #[test]
@@ -721,7 +750,7 @@ mod tests {
         }
 
         let store = Store::open(&path).unwrap();
-        let w = store.child_workspaces(store.root())[0];
+        let w = store.children(Node::Workspace(store.root()))[0];
         let t = store.workspace_todos(w)[0];
         let todo = store.todo(t).unwrap();
         assert_eq!(todo.description, "Ship");
@@ -823,6 +852,6 @@ mod tests {
             .unwrap();
         let mut store = store;
         store.reload().unwrap();
-        assert_eq!(store.child_workspaces(store.root()).len(), 1);
+        assert_eq!(store.children(Node::Workspace(store.root())).len(), 1);
     }
 }

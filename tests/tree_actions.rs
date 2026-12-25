@@ -86,7 +86,7 @@ fn a_adds_the_first_workspace_of_an_empty_tree_and_edits_it() {
     assert_eq!(cursor_name(&app).as_deref(), Some("Home"));
 
     let store = Store::open(&path).unwrap();
-    let ws = store.child_workspaces(store.root());
+    let ws = store.children(Node::Workspace(store.root()));
     assert_eq!(store.workspace(ws[0]).unwrap().description, "Home");
 }
 
