@@ -34,7 +34,7 @@
 ## toggle_complete, increase_urgency, decrease_urgency, toggle_expand,
 ## toggle_expand_parent, copy_model, paste_model_above, paste_model_below,
 ## copy_description_to_clipboard, start_search, start_sort, show_help,
-## set_theme, notify, no_op, quit
+## set_theme, notify, ticker_resume, ticker_stop, no_op, quit
 ## `edit` takes a column: args = ["due"]. `set_theme` takes a theme name.
 ## `notify` takes a message and optionally a level (info, warning, error):
 ## args = ["Hi", "warning"]
@@ -115,23 +115,64 @@
 # unfocused_opacity = 50
 
 ## The bar, left to right. Listing any [[bar]] replaces the whole default bar.
-## Types: mode, spacer, clock, date, user, workspace, text, command
+## Types: mode, spacer, clock, date, user, workspace, text, platform, ticker,
+## status_icons, workspace_progress, powerline, command
+## Every widget takes `color`, `bg`, `bold`, `width` (none: as wide as its text,
+## and hidden when empty) and `format`, the text around its value (`{}`), with
+## [color]markup[/]. `time_format` and `date_format` are strftime patterns.
 # [[bar]]
 # type = "mode"
 # modes = { normal = { label = "NOR", bg = "primary" }, insert = { label = "INS" } }
 
-## A spacer with no width fills the free space
+## A spacer with no width (or width 0) fills the free space
 # [[bar]]
 # type = "spacer"
 
+## The highlighted workspace, as parent/child when nested
 # [[bar]]
 # type = "workspace"
 # format = " in {} "
+# no_workspace_text = "no workspace"
 
 # [[bar]]
 # type = "text"
-# text = "dooit"
+# text = "[bold]dooit[/]"
 # color = "primary"
+
+## Completed, pending and overdue counts of the workspace's todos
+# [[bar]]
+# type = "status_icons"
+# completed_icon = "done "
+# pending_icon = "todo "
+# overdue_icon = "late "
+
+## The share of the workspace's todos that are done
+# [[bar]]
+# type = "workspace_progress"
+# format = " {}% done "
+
+## A stopwatch: resume_key starts or resumes it, stop_key pauses it, and
+## pauses again to reset. "" binds no key (bind ticker_resume and
+## ticker_stop in [keys] instead).
+# [[bar]]
+# type = "ticker"
+# resume_key = "s"
+# stop_key = "S"
+# default_text = "No Timers"
+# paused_text = "Paused"
+
+## Powerline separators: lower_left_triangle, lower_right_triangle,
+## upper_left_triangle, upper_right_triangle, right_arrow, left_arrow,
+## right_rounded, left_rounded, left_ice, right_ice, left_flame, right_flame
+# [[bar]]
+# type = "powerline"
+# glyph = "left_rounded"
+# color = "secondary"
+
+## The operating system's name with its icon
+# [[bar]]
+# type = "platform"
+# icon = true
 
 # [[bar]]
 # type = "command"

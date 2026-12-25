@@ -148,6 +148,14 @@ pub const ACTIONS: &[Action] = &[
             values: Values::Theme,
         }],
     },
+    action(
+        "ticker_resume",
+        "Start the ticker's stopwatch, or carry on after a pause",
+    ),
+    action(
+        "ticker_stop",
+        "Pause the ticker's stopwatch, or reset it when paused",
+    ),
     action("quit", "Quit dooit"),
     action("no_op", "Do nothing"),
 ];

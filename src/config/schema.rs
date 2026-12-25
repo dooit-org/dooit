@@ -45,6 +45,8 @@ pub enum Check {
     /// A template with these placeholders (`""` is `{}`); colour markup
     /// allowed
     Format(&'static [&'static str]),
+    /// Text with colour markup
+    Markup,
     /// Anything with its own rules (`[keys]`, `[themes]`, `[[bar]]`)
     Custom(CustomCheck),
 }
@@ -61,8 +63,6 @@ pub const TODO_COLUMNS: &[&str] = &[
     "recurrence",
 ];
 pub const WORKSPACE_COLUMNS: &[&str] = &["description"];
-/// The modes a `mode` bar widget can label
-pub const MODES: &[&str] = &["normal", "insert", "search", "sort", "confirm"];
 /// Counts are only allowed in `format_with_children`, so they never show as zeros
 const TODO_COUNTS: &[&str] = &["done", "total", "remaining", "percent"];
 const WORKSPACE_COUNTS: &[&str] = &["done", "total", "remaining", "percent", "workspaces"];
@@ -326,6 +326,10 @@ impl Check {
                 let good = template_names(&format, names, path, problems)
                     && markup_ok(&format, path, problems);
                 good.then_some(Value::String(format))
+            }
+            Check::Markup => {
+                let markup = text(value, path, problems)?;
+                markup_ok(&markup, path, problems).then_some(Value::String(markup))
             }
             Check::Custom(check) => check(value, path, problems),
         }
@@ -633,8 +637,9 @@ fn themes(value: &Spanned<DeValue>, path: &[String], problems: &mut Problems) ->
 /// Settings every bar widget takes
 const BAR_COMMON: &[&str] = &["type", "width", "format", "color", "bg", "bold"];
 
-/// The built-in widget types and their own settings
-const BAR_WIDGETS: &[(&str, &[(&str, Check)])] = &[
+/// The built-in widget types and their own settings (the names are
+/// `bar::WIDGET_TYPES`, which a test keeps in step)
+pub const BAR_WIDGETS: &[(&str, &[(&str, Check)])] = &[
     (
         "mode",
         &[(
@@ -652,16 +657,60 @@ const BAR_WIDGETS: &[(&str, &[(&str, Check)])] = &[
     ("clock", &[("time_format", Check::DateFormat)]),
     ("date", &[("date_format", Check::DateFormat)]),
     ("user", &[]),
-    ("workspace", &[]),
-    ("text", &[("text", Check::Text)]),
+    ("workspace", &[("no_workspace_text", Check::Markup)]),
+    ("text", &[("text", Check::Markup)]),
+    ("platform", &[("icon", Check::Bool)]),
+    (
+        "ticker",
+        &[
+            ("resume_key", Check::Text),
+            ("stop_key", Check::Text),
+            ("default_text", Check::Markup),
+            ("paused_text", Check::Markup),
+        ],
+    ),
+    (
+        "status_icons",
+        &[
+            ("completed_icon", Check::Markup),
+            ("pending_icon", Check::Markup),
+            ("overdue_icon", Check::Markup),
+        ],
+    ),
+    ("workspace_progress", &[]),
+    (
+        "powerline",
+        &[("glyph", Check::Choice(POWERLINE_GLYPH_NAMES))],
+    ),
     (
         "command",
         &[("run", Check::Text), ("every", Check::Positive)],
     ),
 ];
 
+/// The modes a `mode` widget can label, in `BAR_WIDGETS` order
+pub const MODES: &[&str] = &["normal", "insert", "search", "sort", "confirm"];
+
+pub const POWERLINE_GLYPH_NAMES: &[&str] = &[
+    "lower_left_triangle",
+    "lower_right_triangle",
+    "upper_left_triangle",
+    "upper_right_triangle",
+    "right_arrow",
+    "left_arrow",
+    "right_rounded",
+    "left_rounded",
+    "left_ice",
+    "right_ice",
+    "left_flame",
+    "right_flame",
+];
+
+/// Settings a widget type can't do without
+const BAR_REQUIRED: &[(&str, &str)] = &[("command", "run"), ("powerline", "glyph")];
+
 const MODE_STYLE: Check = Check::Table(&[
-    ("label", Check::Text),
+    ("label", Check::Markup),
     ("color", Check::Color),
     ("bg", Check::Color),
     ("bold", Check::Bool),
@@ -669,7 +718,8 @@ const MODE_STYLE: Check = Check::Table(&[
 
 fn common_check(key: &str) -> Option<&'static Check> {
     Some(match key {
-        "type" | "format" => &Check::Text,
+        "type" => &Check::Text,
+        "format" => &Check::Format(&[""]),
         "width" => &Check::Positive,
         "color" | "bg" => &Check::Color,
         "bold" => &Check::Bool,
@@ -679,8 +729,10 @@ fn common_check(key: &str) -> Option<&'static Check> {
 
 /// `[[bar]]`: the widgets, left to right
 ///
-/// A type that isn't built in keeps its common settings checked and the rest
-/// as written, for widgets defined in `config.lua` (checked once it loads).
+/// A bad entry is reported and becomes an empty table, so the entries after
+/// it keep their numbers for problems found when the bar is built. A type
+/// that isn't built in keeps its common settings checked and the rest as
+/// written: `config::bar` reports it unless `config.lua` defines it.
 fn bar(value: &Spanned<DeValue>, path: &[String], problems: &mut Problems) -> Option<Value> {
     let DeValue::Array(items) = value.get_ref() else {
         return mistyped(value, "a list", path, problems);
@@ -688,76 +740,108 @@ fn bar(value: &Spanned<DeValue>, path: &[String], problems: &mut Problems) -> Op
     let mut widgets = Vec::new();
     for (index, item) in items.iter().enumerate() {
         let number = index + 1;
-        let item_path = vec![format!("bar[{number}]")];
-        let line = problems.line_of(&item.span()).or(problems.line(path));
-        let kind = match item.get_ref() {
-            DeValue::Table(t) => {
-                t.iter()
-                    .find(|(k, _)| k.get_ref() == "type")
-                    .and_then(|(_, v)| match v.get_ref() {
-                        DeValue::String(s) => Some(s.to_string()),
-                        _ => None,
-                    })
-            }
-            _ => None,
-        };
-        let (Some(kind), DeValue::Table(table)) = (kind, item.get_ref()) else {
-            problems.add_at(&item_path, line, format!("widget {number} needs a 'type'"));
-            continue;
-        };
-
-        let own = BAR_WIDGETS.iter().find(|(name, _)| *name == kind);
-        let mut widget = Table::new();
-        for (key, setting) in table {
-            let name = key.get_ref().as_ref();
-            let setting_path = with(&item_path, name);
-            problems.record(&setting_path, &key.span());
-            // a spacer's width can be 0: it fills the free space
-            if name == "width" && kind == "spacer" {
-                match integer(setting, &setting_path, problems) {
-                    Some(n) if n >= 0 => {
-                        widget.insert(name.into(), Value::Integer(n));
-                    }
-                    Some(_) => problems.add(&setting_path, "expected 0 or a number above 0"),
-                    None => {}
-                }
-                continue;
-            }
-            let check = common_check(name).or_else(|| {
-                own.and_then(|(_, fields)| fields.iter().find(|(f, _)| *f == name))
-                    .map(|(_, c)| c)
-            });
-            match (check, own) {
-                (Some(check), _) => {
-                    if let Some(value) = check.check(setting, &setting_path, problems) {
-                        widget.insert(name.into(), value);
-                    }
-                }
-                (None, Some((_, fields))) => {
-                    let valid = BAR_COMMON
-                        .iter()
-                        .copied()
-                        .chain(fields.iter().map(|(f, _)| *f));
-                    problems.unknown_setting(&setting_path, name, valid.collect::<Vec<_>>());
-                }
-                // a widget from config.lua: its own settings are its business
-                (None, None) => {
-                    widget.insert(name.into(), owned(setting.get_ref()));
-                }
-            }
-        }
-
-        if kind == "command" && !widget.contains_key("run") {
-            problems.add_at(
-                &item_path,
-                line,
-                format!("command widget {number} needs 'run'"),
-            );
-            continue;
-        }
-        widgets.push(Value::Table(widget));
+        let widget = bar_widget(item, number, path, problems);
+        widgets.push(Value::Table(widget.unwrap_or_default()));
     }
     Some(Value::Array(widgets))
+}
+
+fn bar_widget(
+    item: &Spanned<DeValue>,
+    number: usize,
+    path: &[String],
+    problems: &mut Problems,
+) -> Option<Table> {
+    let item_path = vec![format!("bar[{number}]")];
+    let line = problems.line_of(&item.span()).or(problems.line(path));
+    problems.record_line(&item_path, line);
+    let kind = match item.get_ref() {
+        DeValue::Table(t) => {
+            t.iter()
+                .find(|(k, _)| k.get_ref() == "type")
+                .and_then(|(_, v)| match v.get_ref() {
+                    DeValue::String(s) => Some(s.to_string()),
+                    _ => None,
+                })
+        }
+        _ => None,
+    };
+    let (Some(kind), DeValue::Table(table)) = (kind, item.get_ref()) else {
+        problems.add(&item_path, format!("widget {number} needs a 'type'"));
+        return None;
+    };
+
+    let own = BAR_WIDGETS.iter().find(|(name, _)| *name == kind);
+    let mut widget = Table::new();
+    for (key, setting) in table {
+        let name = key.get_ref().as_ref();
+        let setting_path = with(&item_path, name);
+        problems.record(&setting_path, &key.span());
+        // a spacer's width can be 0: it fills the free space
+        if name == "width" && kind == "spacer" {
+            match integer(setting, &setting_path, problems) {
+                Some(n) if n >= 0 => {
+                    widget.insert(name.into(), Value::Integer(n));
+                }
+                Some(_) => problems.add(&setting_path, "expected 0 or a number above 0"),
+                None => {}
+            }
+            continue;
+        }
+        if name == "format" && strftime_in_format(&kind, setting) {
+            let field = if kind == "clock" { "time" } else { "date" };
+            let message = format!(
+                "is the text around the {field}, with {{}} for it; \
+                 put strftime patterns in '{field}_format'"
+            );
+            problems.add(&setting_path, message);
+            continue;
+        }
+        let check = common_check(name).or_else(|| {
+            own.and_then(|(_, fields)| fields.iter().find(|(f, _)| *f == name))
+                .map(|(_, c)| c)
+        });
+        match (check, own) {
+            (Some(check), _) => {
+                if let Some(value) = check.check(setting, &setting_path, problems) {
+                    widget.insert(name.into(), value);
+                }
+            }
+            (None, Some((_, fields))) => {
+                let valid = BAR_COMMON
+                    .iter()
+                    .copied()
+                    .chain(fields.iter().map(|(f, _)| *f));
+                problems.unknown_setting(&setting_path, name, valid.collect::<Vec<_>>());
+            }
+            // a widget from config.lua: its own settings are its business
+            (None, None) => {
+                widget.insert(name.into(), owned(setting.get_ref()));
+            }
+        }
+    }
+
+    for (required_by, setting) in BAR_REQUIRED {
+        if kind == *required_by && !widget.contains_key(*setting) {
+            // a bad value was reported already
+            let written = table.iter().any(|(k, _)| k.get_ref() == *setting);
+            if !written {
+                problems.add(
+                    &item_path,
+                    format!("{kind} widget {number} needs '{setting}'"),
+                );
+            }
+            return None;
+        }
+    }
+    Some(widget)
+}
+
+/// `format = "%H:%M"` on a clock or date: Python TOML read it as the time
+/// format, dooit v4 says where it goes
+fn strftime_in_format(kind: &str, setting: &Spanned<DeValue>) -> bool {
+    matches!(kind, "clock" | "date")
+        && matches!(setting.get_ref(), DeValue::String(s) if s.contains('%') && !s.contains("{}"))
 }
 
 /// A parsed value as a plain `toml` value, as written

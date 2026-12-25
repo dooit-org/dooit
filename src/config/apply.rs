@@ -4,8 +4,9 @@
 //! formatting, bar, dashboard) beside these. Problems found while applying
 //! (an unknown action) go into the same `Problems` as the file's own.
 
-use super::{Config, Problems, keys};
+use super::{Config, Problems, bar, keys};
 use crate::app::App;
+use crate::bar::default_bar;
 use crate::keys::KeyMap;
 
 /// Applies every section dooit supports so far
@@ -15,6 +16,20 @@ pub fn apply(app: &mut App, config: &Config, problems: &mut Problems) {
     app.todo_layout = config.todo_layout();
     app.formats = config.formats();
     apply_keys(app, config, problems);
+    apply_bar(app, config, problems);
+}
+
+/// `[[bar]]`: the widgets in order, or the default bar when there are none
+/// (none written, or every entry rejected). After the keys: tickers bind
+/// theirs only where `[keys]` left room.
+pub fn apply_bar(app: &mut App, config: &Config, problems: &mut Problems) {
+    let (widgets, ticker_keys) = bar::build(&config.bar_entries(), problems);
+    app.bar = if widgets.is_empty() {
+        default_bar()
+    } else {
+        widgets
+    };
+    bar::bind_ticker_keys(&mut app.keys, &ticker_keys, problems);
 }
 
 /// `theme` and `[themes]`: every theme becomes available to `set_theme`,

@@ -7,11 +7,12 @@
 //! `Problems` says what's wrong, shown at startup.
 //!
 //! Every section of the schema is checked now; `apply` puts in the ones dooit
-//! uses so far (`theme`/`[themes]`, `[general]`, `[layout]`, `[keys]`, `[todo.*]` and
-//! `[workspace.description]`). Later tickets read their
+//! uses so far (`theme`/`[themes]`, `[general]`, `[layout]`, `[keys]`, `[todo.*]`,
+//! `[workspace.description]` and `[[bar]]`). Later tickets read their
 //! sections from `Config::table` (or add a typed getter here) and apply them.
 
 pub mod apply;
+pub mod bar;
 mod closest;
 pub mod keys;
 pub mod problems;

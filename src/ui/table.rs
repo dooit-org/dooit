@@ -21,7 +21,7 @@ pub fn column_widths(widest: &[usize], max_width: usize, expand: bool) -> Vec<us
     let mut table_width: usize = widths.iter().sum();
 
     if table_width > max_width {
-        widths = collapse_widths(&widths, max_width);
+        widths = collapse_widths(&widths, &vec![true; widths.len()], max_width);
         table_width = widths.iter().sum();
         // last resort: take the same from every column
         if table_width > max_width {
@@ -40,23 +40,35 @@ pub fn column_widths(widest: &[usize], max_width: usize, expand: bool) -> Vec<us
     widths
 }
 
-/// Shrinks the widest columns down towards the next widest until the total
-/// fits, like Rich's `_collapse_widths`
-fn collapse_widths(widths: &[usize], max_width: usize) -> Vec<usize> {
+/// Shrinks the widest columns that may wrap down towards the next widest
+/// until the total fits, like Rich's `_collapse_widths`
+pub(crate) fn collapse_widths(widths: &[usize], wrapable: &[bool], max_width: usize) -> Vec<usize> {
     let mut widths = widths.to_vec();
     let mut total: usize = widths.iter().sum();
     while total > 0 && total > max_width {
         let excess = total - max_width;
-        let widest = *widths.iter().max().unwrap_or(&0);
+        let Some(widest) = widths
+            .iter()
+            .zip(wrapable)
+            .filter(|(_, wraps)| **wraps)
+            .map(|(w, _)| *w)
+            .max()
+        else {
+            break;
+        };
         let second = widths
             .iter()
-            .copied()
-            .filter(|&w| w != widest)
+            .zip(wrapable)
+            .map(|(&w, &wraps)| if wraps && w != widest { w } else { 0 })
             .max()
             .unwrap_or(0);
         let difference = widest - second;
-        let ratios: Vec<usize> = widths.iter().map(|&w| usize::from(w == widest)).collect();
-        if difference == 0 {
+        let ratios: Vec<usize> = widths
+            .iter()
+            .zip(wrapable)
+            .map(|(&w, &wraps)| usize::from(wraps && w == widest))
+            .collect();
+        if difference == 0 || ratios.iter().all(|&r| r == 0) {
             break;
         }
         let max_reduce = vec![excess.min(difference); widths.len()];
@@ -68,7 +80,7 @@ fn collapse_widths(widths: &[usize], max_width: usize) -> Vec<usize> {
 
 /// Rich's `ratio_reduce`: takes `total` away from `values` in proportion to
 /// `ratios`, at most `maximums` from each
-fn ratio_reduce(
+pub(crate) fn ratio_reduce(
     total: usize,
     ratios: &[usize],
     maximums: &[usize],
@@ -99,9 +111,35 @@ fn ratio_reduce(
     result
 }
 
+/// Rich's `ratio_distribute` with minimums: shares `total` out in proportion
+/// to `ratios`, rounding up as it goes, each share at least its minimum
+/// (`total` may be negative, as in Rich, when the minimums don't fit)
+pub(crate) fn ratio_distribute_min(total: i64, ratios: &[usize], minimums: &[usize]) -> Vec<usize> {
+    let ratios: Vec<usize> = ratios
+        .iter()
+        .zip(minimums)
+        .map(|(&r, &m)| if m > 0 { r } else { 0 })
+        .collect();
+    let mut total_ratio: usize = ratios.iter().sum();
+    let mut remaining = total;
+    let mut result = Vec::with_capacity(ratios.len());
+    for (&ratio, &minimum) in ratios.iter().zip(minimums) {
+        let share = if total_ratio > 0 {
+            let share = (ratio as f64 * remaining as f64 / total_ratio as f64).ceil() as i64;
+            share.max(minimum as i64)
+        } else {
+            remaining
+        };
+        result.push(share.max(0) as usize);
+        total_ratio -= ratio;
+        remaining -= share;
+    }
+    result
+}
+
 /// Rich's `ratio_distribute` (without minimums): shares `total` out in
 /// proportion to `ratios`, rounding up as it goes
-fn ratio_distribute(total: usize, ratios: &[usize]) -> Vec<usize> {
+pub(crate) fn ratio_distribute(total: usize, ratios: &[usize]) -> Vec<usize> {
     let mut total_ratio: usize = ratios.iter().sum();
     let mut remaining = total;
     let mut result = Vec::with_capacity(ratios.len());

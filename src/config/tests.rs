@@ -596,3 +596,155 @@ fn template_markup_and_placeholders_pass_when_right() {
         assert!(problems.is_empty(), "{text}: {problems:?}");
     }
 }
+
+// ---------------- bar ----------------
+
+#[test]
+fn every_widget_type_loads() {
+    let text = r#"
+[[bar]]
+type = "mode"
+format = "[bold]{}[/]"
+modes = { normal = { label = "NOR" }, insert = { label = "INS", bg = "green" } }
+[[bar]]
+type = "spacer"
+width = 2
+[[bar]]
+type = "clock"
+time_format = "%H:%M"
+[[bar]]
+type = "date"
+date_format = "%d %b"
+[[bar]]
+type = "user"
+[[bar]]
+type = "workspace"
+no_workspace_text = "[dim]none[/]"
+[[bar]]
+type = "text"
+text = "[red]hi[/]"
+[[bar]]
+type = "platform"
+icon = false
+[[bar]]
+type = "ticker"
+resume_key = "<ctrl+t>"
+stop_key = "T"
+default_text = "idle"
+paused_text = "paused"
+[[bar]]
+type = "status_icons"
+completed_icon = "c"
+pending_icon = "p"
+overdue_icon = "o"
+[[bar]]
+type = "workspace_progress"
+format = " {}% "
+[[bar]]
+type = "powerline"
+glyph = "left_rounded"
+color = "primary"
+[[bar]]
+type = "command"
+run = "echo hi"
+every = 3
+"#;
+    let (app, problems) = applied(text);
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(app.bar.len(), 13);
+    assert_eq!(
+        binding(&app, "<ctrl+t>"),
+        Some(&Binding::action("ticker_resume"))
+    );
+    assert_eq!(binding(&app, "T"), Some(&Binding::action("ticker_stop")));
+}
+
+#[test]
+fn widget_types_and_glyphs_match_the_schema() {
+    let names: Vec<&str> = schema::BAR_WIDGETS.iter().map(|(n, _)| *n).collect();
+    assert_eq!(names, crate::bar::WIDGET_TYPES);
+    let glyphs: Vec<&str> = crate::bar::POWERLINE_GLYPHS
+        .iter()
+        .map(|(n, _)| *n)
+        .collect();
+    assert_eq!(glyphs, schema::POWERLINE_GLYPH_NAMES);
+}
+
+#[test]
+fn the_default_bar_matches_default_toml() {
+    let (app, problems) = applied("");
+    assert!(problems.is_empty());
+    assert_eq!(app.bar, crate::bar::default_bar());
+    assert_eq!(App::new(Store::open_in_memory().unwrap()).bar, app.bar);
+}
+
+#[test]
+fn an_empty_bar_falls_back_to_the_default() {
+    for text in [
+        "bar = []",
+        "[[bar]]\ntype = \"powerline\"",
+        "[[bar]]\ntype = \"nope\"",
+    ] {
+        let (app, _) = applied(text);
+        assert_eq!(app.bar, crate::bar::default_bar(), "{text}");
+    }
+}
+
+#[test]
+fn bar_mistakes_are_reported_and_skipped() {
+    let (app, problems) = applied(
+        "[[bar]]\ntype = \"clok\"\n[[bar]]\ntype = \"user\"\n[[bar]]\ntype = \"powerline\"\nglyph = \"right_arow\"\n[[bar]]\ntype = \"clock\"\nformat = \"%H:%M\"\n[[bar]]\ntype = \"text\"\ntext = \"[gren]x[/]\"\n",
+    );
+    assert_eq!(
+        problems,
+        [
+            "bar[3].glyph (line 7): unknown value 'right_arow', did you mean 'right_arrow'?",
+            "bar[4].format (line 10): is the text around the time, with {} for it; put strftime patterns in 'time_format'",
+            "bar[5].text (line 13): '[gren]': unknown color or style 'gren', did you mean 'green'?",
+            // found when the bar is built, after the file is checked
+            "bar[1].type (line 2): unknown value 'clok', did you mean 'clock'?",
+        ]
+    );
+    // the clock keeps its default format, the text widget its (empty) text
+    assert_eq!(app.bar.len(), 3);
+}
+
+#[test]
+fn bar_problems_are_reported_once() {
+    let cases = [
+        "[[bar]]\ntype = \"spacer\"\nformat = \"{x}\"",
+        "[[bar]]\ntype = \"date\"\nformat = \"%d\"",
+        "[[bar]]\ntype = \"mode\"\nmodes = { date = { label = \"D\" } }",
+        "[[bar]]\ntype = \"ticker\"\nresume_key = 1",
+        "[[bar]]\ntype = \"platform\"\nicon = \"yes\"",
+        "[[bar]]\ntype = \"powerline\"\nglyph = \"x\"",
+        "[[bar]]\ntype = \"powerline\"",
+        "[[bar]]\ntype = \"workspace\"\ntext = \"x\"",
+    ];
+    for text in cases {
+        let (_, problems) = load(text);
+        assert_eq!(problems.len(), 1, "{text}: {problems:?}");
+    }
+}
+
+#[test]
+fn ticker_keys_never_replace_other_bindings() {
+    let (app, problems) = applied(
+        "[keys]\n\"S\" = \"quit\"\n[[bar]]\ntype = \"ticker\"\n[[bar]]\ntype = \"ticker\"\nresume_key = \"g\"\nstop_key = \"\"\n",
+    );
+    assert_eq!(
+        problems,
+        [
+            "bar[1].stop_key (line 3): 'S' clashes with the key 'S' (quit), so the ticker doesn't use it; pick another key, or unbind 'S' in [keys]",
+            "bar[2].resume_key (line 7): 'g' clashes with the key 'gg' (go_to_top), so the ticker doesn't use it; pick another key, or unbind 'gg' in [keys]",
+        ]
+    );
+    assert_eq!(binding(&app, "s"), Some(&Binding::action("ticker_resume")));
+    assert_eq!(binding(&app, "S"), Some(&Binding::action("quit")));
+
+    // freed in [keys], the key is the ticker's
+    let (app, problems) =
+        applied("[keys]\n\"gg\" = \"none\"\n[[bar]]\ntype = \"ticker\"\nresume_key = \"g\"\n");
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(binding(&app, "g"), Some(&Binding::action("ticker_resume")));
+}

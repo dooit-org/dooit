@@ -37,7 +37,9 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> io::Result<()> {
             return Ok(());
         }
 
-        if event::poll(wait_time())? {
+        // a running ticker turns over between the clock's seconds
+        let wait = app.next_wake().map_or(wait_time(), |d| d.min(wait_time()));
+        if event::poll(wait)? {
             match event::read()? {
                 Event::Key(key) if key.kind != KeyEventKind::Release => {
                     app.handle_key(&key_name(&key));

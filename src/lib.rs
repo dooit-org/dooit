@@ -1,6 +1,7 @@
 //! dooit: a todo manager for the terminal
 
 pub mod app;
+pub mod bar;
 pub mod cli;
 pub mod clipboard;
 pub mod config;

@@ -1,6 +1,6 @@
 # dooit-extras "config 2" (site/docs/configs/code/config2.py): its theme,
-# layout and column formatting in TOML. Its bar and dashboard are tickets 10
-# and 11. Icons are written as escapes; they're Nerd Font glyphs.
+# layout, column formatting and bar in TOML. Its dashboard is ticket 11.
+# Icons are written as escapes; they're Nerd Font glyphs.
 
 # its catppuccin differs from the built-in one in three colours
 theme = "catppuccin-extras"
@@ -54,3 +54,45 @@ highlight_tags = "primary"
 tag_format = "\uf02b {}"
 strike_completed = true
 dim_completed = true
+
+# ---------------- bar ----------------
+
+# TextBox(api, " \U000f011b ", bg=theme.magenta)
+[[bar]]
+type = "text"
+text = " \U000f011b "
+format = "{}"
+color = "background1"
+bg = "magenta"
+
+# Spacer(api, width=1)
+[[bar]]
+type = "spacer"
+width = 1
+
+# Mode(api, format_normal=" \U000f0df8 NORMAL ", format_insert=" \U000f06ff INSERT ")
+[[bar]]
+type = "mode"
+format = "{}"
+modes = { normal = { label = " \U000f0df8 NORMAL " }, insert = { label = " \U000f06ff INSERT ", bg = "primary" } }
+
+# Spacer(api, width=0)
+[[bar]]
+type = "spacer"
+
+# WorkspaceProgress(api, fmt=" \U000f07af {}% ", bg=theme.secondary)
+[[bar]]
+type = "workspace_progress"
+format = " \U000f07af {}% "
+bg = "secondary"
+
+# Spacer(api, width=1)
+[[bar]]
+type = "spacer"
+width = 1
+
+# Date(api, fmt=" \U000f00f0 {} "), in extras' primary
+[[bar]]
+type = "date"
+format = " \U000f00f0 {} "
+bg = "primary"

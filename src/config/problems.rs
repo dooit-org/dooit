@@ -67,6 +67,14 @@ impl Problems {
         }
     }
 
+    /// Remembers the line of something with no span of its own (a list
+    /// item), for problems found later
+    pub fn record_line(&mut self, path: &[String], line: Option<usize>) {
+        if let Some(line) = line {
+            self.lines.entry(path.to_vec()).or_insert(line);
+        }
+    }
+
     /// The line the setting at `path` is written on, if known
     pub fn line(&self, path: &[String]) -> Option<usize> {
         self.lines.get(path).copied()

@@ -1,0 +1,15 @@
+---
+source: tests/bar_widgets.rs
+expression: "style_dump(&bar(&mut app, 80))"
+---
+ NORMAL                                              1  2  1    󰥔  10:30 AM 
+
+a #2E3440 on #8FBCBB
+b #ECEFF4 on #3B4252
+c #2E3440 on #3B4252
+d #A3BE8C on #3B4252
+e #EBCB8B on #3B4252
+f #BF616A on #3B4252
+g #ECEFF4 on #434C5E
+
+aaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcdddceeecfffcaaaaaagggggggggg

@@ -13,10 +13,13 @@ pub use search_sort::SortBar;
 
 use std::collections::HashMap;
 
-use chrono::{Local, NaiveDateTime};
+use std::time::Duration;
+
+use chrono::{Local, NaiveDateTime, Utc};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
+use crate::bar::{BarState, BarWidget, Stopwatch, WidgetKind, default_bar};
 use crate::edit::{EditTarget, Editing, parse_todo_input};
 use crate::format::{DEFAULT_TODO_LAYOUT, Formats, TodoColumn, edit_value};
 use crate::input::Input;
@@ -105,6 +108,10 @@ pub struct App {
     pub formats: Formats,
     /// What the right pane shows while no workspace is highlighted
     pub dashboard: Vec<String>,
+    /// The bar's widgets, left to right (`[[bar]]`)
+    pub bar: Vec<BarWidget>,
+    /// The ticker widgets' stopwatch, one for the whole app
+    pub ticker: Stopwatch,
     pub mode: Mode,
     /// The edit in progress, in INSERT mode
     pub editing: Option<Editing>,
@@ -144,6 +151,8 @@ impl App {
             todo_layout: DEFAULT_TODO_LAYOUT.to_vec(),
             formats: Formats::default(),
             dashboard: DEFAULT_DASHBOARD.iter().map(|l| l.to_string()).collect(),
+            bar: default_bar(),
+            ticker: Stopwatch::default(),
             mode: Mode::Normal,
             editing: None,
             overlay: None,
@@ -164,6 +173,39 @@ impl App {
 
     pub fn now(&self) -> NaiveDateTime {
         self.fixed_now.unwrap_or_else(|| Local::now().naive_local())
+    }
+
+    /// The stopwatch's clock: UTC, so a change of local time (daylight
+    /// saving) doesn't jump it; `fixed_now` in tests
+    fn ticker_now(&self) -> NaiveDateTime {
+        self.fixed_now.unwrap_or_else(|| Utc::now().naive_utc())
+    }
+
+    /// What the bar's widgets read when drawn
+    pub fn bar_state(&self) -> BarState<'_> {
+        BarState {
+            mode: self.mode,
+            now: self.now(),
+            username: &self.username,
+            store: &self.store,
+            workspace: self.current_workspace(),
+            ticker: &self.ticker,
+            ticker_now: self.ticker_now(),
+        }
+    }
+
+    /// How soon something on screen changes by itself, when that's sooner
+    /// than the runtime's own wake-ups: a running ticker's next second
+    pub fn next_wake(&self) -> Option<Duration> {
+        let ticking = self
+            .bar
+            .iter()
+            .any(|w| matches!(w.kind, WidgetKind::Ticker { .. }));
+        if ticking {
+            self.ticker.next_change(self.ticker_now())
+        } else {
+            None
+        }
     }
 
     pub fn workspace_rows(&self) -> Vec<Row> {
@@ -371,6 +413,14 @@ impl App {
             "start_search" => self.start_search()?,
             "start_sort" => self.start_sort()?,
             "show_help" => self.show_help(),
+            "ticker_resume" => {
+                let now = self.ticker_now();
+                self.ticker.resume(now);
+            }
+            "ticker_stop" => {
+                let now = self.ticker_now();
+                self.ticker.stop(now);
+            }
             "set_theme" => {
                 let name = args.first().map(String::as_str).unwrap_or_default();
                 if let Err(message) = self.set_theme(name) {

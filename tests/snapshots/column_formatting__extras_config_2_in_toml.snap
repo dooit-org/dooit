@@ -14,7 +14,7 @@ expression: style_dump(&buffer)
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- NORMAL                                                                           10:30:00   tester 
+ 󰄛   󰷸 NORMAL                                                                      󰞯 25%   󰃰 Dec 25 
 
 a #45475A on #1E1E2E
 b #A6ADC8 on #45475A
@@ -36,8 +36,9 @@ q #9197B0 on #1E1E2E
 r #F9E2AF on #1E1E2E
 s #F38BA8 on #1E1E2E
 t #8187B7 on #1E1E2E strike
-u #CDD6F4 on #313244
-v #1E1E2E on #89B4FA
+u #1E1E2E on #F5C2E7
+v #CDD6F4 on #313244
+w #1E1E2E on #89B4FA
 
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
@@ -51,4 +52,4 @@ aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-dddddddduuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuvvvvvvvvvvuvvvvvvvv
+uuuvddddddddddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvwwwwwwwvdddddddddd

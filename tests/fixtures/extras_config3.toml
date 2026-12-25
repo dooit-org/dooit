@@ -1,7 +1,7 @@
 # dooit-extras "config 3" (site/docs/configs/code/config3.py): its theme,
-# layout and column formatting in TOML. Its bar, dashboard and dimmed
-# unfocused pane are tickets 10 and 11. Icons are written as escapes; they're
-# Nerd Font glyphs.
+# layout, column formatting and bar in TOML. Its dashboard and dimmed
+# unfocused pane are ticket 11. Icons are written as escapes; they're Nerd
+# Font glyphs.
 
 # the same colours as its Everforest
 theme = "dooit-everforest"
@@ -47,3 +47,48 @@ highlight_tags = "primary"
 tag_format = "\U000f032a {}"
 strike_completed = true
 dim_completed = true
+
+# ---------------- bar ----------------
+
+# Mode(api, format_normal="NOR", format_insert="INS",
+#      fmt=" \U000f032a {}" in bold background1 on primary)
+[[bar]]
+type = "mode"
+format = " \U000f032a {}"
+bold = true
+modes = { normal = { label = "NOR" }, insert = { label = "INS", bg = "primary" } }
+
+# Powerline.right_rounded(api, fg=theme.primary)
+[[bar]]
+type = "powerline"
+glyph = "right_rounded"
+color = "primary"
+
+# Spacer(api, width=0)
+[[bar]]
+type = "spacer"
+
+# Powerline.left_rounded(api, fg=theme.primary)
+[[bar]]
+type = "powerline"
+glyph = "left_rounded"
+color = "primary"
+
+# Ticker(api, fmt=" \U000f13ab {} "), started with s and paused or reset with S
+[[bar]]
+type = "ticker"
+format = " \U000f13ab {} "
+
+# Powerline.left_rounded(api, fg=theme.yellow, bg=theme.primary)
+[[bar]]
+type = "powerline"
+glyph = "left_rounded"
+color = "yellow"
+bg = "primary"
+
+# Clock(api, format="%H:%M", fmt=" \U000f0954 {} ", bg=theme.yellow)
+[[bar]]
+type = "clock"
+time_format = "%H:%M"
+format = " \U000f0954 {} "
+bg = "yellow"

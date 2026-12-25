@@ -1,5 +1,5 @@
 # dooit-extras "config 1" (site/docs/configs/code/config1.py), its column
-# formatting in TOML. Its bar and dashboard are tickets 10 and 11.
+# formatting and bar in TOML. Its dashboard is ticket 11.
 # Icons are written as escapes; they're Nerd Font glyphs.
 
 # description_children_count(" ({}) " in primary): sub-workspaces, none when 0
@@ -32,3 +32,52 @@ overdue = { text = "\uf273 " }
 format_with_children = "{description}[green] \uf05d {done}/{total}[/]"
 highlight_tags = "primary"
 tag_format = "\uf02b {}"
+
+# ---------------- bar ----------------
+
+# Mode(api); extras' Mode used primary in INSERT too
+[[bar]]
+type = "mode"
+modes = { insert = { bg = "primary" } }
+
+# Spacer(api, width=0)
+[[bar]]
+type = "spacer"
+
+# StatusIcons(api, bg=theme.background2)
+[[bar]]
+type = "status_icons"
+bg = "background2"
+
+# TextBox(api, text=" \uf2dc ", bg=theme.primary); extras' text was
+# background1, and format "{}"
+[[bar]]
+type = "text"
+text = " \uf2dc "
+format = "{}"
+color = "background1"
+bg = "primary"
+
+# TextBox(api, text=" -4°C ", fg=theme.foreground3, bg=theme.background3):
+# a weather report, which needs the command widget (ticket 12)
+# [[bar]]
+# type = "command"
+# run = "curl -s 'wttr.in/?format=%t'"
+# every = 600
+# color = "foreground3"
+# bg = "background3"
+
+# TextBox(api, text=" \U000f0954 ", bg=theme.primary)
+[[bar]]
+type = "text"
+text = " \U000f0954 "
+format = "{}"
+color = "background1"
+bg = "primary"
+
+# Clock(api, format="%I:%M %p", fg=theme.foreground3, bg=theme.background3)
+[[bar]]
+type = "clock"
+time_format = "%I:%M %p"
+color = "foreground3"
+bg = "background3"

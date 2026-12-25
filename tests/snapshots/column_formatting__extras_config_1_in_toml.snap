@@ -14,7 +14,7 @@ expression: style_dump(&buffer)
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- NORMAL                                                                           10:30:00   tester 
+ NORMAL                                                                  1  3  1    󰥔  10:30 AM 
 
 a #434C5E on #2E3440
 b #D8DEE9 on #434C5E
@@ -35,7 +35,11 @@ p #EBCB8B on #2E3440
 q #BF616A on #2E3440
 r #BF616A on #2E3440 bold
 s #ECEFF4 on #3B4252
-t #2E3440 on #81A1C1
+t #2E3440 on #3B4252
+u #A3BE8C on #3B4252
+v #EBCB8B on #3B4252
+w #BF616A on #3B4252
+x #ECEFF4 on #434C5E
 
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
@@ -49,4 +53,4 @@ aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-ddddddddsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssttttttttttstttttttt
+ddddddddssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssstuuutvvvtwwwtddddddxxxxxxxxxx

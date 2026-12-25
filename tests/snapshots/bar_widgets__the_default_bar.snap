@@ -1,0 +1,11 @@
+---
+source: tests/bar_widgets.rs
+expression: "style_dump(&bar(&mut app, 60))"
+---
+ NORMAL                                   10:30:00   tester 
+
+a #2E3440 on #8FBCBB
+b #ECEFF4 on #3B4252
+c #2E3440 on #81A1C1
+
+aaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbccccccccccbcccccccc

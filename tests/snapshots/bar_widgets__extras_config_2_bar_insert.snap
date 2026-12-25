@@ -1,0 +1,12 @@
+---
+source: tests/bar_widgets.rs
+expression: "style_dump(&bar(&mut app, 80))"
+---
+ 󰄛   󰛿 INSERT                                                  󰞯 33%   󰃰 Dec 25 
+
+a #1E1E2E on #F5C2E7
+b #CDD6F4 on #313244
+c #1E1E2E on #B4BEFE
+d #1E1E2E on #89B4FA
+
+aaabccccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbdddddddbcccccccccc
