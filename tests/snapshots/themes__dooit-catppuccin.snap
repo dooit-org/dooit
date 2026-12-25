@@ -1,0 +1,36 @@
+---
+source: tests/themes.rs
+expression: colour_dump(&buffer)
+---
+┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃          ┃┃                                              ┃
+┃  Work    ┃┃  !  Overdue           2026-12-21 (10:30) !4  ┃
+┃  Home    ┃┃  x  Done              2026-12-23 (10:30) !2  ┃
+┃          ┃┃  !  Later             2026-12-22 (10:30) !3  ┃
+┃          ┃┃                                              ┃
+┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ NORMAL                                   10:30:00   tester 
+
+a #45475A on #1E1E2E
+b #A6ADC8 on #45475A
+c #CBA6F7 on #1E1E2E
+d #1E1E2E on #CBA6F7
+e #CDD6F4 on #1E1E2E
+f #E0E0E0 on #45475A
+g #CDD6F4 on #485A7F bold
+h #F38BA8 on #485A7F bold
+i #A6E3A1 on #1E1E2E bold
+j #F9E2AF on #1E1E2E bold
+k #F38BA8 on #1E1E2E bold
+l #FAB387 on #1E1E2E bold
+m #CDD6F4 on #313244
+n #1E1E2E on #89B4FA
+
+aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
+aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+aeffffffffeaceghggggggggggggggggggggggggggggggggggggggghhgec
+aeeeeeeeeeeaceeieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejjeec
+aeeeeeeeeeeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeelleec
+aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc
+ddddddddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmnnnnnnnnnnmnnnnnnnn

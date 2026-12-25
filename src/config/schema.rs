@@ -239,14 +239,7 @@ impl Check {
                 }
                 Some(Value::Integer(n))
             }
-            Check::Color => {
-                let color = text(value, path, problems)?;
-                if !is_color(&color) {
-                    problems.unknown(path, &color, COLOR_NAMES);
-                    return None;
-                }
-                Some(Value::String(color))
-            }
+            Check::Color => color_value(value, path, problems).map(Value::String),
             Check::Choice(choices) => {
                 let word = text(value, path, problems)?;
                 if !choices.contains(&word.as_str()) {
@@ -464,6 +457,34 @@ pub fn placeholders(format: &str) -> Vec<String> {
     names
 }
 
+/// A colour setting's value, or `None` with what's wrong recorded
+fn color_value(
+    value: &Spanned<DeValue>,
+    path: &[String],
+    problems: &mut Problems,
+) -> Option<String> {
+    let DeValue::String(color) = value.get_ref() else {
+        return mistyped(value, "a color like '#88C0D0'", path, problems);
+    };
+    if is_color(color) {
+        return Some(color.to_string());
+    }
+    problems.add(path, color_message(color));
+    None
+}
+
+/// What's wrong with a colour that isn't one, with the closest theme colour
+/// name for a typo
+pub fn color_message(value: &str) -> String {
+    let like_hex = value.starts_with('#');
+    match super::closest(value, COLOR_NAMES) {
+        Some(close) if !like_hex => {
+            format!("unknown color '{value}', did you mean '{close}'?")
+        }
+        _ => format!("expected a theme color name or a color like '#88C0D0', got '{value}'"),
+    }
+}
+
 /// Whether a setting can use this as a colour
 ///
 /// Theme colour names, `#RRGGBB` and `#RGB`. (Python also took Rich's colour
@@ -480,16 +501,7 @@ pub fn is_hex(value: &str) -> bool {
 
 // ---------------- themes ----------------
 
-/// The built-in themes (decision I); a user theme can't take their names
-pub const BUILTIN_THEMES: &[&str] = &[
-    "dooit-nord",
-    "dooit-gruvbox",
-    "dooit-catppuccin",
-    "dooit-dracula",
-    "dooit-material",
-    "dooit-nymph",
-    "dooit-everforest",
-];
+pub use crate::theme::BUILTIN_THEMES;
 
 /// `[themes.<name>]`: `extends` and any theme colour, as a hex value or
 /// another colour name
@@ -526,14 +538,8 @@ fn themes(value: &Spanned<DeValue>, path: &[String], problems: &mut Problems) ->
                 problems.unknown_setting(&color_path, key_name, valid);
                 continue;
             }
-            match color.get_ref() {
-                DeValue::String(s) if is_color(s) => {
-                    checked.insert(key_name.into(), Value::String(s.to_string()));
-                }
-                other => problems.add(
-                    &color_path,
-                    format!("expected a color like '#88C0D0', got {}", describe(other)),
-                ),
+            if let Some(color) = color_value(color, &color_path, problems) {
+                checked.insert(key_name.into(), Value::String(color));
             }
         }
         result.insert(name.into(), Value::Table(checked));

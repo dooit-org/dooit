@@ -1,4 +1,9 @@
-//! Theme colours
+//! Theme colours and the built-in themes
+//!
+//! Everything on screen takes its colour from `App::theme`, so switching the
+//! theme recolours everything. The only exceptions are Textual's own
+//! constants below (`TEXTUAL_FOREGROUND`, `DIM_FACTOR`), which the Python
+//! version shows the same whatever the dooit theme.
 
 use ratatui::style::Color;
 
@@ -49,29 +54,148 @@ impl Default for Theme {
     }
 }
 
+/// The built-in themes (decision I), the default first; a user theme can't
+/// take their names
+pub const BUILTIN_THEMES: [&str; 7] = [
+    "dooit-nord",
+    "dooit-gruvbox",
+    "dooit-catppuccin",
+    "dooit-dracula",
+    "dooit-material",
+    "dooit-nymph",
+    "dooit-everforest",
+];
+
+/// One built-in theme: its colours in `COLOR_NAMES` order up to `cyan`, then
+/// which of them `primary` and `secondary` are
+struct Builtin {
+    name: &'static str,
+    colors: [&'static str; 14],
+    primary: &'static str,
+    secondary: &'static str,
+}
+
+/// Nord, gruvbox and catppuccin are the Python version's own themes; the
+/// rest come from the old dooit-extras package
+const BUILTINS: [Builtin; 7] = [
+    Builtin {
+        name: "dooit-nord",
+        colors: [
+            "#2E3440", "#3B4252", "#434C5E", "#D8DEE9", "#E5E9F0", "#ECEFF4", "#BF616A", "#D08770",
+            "#EBCB8B", "#A3BE8C", "#81A1C1", "#B48EAD", "#B48EAD", "#8FBCBB",
+        ],
+        primary: "cyan",
+        secondary: "blue",
+    },
+    Builtin {
+        name: "dooit-gruvbox",
+        colors: [
+            "#282828", "#3C3836", "#504945", "#D5C4A1", "#EBDBB2", "#FBF1C7", "#FB4934", "#FE8019",
+            "#FABD2F", "#B8BB26", "#83A598", "#D3869B", "#D3869B", "#8EC07C",
+        ],
+        primary: "yellow",
+        secondary: "blue",
+    },
+    Builtin {
+        name: "dooit-catppuccin",
+        colors: [
+            "#1E1E2E", "#313244", "#45475A", "#A6ADC8", "#BAC2DE", "#CDD6F4", "#F38BA8", "#FAB387",
+            "#F9E2AF", "#A6E3A1", "#89B4FA", "#CBA6F7", "#CBA6F7", "#94E2D5",
+        ],
+        primary: "purple",
+        secondary: "blue",
+    },
+    Builtin {
+        name: "dooit-dracula",
+        colors: [
+            "#282a36", "#44475a", "#5f637e", "#cccccc", "#e6e6e6", "#f8f8f2", "#ff5555", "#ffb86c",
+            "#f1fa8c", "#50fa7b", "#8be9fd", "#bd93f9", "#ff79c6", "#8be9fd",
+        ],
+        primary: "purple",
+        secondary: "cyan",
+    },
+    Builtin {
+        name: "dooit-material",
+        colors: [
+            "#263238", "#2E3C43", "#314549", "#90A4AE", "#B0BEC5", "#EEFFFF", "#F07178", "#F78C6C",
+            "#FFCB6B", "#C3E88D", "#82AAFF", "#C792EA", "#FF5370", "#89DDFF",
+        ],
+        primary: "blue",
+        secondary: "cyan",
+    },
+    Builtin {
+        name: "dooit-nymph",
+        colors: [
+            "#1A2023", "#252B2E", "#373D40", "#5B6265", "#BCC4C9", "#ECEFF4", "#BC7171", "#C99577",
+            "#D5BE82", "#9FBC85", "#7C9BB4", "#B48EAD", "#A883A2", "#89B7B0",
+        ],
+        primary: "cyan",
+        secondary: "blue",
+    },
+    Builtin {
+        name: "dooit-everforest",
+        colors: [
+            "#2b3339", "#323d43", "#3a454a", "#d3c6aa", "#e9e8d2", "#fdf6e3", "#e67e80", "#e69875",
+            "#dbbc7f", "#a7c080", "#7fbbb3", "#d699b6", "#d699b6", "#83c092",
+        ],
+        primary: "cyan",
+        secondary: "green",
+    },
+];
+
 impl Theme {
+    /// The default theme, dooit-nord
     pub fn nord() -> Self {
-        let cyan = hex("#8FBCBB");
-        let blue = hex("#81A1C1");
-        Theme {
-            name: "dooit-nord".into(),
-            background1: hex("#2E3440"),
-            background2: hex("#3B4252"),
-            background3: hex("#434C5E"),
-            foreground1: hex("#D8DEE9"),
-            foreground2: hex("#E5E9F0"),
-            foreground3: hex("#ECEFF4"),
-            red: hex("#BF616A"),
-            orange: hex("#D08770"),
-            yellow: hex("#EBCB8B"),
-            green: hex("#A3BE8C"),
-            blue,
-            purple: hex("#B48EAD"),
-            magenta: hex("#B48EAD"),
-            cyan,
-            primary: cyan,
-            secondary: blue,
+        Theme::builtin(BUILTIN_THEMES[0]).expect("nord is built in")
+    }
+
+    /// A built-in theme by name
+    pub fn builtin(name: &str) -> Option<Self> {
+        let builtin = BUILTINS.iter().find(|b| b.name == name)?;
+        // every slot is set from the table below
+        let black = Color::Rgb(0, 0, 0);
+        let mut theme = Theme {
+            name: builtin.name.into(),
+            background1: black,
+            background2: black,
+            background3: black,
+            foreground1: black,
+            foreground2: black,
+            foreground3: black,
+            red: black,
+            orange: black,
+            yellow: black,
+            green: black,
+            blue: black,
+            purple: black,
+            magenta: black,
+            cyan: black,
+            primary: black,
+            secondary: black,
+        };
+        for (name, value) in COLOR_NAMES.iter().zip(builtin.colors) {
+            theme.set(name, hex(value));
         }
+        theme.primary = theme.get(builtin.primary)?;
+        theme.secondary = theme.get(builtin.secondary)?;
+        Some(theme)
+    }
+
+    /// Every built-in theme, the default first
+    pub fn builtins() -> Vec<Self> {
+        BUILTIN_THEMES
+            .iter()
+            .filter_map(|name| Theme::builtin(name))
+            .collect()
+    }
+
+    /// The colour a colour setting names: a theme colour name (`"primary"`),
+    /// `#RRGGBB` or `#RGB`
+    ///
+    /// Settings keep the name and look it up when drawing, so switching
+    /// themes recolours them too.
+    pub fn resolve(&self, value: &str) -> Option<Color> {
+        self.get(value).or_else(|| parse_hex(value))
     }
 
     /// Looks a colour up by its name (`"primary"`, `"red"`, ...)
@@ -196,6 +320,31 @@ mod tests {
             blend(theme.foreground3, theme.background1, DIM_FACTOR),
             Color::Rgb(0xAB, 0xAF, 0xB6)
         );
+    }
+
+    #[test]
+    fn built_in_themes_pick_their_accents() {
+        let names: Vec<String> = Theme::builtins().into_iter().map(|t| t.name).collect();
+        assert_eq!(names, BUILTIN_THEMES);
+        let gruvbox = Theme::builtin("dooit-gruvbox").unwrap();
+        assert_eq!(gruvbox.background1, Color::Rgb(0x28, 0x28, 0x28));
+        assert_eq!(gruvbox.primary, gruvbox.yellow);
+        assert_eq!(gruvbox.secondary, gruvbox.blue);
+        let dracula = Theme::builtin("dooit-dracula").unwrap();
+        assert_eq!(dracula.primary, Color::Rgb(0xbd, 0x93, 0xf9));
+        assert_eq!(dracula.secondary, Color::Rgb(0x8b, 0xe9, 0xfd));
+        let everforest = Theme::builtin("dooit-everforest").unwrap();
+        assert_eq!(everforest.secondary, everforest.green);
+        assert_eq!(everforest.foreground3, Color::Rgb(0xfd, 0xf6, 0xe3));
+        assert!(Theme::builtin("dooit-nope").is_none());
+    }
+
+    #[test]
+    fn colour_settings_resolve_names_and_hex() {
+        let theme = Theme::nord();
+        assert_eq!(theme.resolve("primary"), Some(theme.cyan));
+        assert_eq!(theme.resolve("#f00"), Some(Color::Rgb(255, 0, 0)));
+        assert_eq!(theme.resolve("crimson"), None);
     }
 
     #[test]

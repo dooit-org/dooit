@@ -7,7 +7,7 @@
 //! `Problems` says what's wrong, shown at startup.
 //!
 //! Every section of the schema is checked now; `apply` puts in the ones dooit
-//! uses so far (`[general]`, `[layout]`, `[keys]`). Later tickets read their
+//! uses so far (`theme`/`[themes]`, `[general]`, `[layout]`, `[keys]`). Later tickets read their
 //! sections from `Config::table` (or add a typed getter here) and apply them.
 
 pub mod apply;
@@ -15,6 +15,7 @@ mod closest;
 pub mod keys;
 pub mod problems;
 pub mod schema;
+pub mod themes;
 
 pub use apply::apply;
 pub use closest::closest;
@@ -30,7 +31,8 @@ use toml::{Table, Value};
 
 use crate::app::Settings;
 use crate::format::TodoColumn;
-use schema::{BUILTIN_THEMES, merge, validate};
+use crate::theme::{BUILTIN_THEMES, Theme};
+use schema::{merge, validate};
 
 /// The built-in defaults; a user's file only needs what differs
 pub const DEFAULT_TOML: &str = include_str!("default.toml");
@@ -120,7 +122,7 @@ pub fn load_str(text: &str, path: Option<&Path>) -> (Config, Problems) {
         merged.extend(user_keys);
     }
 
-    check_theme_names(&mut table, &mut problems);
+    themes::check(&mut table, &mut problems);
     (Config { table, keys }, problems)
 }
 
@@ -144,43 +146,6 @@ fn parse(text: &str, problems: &mut Problems) -> Option<Table> {
             ));
             None
         }
-    }
-}
-
-/// `theme` and every `extends` must name a theme that exists
-///
-/// Ticket 08 builds the themes; the names can be checked already.
-fn check_theme_names(table: &mut Table, problems: &mut Problems) {
-    let user_themes: Vec<String> = section(table, "themes").keys().cloned().collect();
-    let mut all: Vec<&str> = BUILTIN_THEMES.to_vec();
-    all.extend(user_themes.iter().map(String::as_str));
-    all.sort();
-
-    let mut bad_extends = Vec::new();
-    for name in &user_themes {
-        let Some(base) = table["themes"][name].get("extends").and_then(Value::as_str) else {
-            continue;
-        };
-        if base == name || !all.contains(&base) {
-            let others: Vec<&str> = all.iter().copied().filter(|t| t != name).collect();
-            let path = ["themes", name, "extends"].map(String::from);
-            problems.unknown(&path, base, others);
-            bad_extends.push(name.clone());
-        }
-    }
-    for name in bad_extends {
-        if let Some(Value::Table(theme)) = table.get_mut("themes").and_then(|t| t.get_mut(&name)) {
-            theme.remove("extends");
-        }
-    }
-
-    let theme = table
-        .get("theme")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    if !all.contains(&theme) {
-        problems.unknown(&["theme".to_string()], theme, all.clone());
-        table.insert("theme".into(), Value::String(BUILTIN_THEMES[0].into()));
     }
 }
 
@@ -219,6 +184,11 @@ impl Config {
         self.get(&["theme"])
             .and_then(Value::as_str)
             .unwrap_or(BUILTIN_THEMES[0])
+    }
+
+    /// Every theme: the built-ins, then the user's `[themes]` in file order
+    pub fn themes(&self) -> Vec<Theme> {
+        themes::build(section(&self.table, "themes"))
     }
 
     /// `[general]`

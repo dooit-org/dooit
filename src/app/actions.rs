@@ -2,7 +2,7 @@
 //!
 //! The one list both the key engine and the config loader read, so a
 //! `[keys]` entry can be checked (name and arguments) before it's bound.
-//! Later tickets add their actions here (`set_theme`, `toggle_workspaces`, ...).
+//! Later tickets add their actions here (`toggle_workspaces`, ...).
 
 use crate::config::problems::unknown_message;
 
@@ -21,8 +21,18 @@ pub struct Action {
 pub struct Param {
     pub name: &'static str,
     pub required: bool,
-    /// The only values it takes, if it's a choice
-    pub values: Option<&'static [&'static str]>,
+    pub values: Values,
+}
+
+/// What an argument may be
+#[derive(Debug)]
+pub enum Values {
+    Any,
+    /// One of these words
+    OneOf(&'static [&'static str]),
+    /// The name of a theme (built-in or the user's), known only once the
+    /// config is loaded
+    Theme,
 }
 
 const fn action(name: &'static str, help: &'static str) -> Action {
@@ -72,7 +82,7 @@ pub const ACTIONS: &[Action] = &[
         params: &[Param {
             name: "column",
             required: true,
-            values: Some(COLUMNS),
+            values: Values::OneOf(COLUMNS),
         }],
     },
     action("add_sibling", "Add a sibling to highlighted item"),
@@ -120,14 +130,23 @@ pub const ACTIONS: &[Action] = &[
             Param {
                 name: "message",
                 required: true,
-                values: None,
+                values: Values::Any,
             },
             Param {
                 name: "level",
                 required: false,
-                values: Some(LEVELS),
+                values: Values::OneOf(LEVELS),
             },
         ],
+    },
+    Action {
+        name: "set_theme",
+        help: "Switch to another theme",
+        params: &[Param {
+            name: "name",
+            required: true,
+            values: Values::Theme,
+        }],
     },
     action("quit", "Quit dooit"),
     action("no_op", "Do nothing"),
@@ -144,17 +163,21 @@ pub fn action_help(name: &str) -> Option<&'static str> {
 }
 
 impl Action {
-    /// Whether `args` suit this action; the message says what's wrong
-    pub fn check_args(&self, args: &[String]) -> Result<(), String> {
+    /// Whether `args` suit this action, given the themes there are; the
+    /// message says what's wrong
+    pub fn check_args(&self, args: &[String], themes: &[&str]) -> Result<(), String> {
         let required = self.params.iter().filter(|p| p.required).count();
         let most = self.params.len();
         if args.len() < required || args.len() > most {
             return Err(self.arity_message(args.len()));
         }
         for (param, arg) in self.params.iter().zip(args) {
-            if let Some(values) = param.values
-                && !values.contains(&arg.as_str())
-            {
+            let values = match param.values {
+                Values::Any => continue,
+                Values::OneOf(values) => values,
+                Values::Theme => themes,
+            };
+            if !values.contains(&arg.as_str()) {
                 let message = unknown_message("value", arg, values.iter().copied());
                 return Err(format!("{} of '{}': {message}", param.name, self.name));
             }
@@ -194,21 +217,21 @@ mod tests {
     #[test]
     fn argument_counts_are_checked() {
         let edit = find_action("edit").unwrap();
-        assert!(edit.check_args(&args(&["due"])).is_ok());
+        assert!(edit.check_args(&args(&["due"]), &[]).is_ok());
         assert_eq!(
-            edit.check_args(&[]),
+            edit.check_args(&[], &[]),
             Err("'edit' takes args = [column], got 0".into())
         );
         assert_eq!(
-            find_action("quit").unwrap().check_args(&args(&["x"])),
+            find_action("quit").unwrap().check_args(&args(&["x"]), &[]),
             Err("'quit' takes no args, got 1".into())
         );
 
         let notify = find_action("notify").unwrap();
-        assert!(notify.check_args(&args(&["hi"])).is_ok());
-        assert!(notify.check_args(&args(&["hi", "error"])).is_ok());
+        assert!(notify.check_args(&args(&["hi"]), &[]).is_ok());
+        assert!(notify.check_args(&args(&["hi", "error"]), &[]).is_ok());
         assert_eq!(
-            notify.check_args(&args(&["a", "b", "c"])),
+            notify.check_args(&args(&["a", "b", "c"]), &[]),
             Err("'notify' takes args = [message, [level]], got 3".into())
         );
     }
@@ -217,8 +240,26 @@ mod tests {
     fn choices_suggest_the_closest_value() {
         let edit = find_action("edit").unwrap();
         assert_eq!(
-            edit.check_args(&args(&["descripton"])),
+            edit.check_args(&args(&["descripton"]), &[]),
             Err("column of 'edit': unknown value 'descripton', did you mean 'description'?".into())
+        );
+    }
+
+    #[test]
+    fn set_theme_takes_a_theme_that_exists() {
+        let set_theme = find_action("set_theme").unwrap();
+        let themes = ["dooit-nord", "mine"];
+        assert!(set_theme.check_args(&args(&["mine"]), &themes).is_ok());
+        assert_eq!(
+            set_theme.check_args(&args(&["dooit-nrod"]), &themes),
+            Err(
+                "name of 'set_theme': unknown value 'dooit-nrod', did you mean 'dooit-nord'?"
+                    .into()
+            )
+        );
+        assert_eq!(
+            set_theme.check_args(&[], &themes),
+            Err("'set_theme' takes args = [name], got 0".into())
         );
     }
 

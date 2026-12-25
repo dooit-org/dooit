@@ -387,12 +387,20 @@ fn actions_take_their_arguments() {
 
 #[test]
 fn every_action_can_be_bound_by_name() {
+    use crate::app::Values;
     for action in crate::app::ACTIONS {
         let args: Vec<String> = action
             .params
             .iter()
             .filter(|p| p.required)
-            .map(|p| format!("\"{}\"", p.values.map_or("x", |v| v[0])))
+            .map(|p| {
+                let value = match p.values {
+                    Values::Any => "x",
+                    Values::OneOf(values) => values[0],
+                    Values::Theme => "dooit-gruvbox",
+                };
+                format!("\"{value}\"")
+            })
             .collect();
         let text = format!(
             "[keys]\n\"Q\" = {{ action = \"{}\", args = [{}] }}\n",

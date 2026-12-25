@@ -11,7 +11,8 @@
 ## dooit-material, dooit-nymph, dooit-everforest
 # theme = "dooit-nord"
 
-## Your own theme: start from one and list only the colors to change
+## Your own theme: start from one (dooit-nord if no `extends`) and list only
+## the colors to change. A color name means that color in this theme.
 # [themes.my-gruvbox]
 # extends = "dooit-gruvbox"
 # primary = "#FE8019"
@@ -33,14 +34,16 @@
 ## toggle_complete, increase_urgency, decrease_urgency, toggle_expand,
 ## toggle_expand_parent, copy_model, paste_model_above, paste_model_below,
 ## copy_description_to_clipboard, start_search, start_sort, show_help,
-## notify, no_op, quit
-## `edit` takes a column: args = ["due"]. `notify` takes a message and
-## optionally a level (info, warning, error): args = ["Hi", "warning"]
+## set_theme, notify, no_op, quit
+## `edit` takes a column: args = ["due"]. `set_theme` takes a theme name.
+## `notify` takes a message and optionally a level (info, warning, error):
+## args = ["Hi", "warning"]
 # [keys]
 # "D" = "remove_node"
 # "xx" = "none"
 # "<ctrl+n>" = { action = "move_down", help = "Down", group = "Move" }
 # "<ctrl+e>" = { action = "edit", args = ["effort"] }
+# "<ctrl+g>" = { action = "set_theme", args = ["dooit-gruvbox"] }
 ## A shell command. It can read $DOOIT_DESCRIPTION, $DOOIT_WORKSPACE, $DOOIT_ID,
 ## $DOOIT_STATUS, $DOOIT_DUE, $DOOIT_URGENCY and $DOOIT_EFFORT
 # "o" = { run = 'notify-send "$DOOIT_DESCRIPTION"', help = "Notify" }

@@ -175,8 +175,9 @@ pub fn entries(table: &Table) -> Vec<KeyEntry> {
 /// Binds entries in order (defaults first, then the user's)
 ///
 /// An unknown action or wrong arguments are reported and the entry skipped,
-/// so the key keeps whatever was bound before: its default.
-pub fn bind(keymap: &mut KeyMap, entries: &[KeyEntry], problems: &mut Problems) {
+/// so the key keeps whatever was bound before: its default. `themes` are
+/// the theme names `set_theme` can take.
+pub fn bind(keymap: &mut KeyMap, entries: &[KeyEntry], themes: &[&str], problems: &mut Problems) {
     for entry in entries {
         let path = vec!["keys".to_string(), entry.sequence.clone()];
         match &entry.binding {
@@ -186,7 +187,7 @@ pub fn bind(keymap: &mut KeyMap, entries: &[KeyEntry], problems: &mut Problems) 
                     let valid = ACTIONS.iter().map(|a| a.name).chain([UNBIND]);
                     problems.unknown(&path, &binding.action, valid.collect::<Vec<_>>());
                 }
-                Some(action) => match action.check_args(&binding.args) {
+                Some(action) => match action.check_args(&binding.args, themes) {
                     Ok(()) => keymap.bind(&entry.sequence, binding.clone()),
                     Err(message) => problems.add(&path, message),
                 },

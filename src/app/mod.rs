@@ -7,7 +7,7 @@ mod reload;
 mod search_sort;
 mod tree_actions;
 
-pub use actions::{ACTIONS, Action, Param, action_help, find_action};
+pub use actions::{ACTIONS, Action, Param, Values, action_help, find_action};
 pub use help::{HelpGroup, HelpRow, HelpScreen};
 pub use search_sort::SortBar;
 
@@ -93,7 +93,10 @@ pub enum BarOverlay {
 
 pub struct App {
     pub store: Store,
+    /// The theme on screen; everything drawn takes its colours from here
     pub theme: Theme,
+    /// Every theme `set_theme` can switch to: the built-ins, then the user's
+    pub themes: Vec<Theme>,
     pub keys: KeyMap,
     pub settings: Settings,
     /// The todo pane's columns, in order
@@ -133,6 +136,7 @@ impl App {
         App {
             store,
             theme: Theme::default(),
+            themes: Theme::builtins(),
             keys: default_keymap(),
             settings: Settings::default(),
             todo_layout: DEFAULT_TODO_LAYOUT.to_vec(),
@@ -364,6 +368,12 @@ impl App {
             "start_search" => self.start_search()?,
             "start_sort" => self.start_sort()?,
             "show_help" => self.show_help(),
+            "set_theme" => {
+                let name = args.first().map(String::as_str).unwrap_or_default();
+                if let Err(message) = self.set_theme(name) {
+                    self.notify(Level::Warning, message);
+                }
+            }
             "notify" => {
                 let message = args.first().cloned().unwrap_or_default();
                 let level = args.get(1).and_then(|l| Level::from_name(l));
@@ -373,6 +383,26 @@ impl App {
             _ => return Err(format!("Unknown action: {name}")),
         }
         Ok(())
+    }
+
+    /// Switches to the theme called `name`; the next draw recolours
+    /// everything. An unknown name keeps the current theme and says which
+    /// one was meant.
+    pub fn set_theme(&mut self, name: &str) -> Result<(), String> {
+        match self.themes.iter().find(|t| t.name == name) {
+            Some(theme) => {
+                self.theme = theme.clone();
+                Ok(())
+            }
+            None => {
+                let names = self.themes.iter().map(|t| t.name.as_str());
+                let mut message = format!("No such theme: {name}");
+                if let Some(close) = crate::config::closest(name, names) {
+                    message.push_str(&format!(", did you mean {close}?"));
+                }
+                Err(message)
+            }
+        }
     }
 
     /// Called on every turn of the event loop, after any key press
