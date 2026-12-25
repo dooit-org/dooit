@@ -5,8 +5,8 @@ expression: style_dump(&buffer)
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
 ┃  Work (2)        ┃┃  󰞋   Plan the trip  travel  1/2                       Dec 25 (18:00)   󰎧  ┃
-┃     Meetings     ┃┃        Book flights                                          -           󰎤  ┃
-┃     Reports      ┃┃  󰞋      Pack  bags                                     Jan 02 '27       󰎤  ┃
+┃     Meetings     ┃┃        Book flights                                          -           󰎤  ┃
+┃     Reports      ┃┃     󰞋   Pack  bags                                     Jan 02 '27       󰎤  ┃
 ┃  Home            ┃┃  󰅗   Fix [x] in the [b]report[/b]                       Dec 20           󰎭  ┃
 ┃  Empty           ┃┃     Send the  weekly notes                            Dec 01 (09:00)   󰎤  ┃
 ┃                  ┃┃  󰞋   Someday                                                  -          -   ┃
@@ -43,8 +43,8 @@ w #BF616A on #3B4252
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aefffffgggggffffffeacehiihhhhhhhhhhhhhhhhjjjjjjjjkkkkkkhhhhhhhhhhhhhhhhhhhhhhllhhhhhhhhhhhhhhhlllhec
-aeeeeeeeeeeeeeeeeeeaceemmeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeneeeeeeeeeoooeec
-aeeeeeeeeeeeeeeeeeeaceeppeeeeeeeeeecccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeppeeeeeeeeeeeeeeeoooeec
+aeeeeeeeeeeeeeeeeeeaceeeeemmeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeneeeeeeeeeoooeec
+aeeeeeeeeeeeeeeeeeeaceeeeeppeeeeeeecccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeppeeeeeeeeeeeeeeeoooeec
 aeeeeeeeeeeeeeeeeeeaceeqqeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeqqeeeeeeeeeeeeeeerrreec
 aeeeeeeeeeeeeeeeeeeaceemmeeeeeeeeeeecccccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeemmeeeeeeeeeeeeeeeoooeec
 aeeeeeeeeeeeeeeeeeeaceeppeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeneeeeeeeeeeneeec

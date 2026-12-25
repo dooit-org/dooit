@@ -90,9 +90,9 @@ fn nested_todos_with_every_status_and_empty_values() {
     let (x, y) = find(&buffer, "o  Pending");
     assert_eq!(buffer[(x, y)].fg, theme.yellow);
     assert!(buffer[(x, y)].modifier.contains(Modifier::BOLD));
-    let (x, y) = find(&buffer, "x     Child");
+    let (x, y) = find(&buffer, "x  Child");
     assert_eq!(buffer[(x, y)].fg, theme.green);
-    let (x, y) = find(&buffer, "!       Grandchild");
+    let (x, y) = find(&buffer, "!  Grandchild");
     assert_eq!(buffer[(x, y)].fg, theme.red);
     let (x, y) = find(&buffer, "x  Done");
     assert_eq!(buffer[(x, y)].fg, theme.green);
@@ -219,4 +219,25 @@ fn dashboard_lines_come_from_the_app() {
         lines[4],
         "┃          ┃┃                    three                     ┃"
     );
+}
+
+#[test]
+fn nested_rows_move_right_as_a_whole_like_python() {
+    let mut app = app(sample());
+    app.settings.expand_todos = true;
+    press(&mut app, &["j"]);
+    let screen = text(&render(&mut app, 100, 14));
+    let rows: Vec<&str> = screen.lines().skip(2).take(3).collect();
+    // the status moves with the description, 2 per level and a gap
+    assert!(rows[0].contains("┃  o  Pending with time"), "{}", rows[0]);
+    assert!(rows[1].contains("┃     x  Child done"), "{}", rows[1]);
+    assert!(
+        rows[2].contains("┃       !  Grandchild overdue"),
+        "{}",
+        rows[2]
+    );
+    // the columns on the right stay lined up
+    let due = |row: &str| row.find("!1").or_else(|| row.find("!2")).unwrap();
+    assert_eq!(due(rows[0]), due(rows[1]));
+    assert_eq!(due(rows[1]), due(rows[2]));
 }

@@ -5,8 +5,8 @@ expression: text(&buffer)
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
 ┃  Work            ┃┃  o  Pending with time                                 2030-01-02 (14:30) !2  ┃
-┃  Home            ┃┃  x     Child done                                             -          !1  ┃
-┃                  ┃┃  !       Grandchild overdue                           2020-01-01 (09:05) !1  ┃
+┃  Home            ┃┃     x  Child done                                             -          !1  ┃
+┃                  ┃┃       !  Grandchild overdue                           2020-01-01 (09:05) !1  ┃
 ┃                  ┃┃  !  Overdue                                           2020-05-06         !4  ┃
 ┃                  ┃┃  o  No urgency                                                -          -   ┃
 ┃                  ┃┃  x  Done but past due                                 2020-12-24         !3  ┃

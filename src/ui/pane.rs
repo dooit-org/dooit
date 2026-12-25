@@ -144,18 +144,24 @@ fn draw_tree(
     } else {
         let cells: Vec<Vec<Line>> = cells.collect();
         let description = columns.iter().position(|&c| c == TodoColumn::Description);
-        // nested rows are indented before the description (or the first
-        // column), 2 per level and a gap, like Python's indent column
-        let indent = |row: &Row, j| match row.depth {
-            depth if depth > 0 && j == description.unwrap_or(0) => 2 * depth + 1,
-            _ => 0,
+        // the columns up to the description (or the first column) move right
+        // with the row's depth, 2 per level and a gap, as in Python dooit;
+        // they share one table column, so the others stay lined up
+        let d = description.unwrap_or(0);
+        let indent = |row: &Row| match row.depth {
+            0 => 0,
+            depth => 2 * depth + 1,
         };
         let mut widths: Vec<usize> = (columns.iter().enumerate())
             .map(|(j, &column)| {
-                let widest = rows
-                    .iter()
-                    .zip(&cells)
-                    .map(|(r, c)| indent(r, j) + c[j].width());
+                let widest = rows.iter().zip(&cells).map(|(r, c)| {
+                    let indent = if description.is_none() && j == 0 {
+                        indent(r)
+                    } else {
+                        0
+                    };
+                    indent + c[j].width()
+                });
                 let widest = widest.max().unwrap_or(0).max(1);
                 match column {
                     TodoColumn::Description => 0,
@@ -170,13 +176,30 @@ fn draw_tree(
         if let Some(j) = description {
             widths[j] = fill;
         }
+        let lead_width: usize = widths[..d].iter().map(|w| w + 1).sum();
+        let empty = |line: Line<'static>| match line.width() {
+            0 => placeholder(),
+            _ => line,
+        };
         let texts: Vec<Vec<Text>> = (rows.iter().zip(cells))
             .map(|(row, cells)| {
-                let cell = |(j, line): (usize, Line<'static>)| match line.width() {
-                    0 => Text::from(placeholder().centered()),
-                    _ => Text::from(hanging(" ".repeat(indent(row, j)).into(), &line, widths[j])),
-                };
-                cells.into_iter().enumerate().map(cell).collect()
+                let mut cells = cells.into_iter();
+                let mut lead = vec![Span::raw(" ".repeat(indent(row)))];
+                for &width in &widths[..d] {
+                    let line = empty(cells.next().unwrap_or_default());
+                    let gap = width.saturating_sub(line.width()) + 1;
+                    lead.extend(line.spans);
+                    lead.push(Span::raw(" ".repeat(gap)));
+                }
+                let first = empty(cells.next().unwrap_or_default());
+                let first = hanging(Line::from(lead), &first, lead_width + widths[d]);
+                let rest = cells
+                    .zip(&widths[d + 1..])
+                    .map(|(line, &width)| match line.width() {
+                        0 => Text::from(placeholder().centered()),
+                        _ => Text::from(hanging(Line::default(), &line, width)),
+                    });
+                std::iter::once(Text::from(first)).chain(rest).collect()
             })
             .collect();
         let heights: Vec<usize> = (texts.iter())
@@ -205,7 +228,9 @@ fn draw_tree(
                 TableRow::new(cells).height(height as u16).style(style)
             },
         );
-        let widths = widths.iter().map(|&w| Constraint::Length(w as u16));
+        let widths = std::iter::once(lead_width + widths[d])
+            .chain(widths[d + 1..].iter().copied())
+            .map(|w| Constraint::Length(w as u16));
         // the left edge's space is the (always shown) highlight column
         let table = (Table::new(table_rows, widths).highlight_symbol(" "))
             .highlight_spacing(HighlightSpacing::Always);

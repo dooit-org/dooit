@@ -5,8 +5,8 @@ expression: "style_dump(&scene(&mut started(\"\")))"
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
 ┃  Work            ┃┃  o  Plan the trip @travel                             2026-12-25 (18:00) !2  ┃
-┃     Meetings     ┃┃  x     Book flights                                           -          !1  ┃
-┃     Reports      ┃┃  o     Pack @bags                                     2027-01-02         !1  ┃
+┃     Meetings     ┃┃     x  Book flights                                           -          !1  ┃
+┃     Reports      ┃┃     o  Pack @bags                                     2027-01-02         !1  ┃
 ┃  Home            ┃┃  !  Fix [x] in the [b]report[/b]                      2026-12-20         !4  ┃
 ┃  Empty           ┃┃  x  Send the @weekly notes                            2026-12-01 (09:00) !1  ┃
 ┃                  ┃┃  o  Someday                                                   -          -   ┃
@@ -34,8 +34,8 @@ n #2E3440 on #81A1C1
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeffffffffffffffffeaceghggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggghhgec
-aeeeeeeeeeeeeeeeeeeaceeieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejeeeeeeeeeeiieec
-aeeeeeeeeeeeeeeeeeeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeiieec
+aeeeeeeeeeeeeeeeeeeaceeeeeieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejeeeeeeeeeeiieec
+aeeeeeeeeeeeeeeeeeeaceeeeekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeiieec
 aeeeeeeeeeeeeeeeeeeaceeleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeelleec
 aeeeeeeeeeeeeeeeeeeaceeieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeiieec
 aeeeeeeeeeeeeeeeeeeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejeeeeeeeeeejeeec
