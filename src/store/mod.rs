@@ -10,11 +10,14 @@ use chrono::{NaiveDate, NaiveDateTime, TimeDelta};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 mod copy;
+mod file;
+mod lives;
 mod sort;
 mod status;
 mod structure;
 
 pub use copy::{TodoCopy, WorkspaceCopy};
+pub use lives::Life;
 pub use sort::{SortKey, TODO_SORT_KEYS, WORKSPACE_SORT_KEYS};
 pub use status::FieldChange;
 pub use structure::Removed;
@@ -120,6 +123,9 @@ pub struct Store {
     /// only when another connection commits, so the store's own writes never
     /// look like outside changes
     data_version: i64,
+    /// The file at `path` as last seen, to notice it being replaced
+    file: file::Watch,
+    lives: lives::Lives,
 }
 
 impl Store {
@@ -145,6 +151,8 @@ impl Store {
             todos: HashMap::new(),
             root: 0,
             data_version: 0,
+            file: file::Watch::default(),
+            lives: lives::Lives::default(),
         };
         store.reload()?;
         Ok(store)
@@ -197,6 +205,9 @@ impl Store {
 
         // still inside the transaction, so it matches what was just read
         self.data_version = self.read_data_version()?;
+        self.file.seen(&self.conn, self.path.as_deref())?;
+        self.lives
+            .reloaded(&self.todos, &todos, &self.workspaces, &workspaces);
         self.root = root;
         self.workspaces = workspaces;
         self.todos = todos;
@@ -204,9 +215,28 @@ impl Store {
     }
 
     /// Whether another program changed the database since the store last
-    /// read it; the store's own writes don't count
-    pub fn changed_elsewhere(&self) -> Result<bool> {
-        Ok(self.read_data_version()? != self.data_version)
+    /// read it; the store's own writes don't count. `reload` reads the
+    /// changes.
+    ///
+    /// Another program's commits show in SQLite's `data_version`. A file
+    /// *replaced* at the path (a sync tool renaming its copy over it, say)
+    /// doesn't: the connection still has the old file open. So the file at
+    /// the path is checked too, and when it's a different file the store
+    /// opens it, ready for `reload`.
+    pub fn changed_elsewhere(&mut self) -> Result<bool> {
+        if self.read_data_version()? != self.data_version {
+            return Ok(true);
+        }
+        let Some(path) = self.path.clone() else {
+            return Ok(false);
+        };
+        if !self.file.replaced(&self.conn, &path)? {
+            return Ok(false);
+        }
+        let conn = Connection::open(&path)?;
+        conn.execute_batch(SCHEMA)?;
+        self.conn = conn;
+        Ok(true)
     }
 
     fn read_data_version(&self) -> Result<i64> {

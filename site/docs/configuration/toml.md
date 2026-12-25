@@ -202,7 +202,7 @@ A key with `run` runs a shell command instead of an action:
 "<ctrl+o>" = { run = 'xdg-open "$DOOIT_DESCRIPTION"' }
 ```
 
-Commands run with `sh -c` (`cmd /C` on Windows), in the background, so dooit never waits for them. A command still running after 10 seconds is stopped, and commands still running when dooit quits are stopped too. A command that fails (or is stopped) shows its first error line in the bar; one that succeeds shows nothing. Without `help`, the help screen shows the command.
+Commands run with `sh -c` (`cmd /C` on Windows), in the background, so dooit never waits for them. A command still running after 10 seconds is stopped, and commands still running when dooit quits are stopped too, including anything a command started in the background (`sleep 60 &`). A command that fails (or is stopped) shows its first error line in the bar; one that succeeds shows nothing. Without `help`, the help screen shows the command.
 
 The [`command` bar widget](#command) runs commands the same way.
 

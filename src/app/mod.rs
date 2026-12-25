@@ -32,7 +32,9 @@ use crate::keys::{KeyMap, Lookup, default_keymap};
 use crate::lua::{Event, Script};
 use crate::notify::{Level, Notice, Notification};
 use crate::search;
-use crate::store::{FieldChange, Id, Removed, Store, TodoCopy, TodoField, WorkspaceCopy};
+use crate::store::{
+    FieldChange, Id, Removed, Store, TodoCopy, TodoField, TodoParent, WorkspaceCopy,
+};
 use crate::theme::Theme;
 use crate::tree::{Expanded, Node, Row, TreeState, todo_rows, workspace_rows};
 
@@ -610,6 +612,44 @@ impl App {
             .map_err(|e| e.to_string())?;
         self.fire_changes(&changes);
         Ok(changes)
+    }
+
+    /// Adds an empty todo, last under `parent`
+    ///
+    /// The add paths here are the only ones, for keys and Lua alike. A new
+    /// todo is pending, so it reopens completed ancestors (decision B). The
+    /// description comes after, through `set_todo_field` /
+    /// `set_workspace_description`, as when it's typed in, so the same
+    /// events fire.
+    pub fn add_todo(&mut self, parent: TodoParent) -> Result<Id, String> {
+        let id = self.store.add_todo(parent, "").map_err(|e| e.to_string())?;
+        self.reopen_ancestors(id)?;
+        Ok(id)
+    }
+
+    /// Adds an empty todo right below `sibling` (see `add_todo`)
+    pub fn insert_todo_after(&mut self, sibling: Id) -> Result<Id, String> {
+        let id = self
+            .store
+            .insert_todo_after(sibling, "")
+            .map_err(|e| e.to_string())?;
+        self.reopen_ancestors(id)?;
+        Ok(id)
+    }
+
+    /// Adds an empty workspace, last under `parent` (top level for `None`;
+    /// see `add_todo`)
+    pub fn add_workspace(&mut self, parent: Option<Id>) -> Result<Id, String> {
+        self.store
+            .add_workspace(parent, "")
+            .map_err(|e| e.to_string())
+    }
+
+    /// Adds an empty workspace right below `sibling` (see `add_todo`)
+    pub fn insert_workspace_after(&mut self, sibling: Id) -> Result<Id, String> {
+        self.store
+            .insert_workspace_after(sibling, "")
+            .map_err(|e| e.to_string())
     }
 
     /// After adding a todo: its pending state reopens completed ancestors

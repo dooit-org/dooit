@@ -14,8 +14,9 @@
 //! group, and a timeout kills the whole group: the shell's children too, which
 //! would otherwise keep running and hold its output pipes open. When dooit
 //! quits, every group still running is killed (`Runner::kill_all`, also on
-//! drop), so commands never outlive dooit. On Windows the process tree is
-//! killed with `taskkill`.
+//! drop), including what a finished command left running in the background,
+//! so commands never outlive dooit. On Windows the process tree is killed
+//! with `taskkill`.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -83,6 +84,15 @@ impl Failure {
 
 /// The processes (process groups, on Unix) of the commands still running,
 /// so they can all be killed when dooit quits
+///
+/// On Unix a command's group stays here after its shell has finished for as
+/// long as anything is left in it: `sleep 99 &` with its output redirected
+/// lets the shell finish at once, but the `sleep` is still in the group and
+/// must not outlive dooit. Such leftover groups are pruned once empty
+/// (`prune`, on every `Runner::finished`, so every tick, and right before
+/// `kill_all`), so a group id is never kept long after its group is gone and
+/// can't be reused for an unrelated group by the time it's killed. While a
+/// group has a member, the system doesn't reuse its id.
 #[derive(Clone, Default)]
 pub struct Processes(Arc<Mutex<Registry>>);
 
@@ -92,6 +102,8 @@ struct Registry {
     closed: bool,
     next: u64,
     running: HashMap<u64, u32>,
+    /// Groups of finished commands with processes still in them
+    leftover: Vec<u32>,
 }
 
 impl Processes {
@@ -115,35 +127,79 @@ impl Processes {
         Some(Registered {
             processes: self.clone(),
             key,
+            killed: false,
         })
     }
 
-    /// Kills every running command with its children, and any command that
-    /// starts from now on
+    /// Kills every running command with its children, and what finished
+    /// commands left behind, and any command that starts from now on
     pub fn kill_all(&self) {
         let mut registry = self.lock();
         registry.closed = true;
-        for pid in registry.running.values() {
+        registry.prune();
+        for pid in registry.running.values().chain(&registry.leftover) {
             kill_tree(*pid);
         }
+        registry.leftover.clear();
+    }
+
+    /// Forgets the leftover groups that are empty now
+    pub fn prune(&self) {
+        self.lock().prune();
     }
 
     /// How many commands are running
     pub fn count(&self) -> usize {
         self.lock().running.len()
     }
+
+    /// How many finished commands left processes behind in their group
+    pub fn leftover(&self) -> usize {
+        self.lock().leftover.len()
+    }
 }
 
-/// A running command's entry in `Processes`, removed on drop
+impl Registry {
+    fn prune(&mut self) {
+        self.leftover.retain(|&group| group_alive(group));
+    }
+}
+
+/// A running command's entry in `Processes`, removed on drop; its group
+/// stays as leftover if anything is still in it, unless it was killed
 struct Registered {
     processes: Processes,
     key: u64,
+    killed: bool,
 }
 
 impl Drop for Registered {
     fn drop(&mut self) {
-        self.processes.lock().running.remove(&self.key);
+        let mut registry = self.processes.lock();
+        let Some(group) = registry.running.remove(&self.key) else {
+            return;
+        };
+        if !self.killed && group_alive(group) {
+            registry.leftover.push(group);
+        }
     }
+}
+
+/// Whether anything is left in the process group
+#[cfg(unix)]
+fn group_alive(group: u32) -> bool {
+    let Ok(group) = libc::pid_t::try_from(group) else {
+        return false;
+    };
+    // SAFETY: signal 0 sends nothing; it only checks the group exists
+    let found = unsafe { libc::killpg(group, 0) } == 0;
+    found || std::io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
+}
+
+/// Windows has no groups to look for: the tree is killed with the command
+#[cfg(windows)]
+fn group_alive(_: u32) -> bool {
+    false
 }
 
 /// The shell that runs `command`: `sh -c` on Unix, in its own process group
@@ -246,7 +302,7 @@ pub fn run(
         Ok(child) => child,
         Err(error) => return Outcome::Failure(Failure::Spawn(error.to_string())),
     };
-    let Some(_registered) = processes.add(child.id()) else {
+    let Some(mut registered) = processes.add(child.id()) else {
         stop(&mut child);
         return Outcome::Failure(Failure::Stopped);
     };
@@ -276,6 +332,7 @@ pub fn run(
         }
         if Instant::now() >= deadline {
             stop(&mut child);
+            registered.killed = true;
             // the pipes close with the group; wait briefly so the readers end
             let drain_until = Instant::now() + DRAIN;
             while Instant::now() < drain_until && output.recv_timeout(POLL).is_ok() {}
@@ -365,8 +422,10 @@ impl<T: Send + 'static> Runner<T> {
         });
     }
 
-    /// The commands that have finished since the last call; never blocks
+    /// The commands that have finished since the last call; never blocks.
+    /// Also forgets leftover process groups that have emptied.
     pub fn finished(&mut self) -> Vec<(T, Outcome)> {
+        self.processes.prune();
         let done: Vec<_> = self.receiver.try_iter().collect();
         self.in_flight -= done.len();
         done
@@ -442,13 +501,14 @@ mod tests {
     #[test]
     fn refused_once_closed() {
         let processes = Processes::default();
-        let registered = processes.add(1).unwrap();
+        // a pid no process has, so its group isn't kept as leftover
+        let registered = processes.add(0x7fff_fff0).unwrap();
         assert_eq!(processes.count(), 1);
         drop(registered);
         assert_eq!(processes.count(), 0);
         // nothing is running, so nothing is killed
         processes.kill_all();
-        assert!(processes.add(1).is_none());
+        assert!(processes.add(0x7fff_fff0).is_none());
     }
 
     #[cfg(unix)]
@@ -548,6 +608,65 @@ mod tests {
                 thread::sleep(POLL);
             }
             assert!(!alive(pid), "sleep {pid} outlived the timeout");
+        }
+
+        fn read_pid(path: &std::path::Path) -> i32 {
+            std::fs::read_to_string(path)
+                .unwrap()
+                .trim()
+                .parse()
+                .unwrap()
+        }
+
+        fn wait_until_dead(pid: i32) -> bool {
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while alive(pid) && Instant::now() < deadline {
+                thread::sleep(POLL);
+            }
+            !alive(pid)
+        }
+
+        #[test]
+        fn a_background_child_keeps_its_group_until_kill_all() {
+            let dir = tempfile::tempdir().unwrap();
+            let pid_file = dir.path().join("pid");
+            let processes = Processes::default();
+            // the shell finishes at once; the sleep stays in its group
+            let command = format!(
+                "sleep 999 >/dev/null 2>&1 & echo $! > '{}'",
+                pid_file.display()
+            );
+            let outcome = run(&command, &[], Duration::from_secs(5), &processes);
+            assert_eq!(outcome, Outcome::Success(String::new()));
+            let pid = read_pid(&pid_file);
+            assert_eq!((processes.count(), processes.leftover()), (0, 1));
+            processes.prune();
+            assert_eq!(processes.leftover(), 1);
+
+            processes.kill_all();
+            let dead = wait_until_dead(pid);
+            if !dead {
+                // SAFETY: only signals the sleep this test started
+                unsafe { libc::kill(pid, libc::SIGKILL) };
+            }
+            assert!(dead, "sleep {pid} outlived kill_all");
+            assert_eq!(processes.leftover(), 0);
+        }
+
+        #[test]
+        fn an_emptied_group_is_forgotten() {
+            let dir = tempfile::tempdir().unwrap();
+            let pid_file = dir.path().join("pid");
+            let processes = Processes::default();
+            let command = format!(
+                "sleep 0.2 >/dev/null 2>&1 & echo $! > '{}'",
+                pid_file.display()
+            );
+            run(&command, &[], Duration::from_secs(5), &processes);
+            assert_eq!(processes.leftover(), 1);
+            assert!(wait_until_dead(read_pid(&pid_file)));
+            processes.prune();
+            assert_eq!(processes.leftover(), 0);
         }
 
         #[test]

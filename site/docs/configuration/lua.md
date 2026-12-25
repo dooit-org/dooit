@@ -160,7 +160,9 @@ end, "How many todos are due today")
 
 ## Workspaces and todos
 
-Workspaces and todos are **handles**: they hold only the item's id and look it up each time you read a field, so they're always up to date. A handle to an item that was removed reads `nil` for every field. A misspelt field is an error that suggests the right one.
+Workspaces and todos are **handles**: they hold only the item's id and look it up each time you read a field, so they're always up to date. A handle to an item that was removed reads `nil` for every field, and doesn't raise an error. It stays that way even when a new item later gets the same id. A misspelt field is an error that suggests the right one.
+
+When another program changes the database, dooit reloads it. If that program removed an item and added another, the new item can get the old one's id, and dooit can't tell that apart from an edit. So a handle made before the reload reads `nil` once its item was changed or removed by the other program. Items the other program left alone keep their handles. To reach the item again, get a fresh handle (`dooit.current_todo()`, `ws.todos`, ...).
 
 ### Todo fields
 
@@ -191,11 +193,11 @@ Workspaces and todos are **handles**: they hold only the item's id and look it u
 | `workspaces` | its sub-workspaces, a list of handles |
 | `parent` | the workspace it's inside, or `nil` for a top-level one |
 
-Handles compare equal when they point to the same item (`todo.workspace == dooit.current_workspace()`), and `tostring(todo)` gives `"todo 12"`.
+Handles compare equal when they point to the same item (`todo.workspace == dooit.current_workspace()`), and `tostring(todo)` gives `"todo 12"`. A handle to a removed item never equals one to a new item with the same id.
 
 ### Changing items
 
-Items change only through these methods. They work like the keys: the change is saved, events fire, the screen updates, and the same rules apply (completing a todo completes its sub-todos, and so on).
+Items change only through these methods. They work like the keys: the change is saved, events fire, the screen updates, and the same rules apply (completing a todo completes its sub-todos, and so on). Adding an item fires the events that adding it with a key and typing in its fields would: `add_todo{description = "Pay rent", due = "1 jan"}` fires `todo_description_changed` (from `""`) and `todo_due_changed`.
 
 | Method | Does |
 |---|---|
@@ -209,7 +211,7 @@ Items change only through these methods. They work like the keys: the change is 
 
 - `set` reads each value the way the editor reads typed text: `due = "31 dec 5pm"`, `recurrence = "1w"`, `effort = 3`, `urgency = 4`. `due = false` (or `""`) clears the due date, `recurrence = false` the recurrence. A bad value is an error, and then nothing is changed. The status changes only with `toggle_complete()`.
 - `spec` for `add_todo` is a description (`"Buy milk"`) or a table of the same fields as `set` (`{description = "Pay rent", due = "1 jan", recurrence = "4w"}`). For `add_workspace` it's a description or `{description = ...}`.
-- A method on a removed item is an error ("this todo was removed").
+- A method on a removed item does nothing and returns `nil`, like its fields: no error. (`add_todo` and `add_workspace` return `nil` instead of the new item.)
 - Formatters and the dashboard can read handles but not change them.
 
 ```lua

@@ -248,4 +248,41 @@ mod unix {
         }
         assert!(!alive(&pid), "sleep {pid} outlived dooit");
     }
+
+    #[test]
+    fn background_children_dont_outlive_dooit() {
+        // the shell exits at once, its output closed: only the background
+        // child is left in its process group
+        let dir = tempfile::tempdir().unwrap();
+        let pid_file = dir.path().join("pid");
+        let toml = format!(
+            "[keys]\n\"o\" = {{ run = 'sleep 999 >/dev/null 2>&1 & echo $! > \"{}\"' }}\n",
+            pid_file.display()
+        );
+        let mut app = started(&toml);
+        press(&mut app, &["o"]);
+        app.wait_for_commands(WAIT);
+        assert_eq!(app.commands.runner.in_flight(), 0);
+        let pid = std::fs::read_to_string(&pid_file)
+            .unwrap()
+            .trim()
+            .to_string();
+        assert!(alive(&pid));
+        // ticks in between don't forget it
+        app.tick();
+        app.tick();
+        // what the runtime does on quit
+        app.stop_commands();
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while alive(&pid) && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let outlived = alive(&pid);
+        if outlived {
+            let _ = std::process::Command::new("kill")
+                .args(["-9", &pid])
+                .status();
+        }
+        assert!(!outlived, "sleep {pid} outlived dooit");
+    }
 }

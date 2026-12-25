@@ -2,7 +2,9 @@
 //!
 //! The runtime asks every second; the store answers from SQLite's
 //! `data_version`, which only changes when another connection commits, so
-//! dooit's own writes never trigger a reload. A reload rebuilds every tree
+//! dooit's own writes never trigger a reload, and from the file at the path,
+//! to catch it being replaced (`Store::changed_elsewhere`; the store then
+//! opens the new file). A reload rebuilds every tree
 //! from the store and keeps what the user was doing: cursors stay on their
 //! items (or, for removed items, on the same row, as Python's refresh did),
 //! expand state and search filters stay, and an edit in progress keeps its

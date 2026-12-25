@@ -220,3 +220,74 @@ fn an_edit_of_a_removed_item_ends_with_a_warning() {
         other => panic!("{other:?}"),
     }
 }
+
+#[test]
+fn a_database_file_replaced_by_another_one_is_picked_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("dooit.db");
+    let mut store = Store::open(&path).unwrap();
+    store.add_workspace(None, "Old").unwrap();
+    let mut app = app(store);
+    // dooit's own writes still don't count
+    press(&mut app, &["j", "a"]);
+    app.handle_paste("Mine");
+    press(&mut app, &["enter"]);
+    assert!(!app.reload_if_changed());
+
+    // a sync tool writes a new copy beside it and renames it over the file
+    let incoming = dir.path().join("dooit.db.incoming");
+    let mut other = Store::open(&incoming).unwrap();
+    other.add_workspace(None, "Synced").unwrap();
+    drop(other);
+    std::fs::rename(&incoming, &path).unwrap();
+
+    assert!(app.reload_if_changed());
+    let names: Vec<&str> = app
+        .store
+        .workspaces()
+        .map(|w| w.description.as_str())
+        .collect();
+    assert_eq!(names, ["Synced"]);
+    assert!(text(&render(&mut app, 100, 10)).contains("Synced"));
+    // only once
+    assert!(!app.reload_if_changed());
+
+    // and dooit now writes to the new file
+    press(&mut app, &["j", "a"]);
+    app.handle_paste("After");
+    press(&mut app, &["enter"]);
+    assert!(!app.reload_if_changed());
+    let reopened = Store::open(&path).unwrap();
+    let mut names: Vec<&str> = reopened
+        .workspaces()
+        .map(|w| w.description.as_str())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["After", "Synced"]);
+}
+
+#[test]
+fn a_database_file_copied_over_in_place_is_picked_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("dooit.db");
+    let mut store = Store::open(&path).unwrap();
+    store.add_workspace(None, "Old").unwrap();
+    let mut app = app(store);
+
+    // `cp new dooit.db`: same file, new bytes
+    let incoming = dir.path().join("new.db");
+    let mut other = Store::open(&incoming).unwrap();
+    other.add_workspace(None, "Copied").unwrap();
+    other.add_workspace(None, "Over").unwrap();
+    drop(other);
+    std::fs::copy(&incoming, &path).unwrap();
+
+    assert!(app.reload_if_changed());
+    let mut names: Vec<&str> = app
+        .store
+        .workspaces()
+        .map(|w| w.description.as_str())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Copied", "Over"]);
+}

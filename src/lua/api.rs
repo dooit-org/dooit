@@ -11,7 +11,7 @@ use ratatui::style::Color;
 
 use super::drawing::FORMATTERS;
 use super::events::EVENTS;
-use super::handles::{to_lua, workspace_id};
+use super::handles::{WorkspaceHandle, to_lua, workspace_handle};
 use super::values::{Arg, all_todos};
 use super::{Hooks, LuaAction, Timer, WidgetFunction, raise, styled, with_app, with_app_mut};
 use crate::app::{ACTIONS, Job, RUN_ACTION};
@@ -300,8 +300,8 @@ fn todos(lua: &Lua, filter: Option<Table>) -> mlua::Result<Value> {
                         None => return Err(raise(lua, "status: expected text")),
                     }
                 }
-                "workspace" => match workspace_id(&value) {
-                    Some(id) => workspace = Some(id),
+                "workspace" => match workspace_handle(&value) {
+                    Some(handle) => workspace = Some(handle),
                     None => return Err(raise(lua, "workspace: expected a workspace")),
                 },
                 other => {
@@ -312,6 +312,11 @@ fn todos(lua: &Lua, filter: Option<Table>) -> mlua::Result<Value> {
         }
     }
     let ids = with_app(lua, |app| {
+        // a removed workspace has no todos
+        let workspace = match workspace {
+            Some(handle) if !handle.live(&app.store) => return Vec::new(),
+            other => other.map(|w: WorkspaceHandle| w.id),
+        };
         let now = app.now();
         all_todos(&app.store, workspace)
             .into_iter()

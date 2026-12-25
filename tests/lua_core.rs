@@ -198,16 +198,135 @@ fn a_handle_to_a_removed_item_reads_nil() {
     select_b(&mut app);
     eval(&mut app, "t = dooit.current_todo(); child = t.todos[1]");
     press(&mut app, &["x", "x", "y"]);
+    take_notification(&mut app);
     assert_eq!(eval(&mut app, "t.description"), "nil");
     assert_eq!(eval(&mut app, "t.id"), "nil");
     assert_eq!(eval(&mut app, "t.todos"), "nil");
     assert_eq!(eval(&mut app, "child.status"), "nil");
     // the removed events get the last values, parents first
     assert_eq!(eval(&mut app, "table.concat(removed, ',')"), "b,b1");
-    // changing it is an error, reading isn't
+    // a method on it does nothing and returns nil, without an error
+    for method in [
+        "t:toggle_complete()",
+        "t:set{description = 'x'}",
+        "t:set{due = 'not a date'}",
+        "t:add_todo('x')",
+        "t:remove()",
+    ] {
+        assert_eq!(eval(&mut app, method), "nil", "{method}");
+    }
+    let ws = eval(
+        &mut app,
+        "w = dooit.workspaces()[1]; w:remove(); return w.id",
+    );
+    assert_eq!(ws, "nil");
+    for method in [
+        "w:set{description = 'x'}",
+        "w:add_todo('x')",
+        "w:add_workspace('x')",
+        "w:remove()",
+    ] {
+        assert_eq!(eval(&mut app, method), "nil", "{method}");
+    }
+    assert_eq!(eval(&mut app, "#dooit.todos{workspace = w}"), "0");
+    // nothing was added or changed anywhere
     assert_eq!(
-        lua::eval(&mut app, "t:toggle_complete()"),
-        Err("eval:1: this todo was removed".into())
+        eval(&mut app, "#dooit.workspaces() .. ' ' .. #dooit.todos()"),
+        "1 1"
+    );
+    assert_eq!(take_notification(&mut app), None);
+}
+
+#[test]
+fn a_handle_never_reaches_a_new_item_that_took_its_id() {
+    let mut app = started("");
+    // "milk" and "Home" are the newest: SQLite gives their ids to the next
+    // items added once they're removed
+    eval(
+        &mut app,
+        "home = dooit.workspaces()[2]; milk = home.todos[1]
+         home_id, milk_id = home.id, milk.id
+         milk:remove()
+         bread = dooit.workspaces()[1]:add_todo('bread')
+         home:remove()
+         shop = dooit.workspaces()[1]:add_workspace('Shop')",
+    );
+    // the ids were reused...
+    assert_eq!(eval(&mut app, "bread.id == milk_id"), "true");
+    assert_eq!(eval(&mut app, "shop.id == home_id"), "true");
+    // ...but the old handles still read nil and change nothing
+    assert_eq!(eval(&mut app, "milk.description"), "nil");
+    assert_eq!(eval(&mut app, "home.description"), "nil");
+    assert_eq!(eval(&mut app, "milk == bread or home == shop"), "false");
+    eval(
+        &mut app,
+        "milk:set{description = 'x'}; home:set{description = 'x'}",
+    );
+    assert_eq!(
+        eval(&mut app, "shop.description .. ' ' .. bread.description"),
+        "Shop bread"
+    );
+    // fresh handles reach the new items
+    assert_eq!(
+        eval(&mut app, "dooit.workspaces()[1].workspaces[1] == shop"),
+        "true"
+    );
+}
+
+#[test]
+fn an_event_handle_never_reaches_an_item_that_took_its_id_meanwhile() {
+    // the first handler removes the todo and adds one taking its id; the
+    // second gets the event's handle afterwards
+    let mut app = started(
+        "seen = 'none'
+         dooit.on('todo_urgency_changed', function(t)
+           local ws = t.workspace
+           t:remove()
+           ws:add_todo('newcomer')
+         end)
+         dooit.on('todo_urgency_changed', function(t) seen = tostring(t.description) end)",
+    );
+    // Home's "milk" is the newest todo
+    press(&mut app, &["j", "j", "tab", "j", "="]);
+    assert_eq!(
+        eval(&mut app, "dooit.workspaces()[2].todos[1].description"),
+        "newcomer"
+    );
+    assert_eq!(eval(&mut app, "seen"), "nil");
+}
+
+#[test]
+fn handles_to_items_another_program_replaced_read_nil() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("dooit.db");
+    let mut store = Store::open(&path).unwrap();
+    let work = store.add_workspace(None, "Work").unwrap();
+    store.add_todo(TodoParent::Workspace(work), "a").unwrap();
+    store.add_todo(TodoParent::Workspace(work), "b").unwrap();
+    let (mut app, _) = load(store, "", "");
+    eval(
+        &mut app,
+        "work = dooit.workspaces()[1]; a = work.todos[1]; b = work.todos[2]; b_id = b.id",
+    );
+    // another program removes "b" (the newest) and adds a todo, which gets
+    // its id
+    let other = rusqlite::Connection::open(&path).unwrap();
+    let b = todo_named(&app, "b");
+    other
+        .execute_batch(&format!(
+            "DELETE FROM todo WHERE id = {b};
+             INSERT INTO todo (order_index, description, effort, urgency, pending, parent_workspace_id)
+             VALUES (1, 'imposter', 0, 1, 1, (SELECT parent_workspace_id FROM todo WHERE description = 'a'));"
+        ))
+        .unwrap();
+    assert!(app.reload_if_changed());
+    assert_eq!(todo_named(&app, "imposter"), b);
+    assert_eq!(eval(&mut app, "b.description"), "nil");
+    assert_eq!(eval(&mut app, "work.todos[2].id == b_id"), "true");
+    // items it didn't touch keep their handles
+    assert_eq!(
+        eval(&mut app, "a.description .. ' ' .. work.description"),
+        "a Work"
     );
 }
 
@@ -248,9 +367,10 @@ fn changes_through_methods_are_saved_and_fire_events() {
     assert_eq!(
         eval(&mut app, "table.concat(log, '; ')"),
         "description a A; due A nil 2026-12-31 00:00:00; effort 0 2; urgency 1 3; \
-         status A pending completed; status child pending completed; \
+         description  child; status A pending completed; status child pending completed; \
          recurrence nil 2d; status child completed pending; status A completed pending; \
-         due child nil 2026-12-25 10:30:00; workspace Work Office"
+         due child nil 2026-12-25 10:30:00; workspace Work Office; description  new; \
+         workspace  Sub"
     );
 
     // all saved
@@ -262,6 +382,42 @@ fn changes_through_methods_are_saved_and_fire_events() {
     assert_eq!((a.effort, a.urgency, a.pending), (2, 3, true));
     let descriptions: Vec<&str> = store.workspaces().map(|w| w.description.as_str()).collect();
     assert!(descriptions.contains(&"Office") && descriptions.contains(&"Sub"));
+}
+
+#[test]
+fn adding_from_lua_fires_what_adding_with_keys_does() {
+    let lua = "log = {}
+         local function note(...) log[#log + 1] = table.concat({...}, ' ') end
+         dooit.on('workspace_description_changed', function(w, old, new) note('workspace', old, new) end)
+         dooit.on('todo_description_changed', function(t, old, new) note('todo', old, new) end)
+         dooit.on('todo_status_changed', function(t, old, new) note('status', t.description, old, new) end)";
+
+    // with keys: a sub-workspace of Home, and a todo under Home's completed
+    // "milk", each typed in
+    let mut keys = started(lua);
+    press(&mut keys, &["j", "j", "A"]);
+    keys.handle_paste("Shop");
+    press(&mut keys, &["enter", "k", "tab", "j", "c", "A"]);
+    keys.handle_paste("oat");
+    press(&mut keys, &["enter"]);
+    let by_keys = eval(&mut keys, "table.concat(log, '; ')");
+
+    // the same from Lua
+    let mut from_lua = started(lua);
+    eval(
+        &mut from_lua,
+        "local home = dooit.workspaces()[2]
+         home:add_workspace('Shop')
+         local milk = home.todos[1]
+         milk:toggle_complete()
+         milk:add_todo('oat')",
+    );
+    let by_lua = eval(&mut from_lua, "table.concat(log, '; ')");
+    assert_eq!(by_lua, by_keys);
+    assert_eq!(
+        by_lua,
+        "workspace  Shop; status milk pending completed; status milk completed pending; todo  oat"
+    );
 }
 
 #[test]

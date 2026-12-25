@@ -51,28 +51,22 @@ impl App {
             return Ok(());
         }
         let node = match self.focus {
-            Focus::Workspaces => {
-                let id = if self.workspace_rows().is_empty() {
-                    self.store.add_workspace(None, "")
-                } else {
-                    let current = self.current_workspace().ok_or(NO_ITEM)?;
-                    self.store.insert_workspace_after(current, "")
-                };
-                Node::Workspace(id.map_err(db)?)
-            }
+            Focus::Workspaces => Node::Workspace(if self.workspace_rows().is_empty() {
+                self.add_workspace(None)?
+            } else {
+                let current = self.current_workspace().ok_or(NO_ITEM)?;
+                self.insert_workspace_after(current)?
+            }),
             Focus::Todos => {
                 let Some(ws) = self.current_workspace() else {
                     return Ok(());
                 };
-                let id = if self.todo_rows().is_empty() {
-                    self.store.add_todo(TodoParent::Workspace(ws), "")
+                Node::Todo(if self.todo_rows().is_empty() {
+                    self.add_todo(TodoParent::Workspace(ws))?
                 } else {
                     let current = self.current_todo().ok_or(NO_ITEM)?;
-                    self.store.insert_todo_after(current, "")
-                };
-                let id = id.map_err(db)?;
-                self.reopen_ancestors(id)?;
-                Node::Todo(id)
+                    self.insert_todo_after(current)?
+                })
             }
         };
         self.highlight(node);
@@ -84,14 +78,8 @@ impl App {
     pub(super) fn add_child(&mut self) -> Result<(), String> {
         let parent = self.require_node()?;
         let child = match parent {
-            Node::Workspace(id) => {
-                Node::Workspace(self.store.add_workspace(Some(id), "").map_err(db)?)
-            }
-            Node::Todo(id) => {
-                let child = self.store.add_todo(TodoParent::Todo(id), "").map_err(db)?;
-                self.reopen_ancestors(child)?;
-                Node::Todo(child)
-            }
+            Node::Workspace(id) => Node::Workspace(self.add_workspace(Some(id))?),
+            Node::Todo(id) => Node::Todo(self.add_todo(TodoParent::Todo(id))?),
         };
         self.expanded.set(parent, true);
         self.highlight(child);

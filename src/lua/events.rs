@@ -8,7 +8,7 @@ use chrono::NaiveDateTime;
 
 use super::values::{Arg, field_value, todo_record, workspace_record};
 use crate::app::Mode;
-use crate::store::{FieldChange, Id, Store, Todo, TodoField, Workspace};
+use crate::store::{FieldChange, Id, Life, Store, Todo, TodoField, Workspace};
 
 /// Every event name, in the order the docs list them
 pub const EVENTS: &[&str] = &[
@@ -34,12 +34,16 @@ pub struct Event {
     /// One of `EVENTS`
     pub name: &'static str,
     pub args: Vec<Arg>,
+    /// The store's clock when it happened (`App::fire` sets it), so a
+    /// handle in `args` never reaches an item that took a removed one's id
+    /// before the handlers ran
+    pub at: Life,
 }
 
 impl Event {
     fn new(name: &'static str, args: Vec<Arg>) -> Self {
         debug_assert!(EVENTS.contains(&name), "{name}");
-        Event { name, args }
+        Event { name, args, at: 0 }
     }
 
     /// Once the config is loaded, before the first key

@@ -129,6 +129,7 @@ impl Store {
             tx.execute("DELETE FROM workspace WHERE id = ?1", params![workspace.id])?;
         }
         tx.commit()?;
+        self.lives.removed(&removed.todos, &removed.workspaces);
 
         for todo in &removed.todos {
             self.todos.remove(&todo.id);

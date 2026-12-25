@@ -140,4 +140,4 @@ A copied todo can be pasted in any workspace. `y` uses your terminal's clipboard
 
 ## Using dooit from elsewhere
 
-dooit notices when another program (another dooit, or a script) changes its database, and reloads within a second.
+dooit notices when another program (another dooit, or a script) changes its database, and reloads within a second. That includes the file being replaced, as sync tools do.

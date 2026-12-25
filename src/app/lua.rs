@@ -25,7 +25,7 @@ use crate::bar::{External, LuaWidget, Source, WidgetKind};
 use crate::lua::{self, Arg, Event, error_message, lend, to_markup, toml_to_lua};
 use crate::markup::Markup;
 use crate::notify::Level;
-use crate::store::{FieldChange, Id};
+use crate::store::{FieldChange, Id, Life};
 
 /// How many rounds of events `run_lua` runs in one go: handlers whose
 /// changes keep firing each other are stopped there
@@ -78,8 +78,9 @@ impl Default for Seen {
 
 impl App {
     /// Queues an event for Lua's handlers (nothing without a `config.lua`)
-    pub fn fire(&mut self, event: Event) {
+    pub fn fire(&mut self, mut event: Event) {
         if self.lua.is_some() {
+            event.at = self.store.clock();
             self.lua_queue.push_back(LuaCall::Event(event));
         }
     }
@@ -185,26 +186,26 @@ impl App {
         let Some(script) = &self.lua else {
             return;
         };
-        let (funcs, args): (Vec<Function>, Vec<Arg>) = match call {
+        let (funcs, args, at): (Vec<Function>, Vec<Arg>, Option<Life>) = match call {
             LuaCall::Event(event) => {
                 let handlers = script.handlers(event.name);
                 // widgets showing something this event changes catch up after
                 // its handlers
                 self.queue_widgets_on(event.name);
-                (handlers, event.args)
+                (handlers, event.args, Some(event.at))
             }
             LuaCall::Widget { index } => return self.run_widget(lua, index),
             LuaCall::Action { name, args } => match script.action(&name) {
-                Some(func) => (vec![func], args.into_iter().map(Arg::Text).collect()),
+                Some(func) => (vec![func], args.into_iter().map(Arg::Text).collect(), None),
                 None => return,
             },
             LuaCall::Job { id, ok, output } => match script.take_job(id) {
-                Some(func) => (vec![func], vec![Arg::Bool(ok), Arg::Text(output)]),
+                Some(func) => (vec![func], vec![Arg::Bool(ok), Arg::Text(output)], None),
                 None => return,
             },
         };
         for func in funcs {
-            if let Err(error) = self.call_function(lua, &func, args.clone()) {
+            if let Err(error) = self.call_function_at(lua, &func, args.clone(), at) {
                 self.notify(Level::Error, error_message(&error));
             }
         }
@@ -216,10 +217,22 @@ impl App {
         func: &Function,
         args: Vec<Arg>,
     ) -> mlua::Result<()> {
+        self.call_function_at(lua, func, args, None)
+    }
+
+    /// `call_function` with arguments worked out when the store's clock
+    /// read `at` (see `lua::to_lua_at`)
+    fn call_function_at(
+        &mut self,
+        lua: &mlua::Lua,
+        func: &Function,
+        args: Vec<Arg>,
+        at: Option<Life>,
+    ) -> mlua::Result<()> {
         lend(lua, self, |lua| {
             let args = args
                 .into_iter()
-                .map(|arg| lua::to_lua(lua, arg))
+                .map(|arg| lua::to_lua_at(lua, arg, at))
                 .collect::<mlua::Result<MultiValue>>()?;
             func.call::<()>(args)
         })

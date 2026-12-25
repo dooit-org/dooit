@@ -1,10 +1,12 @@
 //! Live, read-only handles to workspaces and todos
 //!
-//! A handle stores only an id; every field read looks the item up in the
-//! lent app (`values`), so it's always current, and a removed item reads
-//! `nil`. A misspelt field is an error with a suggestion. Changes go only
-//! through methods, which use the same `App` paths as keys: saved, events
-//! fired, redrawn.
+//! A handle stores an id and the item's life (`store::Life`); every field
+//! read looks the item up in the lent app (`values`), so it's always
+//! current. A removed item reads `nil`, and so does a new item that took
+//! its id: the life tells them apart. A misspelt field is an error with a
+//! suggestion. Changes go only through methods, which use the same `App`
+//! paths as keys: saved, events fired, redrawn. A method on a removed item
+//! does nothing and returns `nil`, like its fields.
 
 use mlua::{AnyUserData, Lua, MetaMethod, Table, UserData, UserDataMethods, Value};
 
@@ -14,35 +16,99 @@ use crate::app::App;
 use crate::config::problems::unknown_message;
 use crate::edit::parse_todo_input;
 use crate::format::TodoColumn;
-use crate::store::{Id, TodoField, TodoParent};
+use crate::store::{Id, Life, Store, TodoField, TodoParent};
 use crate::tree::Node;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TodoHandle(pub Id);
+pub struct TodoHandle {
+    pub id: Id,
+    life: Life,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WorkspaceHandle(pub Id);
+pub struct WorkspaceHandle {
+    pub id: Id,
+    life: Life,
+}
 
-/// Turns a value worked out in Rust into a Lua value
+/// The life of a handle that reaches nothing: its item was already gone
+const GONE: Life = Life::MAX;
+
+/// The life a new handle gets: its item's, or `GONE` when there's no such
+/// item, or when the handle is made from something that happened at `at`
+/// and the id has been given up since
+fn life(current: Option<Life>, at: Option<Life>) -> Life {
+    match (current, at) {
+        (Some(life), Some(at)) if life > at => GONE,
+        (Some(life), _) => life,
+        (None, _) => GONE,
+    }
+}
+
+impl TodoHandle {
+    /// A handle to the todo there now
+    fn new(store: &Store, id: Id) -> Self {
+        TodoHandle {
+            id,
+            life: life(store.todo_life(id), None),
+        }
+    }
+
+    /// Whether the handle's todo is still there
+    fn live(&self, store: &Store) -> bool {
+        store.todo_life(self.id) == Some(self.life)
+    }
+}
+
+impl WorkspaceHandle {
+    /// A handle to the workspace there now
+    fn new(store: &Store, id: Id) -> Self {
+        WorkspaceHandle {
+            id,
+            life: life(store.workspace_life(id), None),
+        }
+    }
+
+    /// Whether the handle's workspace is still there
+    pub fn live(&self, store: &Store) -> bool {
+        store.workspace_life(self.id) == Some(self.life)
+    }
+}
+
+/// Turns a value worked out in Rust into a Lua value; handles reach the
+/// items there now
 pub fn to_lua(lua: &Lua, arg: Arg) -> mlua::Result<Value> {
+    to_lua_at(lua, arg, None)
+}
+
+/// `to_lua` for a value worked out when the store's clock read `at` (an
+/// event's arguments): a handle to an item removed since reaches nothing,
+/// even once a new item has taken its id
+pub fn to_lua_at(lua: &Lua, arg: Arg, at: Option<Life>) -> mlua::Result<Value> {
     Ok(match arg {
         Arg::Nil => Value::Nil,
         Arg::Bool(b) => Value::Boolean(b),
         Arg::Int(n) => Value::Integer(n),
         Arg::Text(text) => Value::String(lua.create_string(text)?),
-        Arg::Todo(id) => Value::UserData(lua.create_userdata(TodoHandle(id))?),
-        Arg::Workspace(id) => Value::UserData(lua.create_userdata(WorkspaceHandle(id))?),
+        Arg::Todo(id) => {
+            let life = with_app(lua, |app| life(app.store.todo_life(id), at))?;
+            Value::UserData(lua.create_userdata(TodoHandle { id, life })?)
+        }
+        Arg::Workspace(id) => {
+            let life = with_app(lua, |app| life(app.store.workspace_life(id), at))?;
+            Value::UserData(lua.create_userdata(WorkspaceHandle { id, life })?)
+        }
         Arg::List(items) => {
             let table = lua.create_table_with_capacity(items.len(), 0)?;
             for item in items {
-                table.raw_push(to_lua(lua, item)?)?;
+                table.raw_push(to_lua_at(lua, item, at)?)?;
             }
             Value::Table(table)
         }
         Arg::Record(fields) => {
             let table = lua.create_table_with_capacity(0, fields.len())?;
             for (name, value) in fields {
-                table.raw_set(name, to_lua(lua, value)?)?;
+                table.raw_set(name, to_lua_at(lua, value, at)?)?;
             }
             Value::Table(table)
         }
@@ -97,49 +163,89 @@ fn change<R>(lua: &Lua, f: impl FnOnce(&mut App) -> Result<R, String>) -> mlua::
     with_app_mut(lua, f)?.map_err(|message| raise(lua, message))
 }
 
+/// Whether a handle's item is still there
+fn is_live(lua: &Lua, live: impl FnOnce(&Store) -> bool) -> mlua::Result<bool> {
+    with_app(lua, |app| live(&app.store))
+}
+
+/// Runs a method's change only while its item is there: a method on a
+/// removed item does nothing and returns `nil`
+fn change_live<R>(
+    lua: &Lua,
+    live: impl FnOnce(&Store) -> bool,
+    f: impl FnOnce(&mut App) -> Result<R, String>,
+) -> mlua::Result<Option<R>> {
+    change(lua, |app| {
+        if live(&app.store) {
+            f(app).map(Some)
+        } else {
+            Ok(None)
+        }
+    })
+}
+
 impl UserData for TodoHandle {
     fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
         methods.add_meta_method(MetaMethod::Index, |lua, this, key: String| {
             read_field(lua, "todo", &key, TODO_FIELDS, |app| {
-                todo_field(app, this.0, &key)
+                if this.live(&app.store) {
+                    todo_field(app, this.id, &key)
+                } else {
+                    TODO_FIELDS.contains(&key.as_str()).then_some(Arg::Nil)
+                }
             })
         });
         methods.add_meta_method(MetaMethod::Eq, |_, this, other: AnyUserData| {
-            Ok(other.borrow::<TodoHandle>().is_ok_and(|o| o.0 == this.0))
+            Ok(other.borrow::<TodoHandle>().is_ok_and(|o| *o == *this))
         });
         methods.add_meta_method(MetaMethod::ToString, |_, this, ()| {
-            Ok(format!("todo {}", this.0))
+            Ok(format!("todo {}", this.id))
         });
 
         methods.add_method("toggle_complete", |lua, this, ()| {
-            let id = this.0;
-            change(lua, |app| {
-                let pending = existing_todo(app, id)?.pending;
-                app.set_todo_field(id, TodoField::Pending(!pending))
-                    .map(|_| ())
-            })
+            let this = *this;
+            change_live(
+                lua,
+                |s| this.live(s),
+                |app| {
+                    let pending = app.store.todo(this.id).is_some_and(|t| t.pending);
+                    app.set_todo_field(this.id, TodoField::Pending(!pending))
+                        .map(|_| ())
+                },
+            )
+            .map(|_| ())
         });
         methods.add_method("set", |lua, this, spec: Table| {
-            let id = this.0;
+            let this = *this;
+            if !is_live(lua, |s| this.live(s))? {
+                return Ok(());
+            }
             let now = with_app(lua, App::now)?;
             let fields = todo_fields(lua, &spec, now, false)?;
-            change(lua, |app| {
-                existing_todo(app, id)?;
-                for field in fields {
-                    app.set_todo_field(id, field)?;
-                }
-                Ok(())
-            })
+            change_live(
+                lua,
+                |s| this.live(s),
+                |app| {
+                    for field in fields {
+                        app.set_todo_field(this.id, field)?;
+                    }
+                    Ok(())
+                },
+            )
+            .map(|_| ())
         });
         methods.add_method("add_todo", |lua, this, spec: Value| {
-            add_todo(lua, TodoParent::Todo(this.0), spec)
+            let this = *this;
+            add_todo(lua, TodoParent::Todo(this.id), |s| this.live(s), spec)
         });
         methods.add_method("remove", |lua, this, ()| {
-            let id = this.0;
-            change(lua, |app| {
-                existing_todo(app, id)?;
-                app.remove(Node::Todo(id)).map(|_| ())
-            })
+            let this = *this;
+            change_live(
+                lua,
+                |s| this.live(s),
+                |app| app.remove(Node::Todo(this.id)).map(|_| ()),
+            )
+            .map(|_| ())
         });
     }
 }
@@ -148,69 +254,84 @@ impl UserData for WorkspaceHandle {
     fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
         methods.add_meta_method(MetaMethod::Index, |lua, this, key: String| {
             read_field(lua, "workspace", &key, WORKSPACE_FIELDS, |app| {
-                workspace_field(app, this.0, &key)
-            })
-        });
-        methods.add_meta_method(MetaMethod::Eq, |_, this, other: AnyUserData| {
-            Ok(other
-                .borrow::<WorkspaceHandle>()
-                .is_ok_and(|o| o.0 == this.0))
-        });
-        methods.add_meta_method(MetaMethod::ToString, |_, this, ()| {
-            Ok(format!("workspace {}", this.0))
-        });
-
-        methods.add_method("set", |lua, this, spec: Table| {
-            let id = this.0;
-            let description = workspace_spec(lua, Value::Table(spec))?;
-            change(lua, |app| {
-                existing_workspace(app, id)?;
-                match description {
-                    Some(text) => app.set_workspace_description(id, &text),
-                    None => Ok(()),
+                if this.live(&app.store) {
+                    workspace_field(app, this.id, &key)
+                } else {
+                    WORKSPACE_FIELDS.contains(&key.as_str()).then_some(Arg::Nil)
                 }
             })
         });
+        methods.add_meta_method(MetaMethod::Eq, |_, this, other: AnyUserData| {
+            Ok(other.borrow::<WorkspaceHandle>().is_ok_and(|o| *o == *this))
+        });
+        methods.add_meta_method(MetaMethod::ToString, |_, this, ()| {
+            Ok(format!("workspace {}", this.id))
+        });
+
+        methods.add_method("set", |lua, this, spec: Table| {
+            let this = *this;
+            if !is_live(lua, |s| this.live(s))? {
+                return Ok(());
+            }
+            let description = workspace_spec(lua, Value::Table(spec))?;
+            change_live(
+                lua,
+                |s| this.live(s),
+                |app| match description {
+                    Some(text) => app.set_workspace_description(this.id, &text),
+                    None => Ok(()),
+                },
+            )
+            .map(|_| ())
+        });
         methods.add_method("add_todo", |lua, this, spec: Value| {
-            add_todo(lua, TodoParent::Workspace(this.0), spec)
+            let this = *this;
+            add_todo(lua, TodoParent::Workspace(this.id), |s| this.live(s), spec)
         });
         methods.add_method("add_workspace", |lua, this, spec: Value| {
-            let parent = this.0;
-            let description = workspace_spec(lua, spec)?.unwrap_or_default();
-            let id = change(lua, |app| {
-                existing_workspace(app, parent)?;
-                app.store
-                    .add_workspace(Some(parent), &description)
-                    .map_err(|e| e.to_string())
-            })?;
-            Ok(WorkspaceHandle(id))
+            let this = *this;
+            if !is_live(lua, |s| this.live(s))? {
+                return Ok(None);
+            }
+            let description = workspace_spec(lua, spec)?;
+            change_live(
+                lua,
+                |s| this.live(s),
+                |app| {
+                    // like a key: added empty, then the description set
+                    let id = app.add_workspace(Some(this.id))?;
+                    if let Some(text) = description {
+                        app.set_workspace_description(id, &text)?;
+                    }
+                    Ok(WorkspaceHandle::new(&app.store, id))
+                },
+            )
         });
         methods.add_method("remove", |lua, this, ()| {
-            let id = this.0;
-            change(lua, |app| {
-                existing_workspace(app, id)?;
-                app.remove(Node::Workspace(id)).map(|_| ())
-            })
+            let this = *this;
+            change_live(
+                lua,
+                |s| this.live(s),
+                |app| app.remove(Node::Workspace(this.id)).map(|_| ()),
+            )
+            .map(|_| ())
         });
-    }
-}
-
-fn existing_todo(app: &App, id: Id) -> Result<&crate::store::Todo, String> {
-    app.store
-        .todo(id)
-        .ok_or_else(|| "this todo was removed".to_string())
-}
-
-fn existing_workspace(app: &App, id: Id) -> Result<(), String> {
-    match app.store.workspace(id) {
-        Some(w) if !w.is_root => Ok(()),
-        _ => Err("this workspace was removed".into()),
     }
 }
 
 /// `add_todo{description = ..., due = ...}` (or just a description): a new
-/// last child, with the other fields set as `set` would
-fn add_todo(lua: &Lua, parent: TodoParent, spec: Value) -> mlua::Result<TodoHandle> {
+/// last child of a parent that's still there (`live`; else `nil`), added
+/// like a key adds one, then its fields set as `set` would, so the same
+/// events fire as adding it with keys and typing them in
+fn add_todo(
+    lua: &Lua,
+    parent: TodoParent,
+    live: impl Fn(&Store) -> bool,
+    spec: Value,
+) -> mlua::Result<Option<TodoHandle>> {
+    if !is_live(lua, &live)? {
+        return Ok(None);
+    }
     let now = with_app(lua, App::now)?;
     let fields = match spec {
         Value::String(text) => vec![TodoField::Description(text.to_str()?.to_string())],
@@ -218,29 +339,13 @@ fn add_todo(lua: &Lua, parent: TodoParent, spec: Value) -> mlua::Result<TodoHand
         Value::Nil => Vec::new(),
         other => return Err(raise(lua, expected_spec(&other))),
     };
-    let id = change(lua, |app| {
-        match parent {
-            TodoParent::Workspace(ws) => existing_workspace(app, ws)?,
-            TodoParent::Todo(id) => existing_todo(app, id).map(|_| ())?,
-        }
-        let description = fields.iter().find_map(|f| match f {
-            TodoField::Description(text) => Some(text.as_str()),
-            _ => None,
-        });
-        let id = app
-            .store
-            .add_todo(parent, description.unwrap_or_default())
-            .map_err(|e| e.to_string())?;
-        // a new pending todo reopens completed ancestors (decision B)
-        app.reopen_ancestors(id)?;
+    change_live(lua, live, |app| {
+        let id = app.add_todo(parent)?;
         for field in fields {
-            if !matches!(field, TodoField::Description(_)) {
-                app.set_todo_field(id, field)?;
-            }
+            app.set_todo_field(id, field)?;
         }
-        Ok(id)
-    })?;
-    Ok(TodoHandle(id))
+        Ok(TodoHandle::new(&app.store, id))
+    })
 }
 
 fn expected_spec(value: &Value) -> String {
@@ -339,9 +444,9 @@ fn workspace_spec(lua: &Lua, spec: Value) -> mlua::Result<Option<String>> {
 }
 
 /// The workspace a handle argument points at (`dooit.todos{workspace = ws}`)
-pub fn workspace_id(value: &Value) -> Option<Id> {
+pub fn workspace_handle(value: &Value) -> Option<WorkspaceHandle> {
     let Value::UserData(data) = value else {
         return None;
     };
-    data.borrow::<WorkspaceHandle>().ok().map(|w| w.0)
+    data.borrow::<WorkspaceHandle>().ok().map(|w| *w)
 }

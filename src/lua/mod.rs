@@ -48,7 +48,9 @@ pub mod values;
 
 pub use drawing::FORMATTERS;
 pub use events::{EVENTS, Event};
-pub use handles::{SETTABLE as SETTABLE_FIELDS, TodoHandle, WorkspaceHandle, to_lua, toml_to_lua};
+pub use handles::{
+    SETTABLE as SETTABLE_FIELDS, TodoHandle, WorkspaceHandle, to_lua, to_lua_at, toml_to_lua,
+};
 pub use styled::{Styled, to_markup};
 pub use values::Arg;
 
