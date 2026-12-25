@@ -5,7 +5,7 @@
 
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Padding, Paragraph};
@@ -175,25 +175,33 @@ pub fn segments(app: &App) -> Vec<Segment> {
 }
 
 /// Places the segments left to right, like Python's bar: fitting widgets
-/// with no text are left out, fills share the free space, and when they
-/// don't all fit the text is cut short
+/// with no text are left out and fills share the free space. When they
+/// don't all fit, the one at the edge is cut short and the rest are left
+/// out, as Textual clips a row.
 pub fn draw_segments(buffer: &mut Buffer, area: Rect, segments: &[Segment]) {
-    let segments: Vec<&Segment> = segments
-        .iter()
-        .filter(|s| s.width != Width::Fit || s.text.width() > 0)
-        .collect();
-    let constraints = segments.iter().map(|s| match s.width {
-        Width::Fit => Constraint::Length(s.text.width() as u16),
-        Width::Fixed(width) => Constraint::Length(width),
-        Width::Fill => Constraint::Fill(1),
-    });
-    for (segment, &cell) in segments
-        .iter()
-        .zip(Layout::horizontal(constraints).split(area).iter())
-    {
+    let width = |s: &Segment| match s.width {
+        Width::Fit => s.text.width() as u16,
+        Width::Fixed(width) => width,
+        Width::Fill => 0,
+    };
+    let mut fills = segments.iter().filter(|s| s.width == Width::Fill).count() as u16;
+    let mut free = area.width.saturating_sub(segments.iter().map(width).sum());
+    let mut x = area.x;
+    for segment in segments {
+        let mut width = width(segment);
+        if segment.width == Width::Fill {
+            width = free / fills;
+            (free, fills) = (free - width, fills - 1);
+        }
+        let cell = Rect {
+            x,
+            width: width.min(area.right() - x),
+            ..area
+        };
         if let Some(fill) = segment.fill {
             buffer.set_style(cell, fill);
         }
         buffer.set_line(cell.x, cell.y, &segment.text, cell.width);
+        x += cell.width;
     }
 }

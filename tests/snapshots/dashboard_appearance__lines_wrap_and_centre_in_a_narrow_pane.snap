@@ -13,4 +13,4 @@ expression: "text(&render(&mut app, 40, 12))"
 ┃      ┃┃                              ┃
 ┃      ┃┃                              ┃
 ┗━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- NORMAL               10:30:00   tester
+ NORMAL       ? help  10:30:00   tester

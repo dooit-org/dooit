@@ -98,7 +98,14 @@ focused_border = "thick"
 type = "mode"
 
 [[bar]]
+type = "status_icons"
+
+[[bar]]
 type = "spacer"
+
+[[bar]]
+type = "text"
+text = "[dim]? help[/]"
 
 [[bar]]
 type = "clock"

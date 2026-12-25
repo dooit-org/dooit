@@ -10,7 +10,7 @@ Press `?` for the help screen, which lists every key (`j`/`k` scroll it, `escape
 
 ## Modes
 
-The bar's left end shows the mode:
+The bar shows the mode on its left, then how many of the highlighted workspace's todos are completed, pending and overdue; on the right, a `? help` hint, the time and your user name. The modes:
 
 | Mode | When |
 |---|---|

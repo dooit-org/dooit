@@ -9,7 +9,7 @@ expression: colour_dump(&buffer)
 ┃          ┃┃  !  Later             2026-12-22 (10:30) !3  ┃
 ┃          ┃┃                                              ┃
 ┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- NORMAL                                   10:30:00   tester 
+ NORMAL   1  2  2              ? help  10:30:00   tester 
 
 a #504945 on #282828
 b #D5C4A1 on #504945
@@ -23,8 +23,12 @@ i #B8BB26 on #282828 bold
 j #FABD2F on #282828 bold
 k #FB4934 on #282828 bold
 l #FE8019 on #282828 bold
-m #FBF1C7 on #3C3836
-n #282828 on #83A598
+m #282828 on #504945
+n #B8BB26 on #504945
+o #FABD2F on #504945
+p #FB4934 on #504945
+q #FBF1C7 on #3C3836
+r #282828 on #83A598
 
 aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
@@ -33,4 +37,4 @@ aeeeeeeeeeeaceeieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejjeec
 aeeeeeeeeeeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeelleec
 aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc
-ddddddddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmnnnnnnnnnnmnnnnnnnn
+ddddddddmnnnmooompppmqqqqqqqqqqqqqqqqqqqqrrrrrrrrrrqrrrrrrrr

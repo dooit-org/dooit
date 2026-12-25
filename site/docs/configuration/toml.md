@@ -421,7 +421,14 @@ The bar is a list of widgets, left to right. Listing any `[[bar]]` replaces the 
 type = "mode"
 
 [[bar]]
+type = "status_icons"
+
+[[bar]]
 type = "spacer"
+
+[[bar]]
+type = "text"
+text = "[dim]? help[/]"
 
 [[bar]]
 type = "clock"
@@ -433,6 +440,8 @@ width = 1
 [[bar]]
 type = "user"
 ```
+
+That's the mode, the highlighted workspace's completed, pending and overdue counts, a hint for the help screen, the time and your user name. When the widgets don't all fit, spacers shrink first; then the widget at the right edge is cut short and those after it are left out.
 
 Every widget takes:
 

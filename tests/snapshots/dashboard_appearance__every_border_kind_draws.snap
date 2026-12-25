@@ -9,7 +9,7 @@ plain:
 │  rk  ││     r                        │
 │      ││                              │
 └──────┘└──────────────────────── -/4 ─┘
- NORMAL               10:30:00   tester 
+ NORMAL   1  3  1  ? help  10:30:00  
 
 rounded:
 ╭─ W… ─╮╭─ Todos ──────────────────────╮
@@ -18,7 +18,7 @@ rounded:
 │  rk  ││     r                        │
 │      ││                              │
 ╰──────╯╰──────────────────────── -/4 ─╯
- NORMAL               10:30:00   tester 
+ NORMAL   1  3  1  ? help  10:30:00  
 
 double:
 ╔═ W… ═╗╔═ Todos ══════════════════════╗
@@ -27,7 +27,7 @@ double:
 ║  rk  ║║     r                        ║
 ║      ║║                              ║
 ╚══════╝╚════════════════════════ -/4 ═╝
- NORMAL               10:30:00   tester 
+ NORMAL   1  3  1  ? help  10:30:00  
 
 thick:
 ┏━ W… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━┓
@@ -36,7 +36,7 @@ thick:
 ┃  rk  ┃┃     r                        ┃
 ┃      ┃┃                              ┃
 ┗━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━ -/4 ━┛
- NORMAL               10:30:00   tester 
+ NORMAL   1  3  1  ? help  10:30:00  
 
 heavy:
 ┏━ W… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━┓
@@ -45,7 +45,7 @@ heavy:
 ┃  rk  ┃┃     r                        ┃
 ┃      ┃┃                              ┃
 ┗━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━ -/4 ━┛
- NORMAL               10:30:00   tester 
+ NORMAL   1  3  1  ? help  10:30:00  
 
 dashed:
 ┏╍ W… ╍┓┏╍ Todos ╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍┓
@@ -54,7 +54,7 @@ dashed:
 ╏  rk  ╏╏     r                        ╏
 ╏      ╏╏                              ╏
 ┗╍╍╍╍╍╍┛┗╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍ -/4 ╍┛
- NORMAL               10:30:00   tester 
+ NORMAL   1  3  1  ? help  10:30:00  
 
 quadrant_inside:
 ▗▄ W… ▄▖▗▄ Todos ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▖
@@ -63,7 +63,7 @@ quadrant_inside:
 ▐  rk  ▌▐     r                        ▌
 ▐      ▌▐                              ▌
 ▝▀▀▀▀▀▀▘▝▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ -/4 ▀▘
- NORMAL               10:30:00   tester 
+ NORMAL   1  3  1  ? help  10:30:00  
 
 quadrant_outside:
 ▛▀ W… ▀▜▛▀ Todos ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▜
@@ -72,7 +72,7 @@ quadrant_outside:
 ▌  rk  ▐▌     r                        ▐
 ▌      ▐▌                              ▐
 ▙▄▄▄▄▄▄▟▙▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ -/4 ▄▟
- NORMAL               10:30:00   tester 
+ NORMAL   1  3  1  ? help  10:30:00  
 
 blank:
    W…      Todos                        
@@ -81,7 +81,7 @@ blank:
    rk         r                         
                                         
                                   -/4   
- NORMAL               10:30:00   tester 
+ NORMAL   1  3  1  ? help  10:30:00  
 
 hidden:
                                         
@@ -90,7 +90,7 @@ hidden:
              the                        
              rep                        
                                   -/4   
- NORMAL               10:30:00   tester 
+ NORMAL   1  3  1  ? help  10:30:00  
 
 none:
                                         
@@ -99,4 +99,4 @@ none:
              the                        
              rep                        
                                   -/4   
- NORMAL               10:30:00   tester
+ NORMAL   1  3  1  ? help  10:30:00

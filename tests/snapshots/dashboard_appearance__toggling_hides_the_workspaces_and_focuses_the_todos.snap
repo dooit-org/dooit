@@ -10,7 +10,7 @@ expression: "style_dump(&render(&mut app, 60, 9))"
 ┃  o  Someday                               -          !1  ┃
 ┃                                                          ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- NORMAL                                   10:30:00   tester 
+ NORMAL   1  3  1              ? help  10:30:00   tester 
 
 a #8FBCBB on #2E3440
 b #2E3440 on #8FBCBB
@@ -21,8 +21,13 @@ f #ECEFF4 on #4F5F73 bold
 g #BF616A on #4F5F73 bold
 h #A3BE8C on #4F5F73 bold
 i #ECEFF4 on #2E3440 dim
-j #ECEFF4 on #3B4252
-k #2E3440 on #81A1C1
+j #2E3440 on #434C5E
+k #A3BE8C on #434C5E
+l #EBCB8B on #434C5E
+m #BF616A on #434C5E
+n #ECEFF4 on #3B4252
+o #ECEFF4 on #3B4252 dim
+p #2E3440 on #81A1C1
 
 aabbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
@@ -32,4 +37,4 @@ acceccccccccccccccccccccccccccccccccccccccccccccccccccceecca
 accdccccccccccccccccccccccccccccccccccccccccicccccccccceecca
 acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-bbbbbbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjkkkkkkkkkkjkkkkkkkk
+bbbbbbbbjkkkjllljmmmjnnnnnnnnnnnnnoooooonppppppppppnpppppppp

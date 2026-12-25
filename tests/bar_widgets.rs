@@ -79,6 +79,24 @@ fn the_default_bar() {
 }
 
 #[test]
+fn the_default_bar_counts_the_workspace_and_hints_at_help() {
+    let mut app = started("");
+    press(&mut app, &["j"]);
+    let bar = bar_text(&mut app, 80);
+    assert!(
+        bar.starts_with(" NORMAL  \u{f14a} 1 \u{f0c8} 2 \u{f2d3} 1 "),
+        "{bar}"
+    );
+    assert!(bar.ends_with(" ? help  10:30:00   tester"), "{bar}");
+    // narrower, the spacers shrink first, then the widgets at the right end
+    // are cut short or left out
+    let start = " NORMAL  \u{f14a} 1 \u{f0c8} 2 \u{f2d3} 1 ";
+    assert_eq!(bar_text(&mut app, 40), format!("{start} ? help  10:30:00"));
+    assert_eq!(bar_text(&mut app, 34), format!("{start} ? help  10:3"));
+    assert_eq!(bar_text(&mut app, 17), " NORMAL  \u{f14a} 1 \u{f0c8} 2");
+}
+
+#[test]
 fn mode_user_workspace_text_clock_date_platform() {
     let mut app = started(
         r#"

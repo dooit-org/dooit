@@ -9,7 +9,7 @@ expression: "style_dump(&render(&mut app, 60, 8))"
 ║          ║│  x  Done already      2026-12-25 (09:00) !1  │
 ║          ║│                                              │
 ╚══════════╝╰──────────────────────────────────────── -/4 ─╯
- NORMAL                                   10:30:00   tester 
+ NORMAL   1  3  1              ? help  10:30:00   tester 
 
 a #8FBCBB on #2E3440
 b #2E3440 on #8FBCBB
@@ -21,8 +21,13 @@ g #ECEFF4 on #4F5F73 bold
 h #79705E on #2E3440 bold
 i #5C6B5E on #2E3440 bold
 j #684650 on #2E3440 bold
-k #ECEFF4 on #3B4252
-l #2E3440 on #81A1C1
+k #2E3440 on #434C5E
+l #A3BE8C on #434C5E
+m #EBCB8B on #434C5E
+n #BF616A on #434C5E
+o #ECEFF4 on #3B4252
+p #ECEFF4 on #3B4252 dim
+q #2E3440 on #81A1C1
 
 aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
@@ -31,4 +36,4 @@ aeeeeeeeeeeacffjfffffffffffffffffffffffffffffffffffffffiiffc
 aeeeeeeeeeeacffifffffffffffffffffffffffffffffffffffffffiiffc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
 aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccdddddcc
-bbbbbbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkllllllllllkllllllll
+bbbbbbbbklllkmmmknnnkoooooooooooooppppppoqqqqqqqqqqoqqqqqqqq

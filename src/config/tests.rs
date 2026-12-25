@@ -38,7 +38,16 @@ fn defaults_are_valid() {
         KeyBinding::Action(Binding::action("remove_node"))
     );
     let bar: Vec<&str> = config.bar.iter().flat_map(|w| w.kind.as_deref()).collect();
-    assert_eq!(bar, ["mode", "spacer", "clock", "spacer", "user"]);
+    let default = [
+        "mode",
+        "status_icons",
+        "spacer",
+        "text",
+        "clock",
+        "spacer",
+        "user",
+    ];
+    assert_eq!(bar, default);
     assert!(config.bar.iter().all(|w| w.widget.is_some()));
     assert_eq!(&*config.todo.due.date_format, "%Y-%m-%d");
     assert_eq!(config.theme, "dooit-nord");

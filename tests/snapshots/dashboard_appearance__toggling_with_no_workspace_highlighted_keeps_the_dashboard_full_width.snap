@@ -9,4 +9,4 @@ expression: "text(&render(&mut app, 50, 8))"
 ┃      If you're stuck, press '?' for help.      ┃
 ┃                                                ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- NORMAL                         10:30:00   tester
+ NORMAL                 ? help  10:30:00   tester

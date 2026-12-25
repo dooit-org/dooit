@@ -11,7 +11,7 @@ expression: "style_dump(&render(&mut app, 60, 10))"
 ┃          ┃┃                                              ┃
 ┃          ┃┃                                              ┃
 ┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- NORMAL                                   10:30:00   tester 
+ NORMAL   1  3  1              ? help  10:30:00   tester 
 
 a #8FBCBB on #2E3440
 b #2E3440 on #8FBCBB
@@ -24,8 +24,13 @@ h #8C7F65 on #2E3440 bold
 i #687966 on #2E3440 bold
 j #764A55 on #2E3440 bold
 k #8D919A on #2E3440 dim
-l #ECEFF4 on #3B4252
-m #2E3440 on #81A1C1
+l #2E3440 on #434C5E
+m #A3BE8C on #434C5E
+n #EBCB8B on #434C5E
+o #BF616A on #434C5E
+p #ECEFF4 on #3B4252
+q #ECEFF4 on #3B4252 dim
+r #2E3440 on #81A1C1
 
 aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
@@ -36,4 +41,4 @@ aeeeeeeeeeeacffhffffffffffffffffffffffffffffkffffffffffiiffc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
 aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc
-bbbbbbbblllllllllllllllllllllllllllllllllmmmmmmmmmmlmmmmmmmm
+bbbbbbbblmmmlnnnlooolpppppppppppppqqqqqqprrrrrrrrrrprrrrrrrr
