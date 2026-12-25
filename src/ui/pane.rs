@@ -13,10 +13,11 @@ use unicode_width::UnicodeWidthStr;
 use crate::app::{App, Focus};
 use crate::format::{Formatter, TodoColumn, placeholder};
 use crate::input::Input;
+use crate::search;
 use crate::store::Id;
 use crate::theme::{Theme, blend};
 use crate::tree::{Row, TreeState};
-use crate::ui::wrap::{hanging, wrap};
+use crate::ui::wrap::{hanging, join, styled_chars, wrap};
 use crate::ui::{dashboard, ellipsis};
 
 /// The pill a pane's title (and its counter) is drawn in
@@ -141,8 +142,15 @@ fn draw_tree(
         let area = Rect { y, height, ..inner };
         frame.render_widget(Paragraph::new(lines).centered(), area);
     } else {
-        let cells: Vec<Vec<Line>> = cells.collect();
+        let mut cells: Vec<Vec<Line>> = cells.collect();
         let description = columns.iter().position(|&c| c == TodoColumn::Description);
+        // the search's matches stand out in the rows that match
+        let found = Style::new().fg(theme.yellow).add_modifier(Modifier::BOLD);
+        for (_, cells) in rows.iter().zip(&mut cells).filter(|(r, _)| !r.dimmed) {
+            if let Some(cell) = description.and_then(|d| cells.get_mut(d)) {
+                *cell = mark_matches(cell, &state.filter, found);
+            }
+        }
         // the columns up to the description (or the first column) move right
         // with the row's depth, 2 per level and a gap, as in Python dooit;
         // they share one table column, so the others stay lined up
@@ -256,6 +264,18 @@ fn draw_tree(
         fade(frame.buffer_mut(), area, theme.background1, opacity);
     }
     offset
+}
+
+/// `line` with the query's matches in `style`
+fn mark_matches(line: &Line, query: &str, style: Style) -> Line<'static> {
+    let mut chars = styled_chars(line);
+    let text: String = chars.iter().map(|&(c, _)| c).collect();
+    for range in search::ranges(query, &text) {
+        chars[range]
+            .iter_mut()
+            .for_each(|(_, s)| *s = s.patch(style));
+    }
+    join(&chars)
 }
 
 /// Mark the edited cell's cursor (as underline colours, which nothing else

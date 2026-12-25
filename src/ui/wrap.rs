@@ -10,15 +10,7 @@ use unicode_width::UnicodeWidthChar;
 
 /// `line` wrapped to `width` columns; always at least one line
 pub fn wrap(line: &Line, width: usize) -> Vec<Line<'static>> {
-    let chars: Vec<(char, Style)> = line
-        .spans
-        .iter()
-        .flat_map(|span| {
-            let style = line.style.patch(span.style);
-            let text = span.content.replace('\t', "    ");
-            text.chars().map(|c| (c, style)).collect::<Vec<_>>()
-        })
-        .collect();
+    let chars = styled_chars(line);
     let mut lines = vec![Vec::new()];
     let mut used = 0;
     // each word with the space after it
@@ -46,17 +38,26 @@ pub fn wrap(line: &Line, width: usize) -> Vec<Line<'static>> {
             used += w;
         }
     }
-    lines
-        .iter()
-        .map(|chars| {
-            let runs = chars.chunk_by(|a, b| a.1 == b.1);
-            Line::from_iter(
-                runs.map(|run| {
-                    Span::styled(run.iter().map(|&(c, _)| c).collect::<String>(), run[0].1)
-                }),
-            )
-        })
-        .collect()
+    lines.iter().map(|chars| join(chars)).collect()
+}
+
+/// Each character of `line` with its style; a tab is four spaces
+pub fn styled_chars(line: &Line) -> Vec<(char, Style)> {
+    let chars = line.spans.iter().flat_map(|span| {
+        let style = line.style.patch(span.style);
+        let text = span.content.replace('\t', "    ");
+        text.chars().map(|c| (c, style)).collect::<Vec<_>>()
+    });
+    chars.collect()
+}
+
+/// Styled characters back into a line, a span per run of one style
+pub fn join(chars: &[(char, Style)]) -> Line<'static> {
+    let runs = chars.chunk_by(|a, b| a.1 == b.1);
+    let span = |run: &[(char, Style)]| {
+        Span::styled(run.iter().map(|&(c, _)| c).collect::<String>(), run[0].1)
+    };
+    Line::from_iter(runs.map(span))
 }
 
 /// `line` wrapped to fit after `lead`, its later lines indented as far

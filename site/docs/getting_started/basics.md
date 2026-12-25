@@ -121,7 +121,7 @@ Completing a recurring todo doesn't complete it: its due date moves on by the re
 
 ## Searching
 
-`/` starts a search in the focused list. As you type, items that don't match are dimmed and the cursor skips them; every item is expanded while a search is on. `enter` keeps the search, `escape` clears it (so does `escape` later, in NORMAL mode).
+`/` starts a search in the focused list. As you type, items that don't match are dimmed and the cursor skips them, the matching text is highlighted, and the bar counts the matches (`3 matches`); every item is expanded while a search is on. `enter` keeps the search, `escape` clears it (so does `escape` later, in NORMAL mode).
 
 Searches use smart case: an all-lowercase search ignores case, one with a capital letter doesn't.
 

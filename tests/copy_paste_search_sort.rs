@@ -122,13 +122,52 @@ fn search_dims_rows_that_dont_match_and_expands_everything() {
     // a matching row keeps the normal colours
     assert_eq!(fg_of(&buffer, 4, 20, "C"), theme.foreground3);
 
-    // the search bar: "/" and the query, the terminal cursor after it, on background2
-    assert_eq!(bar_line(&buffer), "/m");
-    assert_eq!(cursor, Some((2, 9)));
-    for x in [0, 2, 50, 99] {
+    // the matching text stands out, in yellow and bold
+    let (m, u) = (&buffer[(30, 2)], &buffer[(27, 2)]);
+    assert_eq!((m.symbol(), m.fg), ("m", theme.yellow));
+    assert!(m.modifier.contains(Modifier::BOLD));
+    assert_eq!((u.symbol(), u.fg), ("u", theme.foreground3));
+    let mom: Vec<_> = (20..40)
+        .map(|x| &buffer[(x, 4)])
+        .filter(|c| c.symbol() == "m")
+        .collect();
+    assert!(mom.len() == 2 && mom.iter().all(|c| c.fg == theme.yellow));
+
+    // the search bar: the mode's label, the query with the terminal cursor
+    // after it, and how many match, on background2
+    assert_eq!(
+        bar_line(&buffer),
+        format!(" SEARCH  m{}3 matches", " ".repeat(80))
+    );
+    assert_eq!(cursor, Some((10, 9)));
+    assert_eq!(
+        (buffer[(1, 9)].fg, buffer[(1, 9)].bg),
+        (theme.background1, theme.primary)
+    );
+    for x in [9, 50, 98, 99] {
         let cell = &buffer[(x, 9)];
         assert_eq!((cell.fg, cell.bg), (theme.foreground3, theme.background2));
     }
+    // still highlighted once the search is kept
+    press(&mut app, &["enter"]);
+    assert_eq!(render(&mut app, 100, 10)[(30, 2)].fg, theme.yellow);
+}
+
+#[test]
+fn the_search_bar_counts_the_matches() {
+    let (store, _) = sample();
+    let mut app = app(store);
+    let count = |app: &mut App| {
+        let bar = bar_line(&render(app, 60, 10));
+        bar.rsplit("  ").next().unwrap().to_string()
+    };
+    press(&mut app, &["j", "tab", "j", "/", "C"]);
+    assert_eq!(count(&mut app), "1 match");
+    press(&mut app, &["z"]);
+    assert_eq!(count(&mut app), "no matches");
+    // nothing typed yet, nothing counted
+    press(&mut app, &["ctrl+l"]);
+    assert_eq!(bar_line(&render(&mut app, 60, 10)), " SEARCH");
 }
 
 #[test]

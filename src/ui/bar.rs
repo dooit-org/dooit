@@ -12,9 +12,10 @@ use ratatui::widgets::{Block, Padding, Paragraph};
 use unicode_width::UnicodeWidthStr;
 
 use crate::app::{App, BarOverlay, SortBar};
-use crate::bar::Width;
+use crate::bar::{BarWidget, WidgetKind, Width};
+use crate::input::Input;
 use crate::notify::{Level, Notification};
-use crate::store::Store;
+use crate::store::{Id, Store};
 use crate::theme::Theme;
 use crate::tree::Node;
 use crate::ui::ellipsis;
@@ -38,21 +39,36 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
             let text = confirm_text(&app.store, *node, area.width.saturating_sub(2).into());
             draw_confirm(frame, area, &app.theme, text);
         }
-        Some(BarOverlay::Search { input, .. }) => {
-            let value = input.value();
-            frame.render_widget(
-                Paragraph::new(format!("/{value}")).style(base_style(&app.theme)),
-                area,
-            );
-            let before: String = value.chars().take(input.cursor()).collect();
-            let x = area.x + 1 + before.width() as u16;
-            frame.set_cursor_position((x.min(area.right().saturating_sub(1)), area.y));
-        }
+        Some(BarOverlay::Search { input, tree }) => draw_search(frame, area, app, input, *tree),
         Some(BarOverlay::Sort(bar)) => draw_sort(frame, area, &app.theme, bar),
         None => {
             frame.render_widget(Paragraph::new("").style(base_style(&app.theme)), area);
             draw_segments(frame.buffer_mut(), area, &segments(app));
         }
+    }
+}
+
+/// The search bar: the mode widget's SEARCH label, the query with the
+/// terminal cursor in it, and how many items match on the right
+fn draw_search(frame: &mut Frame, area: Rect, app: &App, input: &Input, tree: Option<Id>) {
+    let fallback = BarWidget::new(WidgetKind::Mode { modes: [].into() });
+    let is_mode = |w: &&BarWidget| matches!(w.kind, WidgetKind::Mode { .. });
+    let mode = app.bar.iter().find(is_mode).unwrap_or(&fallback);
+    let mut line = mode.render(&app.bar_state()).line(&app.theme);
+    let before: String = input.value().chars().take(input.cursor()).collect();
+    let x = area.x + line.width() as u16 + 1 + before.width() as u16;
+    line.push_span(format!(" {}", input.value()));
+    frame.render_widget(Paragraph::new(line).style(base_style(&app.theme)), area);
+    frame.set_cursor_position((x.min(area.right().saturating_sub(1)), area.y));
+
+    if !input.is_empty() {
+        let count = app.tree_rows(tree).iter().filter(|r| !r.dimmed).count();
+        let count = match count {
+            0 => "no matches ".to_string(),
+            1 => "1 match ".to_string(),
+            n => format!("{n} matches "),
+        };
+        frame.render_widget(Paragraph::new(count).right_aligned(), area);
     }
 }
 
