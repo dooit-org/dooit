@@ -5,25 +5,26 @@ expression: "style_dump(&render(&mut app, 60, 8))"
 ╔═ Works… ═╗╭──────────────────────────────────────────────╮
 ║          ║│                                              │
 ║  Work    ║│              Welcome to Dooit!               │
-║  Home    ║│                                              │
-║          ║│     If you're stuck, press '?' for help.     │
+║  (3)     ║│                                              │
+║  Home    ║│     If you're stuck, press '?' for help.     │
 ║          ║│                                              │
-╚══════════╝╰──────────────────────────────────────────────╯
+╚════ -/2 ═╝╰──────────────────────────────────────────────╯
  NORMAL                           ? help  10:30:00   tester 
 
 a #8FBCBB on #2E3440
 b #2E3440 on #8FBCBB
 c #434C5E on #2E3440
 d #ECEFF4 on #2E3440
-e #ECEFF4 on #3B4252
-f #ECEFF4 on #3B4252 dim
-g #2E3440 on #81A1C1
+e #ECEFF4 on #2E3440 dim
+f #ECEFF4 on #3B4252
+g #ECEFF4 on #3B4252 dim
+h #2E3440 on #81A1C1
 
 aabbbbbbbbaacccccccccccccccccccccccccccccccccccccccccccccccc
 addddddddddacddddddddddddddddddddddddddddddddddddddddddddddc
 addddddddddacddddddddddddddddddddddddddddddddddddddddddddddc
+addeeedddddacddddddddddddddddddddddddddddddddddddddddddddddc
 addddddddddacddddddddddddddddddddddddddddddddddddddddddddddc
 addddddddddacddddddddddddddddddddddddddddddddddddddddddddddc
-addddddddddacddddddddddddddddddddddddddddddddddddddddddddddc
-aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc
-bbbbbbbbeeeeeeeeeeeeeeeeeeeeeeeeeeffffffeggggggggggegggggggg
+aaaaabbbbbaacccccccccccccccccccccccccccccccccccccccccccccccc
+bbbbbbbbffffffffffffffffffffffffffggggggfhhhhhhhhhhfhhhhhhhh

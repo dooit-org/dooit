@@ -4,10 +4,10 @@ expression: "style_dump(&scene(&mut started(\"\")))"
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃  Work            ┃┃  o  Plan the trip @travel                             2026-12-25 (18:00) !2  ┃
+┃  Work (3)        ┃┃  o  Plan the trip @travel                             2026-12-25 (18:00) !2  ┃
 ┃  ├─ Meetings     ┃┃  ├─ x  Book flights                                           -          !1  ┃
 ┃  └─ Reports      ┃┃  └─ o  Pack @bags                                     2027-01-02         !1  ┃
-┃  Home            ┃┃  !  Fix [x] in the [b]report[/b]                      2026-12-20         !4  ┃
+┃  Home (1)        ┃┃  !  Fix [x] in the [b]report[/b]                      2026-12-20         !4  ┃
 ┃  Empty           ┃┃  x  Send the @weekly notes                            2026-12-01 (09:00) !1  ┃
 ┃                  ┃┃  o  Someday                                                   -          -   ┃
 ┃                  ┃┃                                                                              ┃
@@ -22,30 +22,31 @@ c #8FBCBB on #2E3440
 d #2E3440 on #8FBCBB
 e #ECEFF4 on #2E3440
 f #ECEFF4 on #434C5E
-g #ECEFF4 on #4F5F73 bold
-h #EBCB8B on #4F5F73 bold
-i #A3BE8C on #2E3440 bold
-j #ECEFF4 on #2E3440 dim
-k #EBCB8B on #2E3440 bold
-l #BF616A on #2E3440 bold
-m #2E3440 on #434C5E
-n #A3BE8C on #434C5E
-o #EBCB8B on #434C5E
-p #BF616A on #434C5E
-q #ECEFF4 on #3B4252
-r #ECEFF4 on #3B4252 dim
-s #2E3440 on #81A1C1
+g #ECEFF4 on #434C5E dim
+h #ECEFF4 on #4F5F73 bold
+i #EBCB8B on #4F5F73 bold
+j #A3BE8C on #2E3440 bold
+k #ECEFF4 on #2E3440 dim
+l #EBCB8B on #2E3440 bold
+m #BF616A on #2E3440 bold
+n #2E3440 on #434C5E
+o #A3BE8C on #434C5E
+p #EBCB8B on #434C5E
+q #BF616A on #434C5E
+r #ECEFF4 on #3B4252
+s #ECEFF4 on #3B4252 dim
+t #2E3440 on #81A1C1
 
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-aeffffffffffffffffeaceghggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggghhgec
-aeeaaaeeeeeeeeeeeeeaceeaaaieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejeeeeeeeeeeiieec
-aeeaaaeeeeeeeeeeeeeaceeaaakeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeiieec
-aeeeeeeeeeeeeeeeeeeaceeleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeelleec
-aeeeeeeeeeeeeeeeeeeaceeieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeiieec
-aeeeeeeeeeeeeeeeeeeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejeeeeeeeeeejeeec
+aeffffffgggfffffffeacehihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhiihec
+aeeaaaeeeeeeeeeeeeeaceeaaajeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeekeeeeeeeeeejjeec
+aeeaaaeeeeeeeeeeeeeaceeaaaleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejjeec
+aeeeeeeekkkeeeeeeeeaceemeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeemmeec
+aeeeeeeeeeeeeeeeeeeaceejeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejjeec
+aeeeeeeeeeeeeeeeeeeaceeleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeekeeeeeeeeeekeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-ddddddddmnnnmooompppmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqrrrrrrqssssssssssqssssssss
+ddddddddnooonpppnqqqnrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrssssssrttttttttttrtttttttt

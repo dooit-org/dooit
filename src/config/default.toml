@@ -81,8 +81,9 @@ dim_completed = false
 
 [workspace.description]
 format = "{description}"
+format_with_children = "{description} [dim]({remaining})[/]"
 tag_format = "@{}"
-children = "any"
+children = "todos"
 
 [dashboard]
 align = "center"

@@ -6,11 +6,11 @@ expression: "text(&render(&mut app, 40, 12))"
 ┃      ┃┃                              ┃
 ┃  Wo  ┃┃                              ┃
 ┃  rk  ┃┃      Welcome to Dooit!       ┃
-┃  Ho  ┃┃                              ┃
-┃  me  ┃┃If you're stuck, press '?' for┃
-┃      ┃┃help.                         ┃
-┃      ┃┃                              ┃
-┃      ┃┃                              ┃
+┃  (3  ┃┃                              ┃
+┃  )   ┃┃If you're stuck, press '?' for┃
+┃  Ho  ┃┃help.                         ┃
+┃  me  ┃┃                              ┃
+┃  (1  ┃┃                              ┃
 ┃      ┃┃                              ┃
 ┗━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  NORMAL       ? help  10:30:00   tester

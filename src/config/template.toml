@@ -144,8 +144,9 @@
 
 ## The same, for workspaces. `children` picks what makes a workspace use
 ## format_with_children: "any" (todos or sub-workspaces), "todos" or
-## "workspaces". This one shows how many sub-workspaces there are, and
-## nothing when there are none:
+## "workspaces". The default shows the todos left, dimly ("{description}
+## [dim]({remaining})[/]", children = "todos"). This one shows how many
+## sub-workspaces there are, and nothing when there are none:
 # [workspace.description]
 # format = "{description}"
 # children = "workspaces"

@@ -5,8 +5,8 @@ expression: colour_dump(&buffer)
 ┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃          ┃┃                                              ┃
 ┃  Work    ┃┃  !  Overdue           2026-12-21 (10:30) !4  ┃
-┃  Home    ┃┃  x  Done              2026-12-23 (10:30) !2  ┃
-┃          ┃┃  !  Later             2026-12-22 (10:30) !3  ┃
+┃  (2)     ┃┃  x  Done              2026-12-23 (10:30) !2  ┃
+┃  Home    ┃┃  !  Later             2026-12-22 (10:30) !3  ┃
 ┃          ┃┃                                              ┃
 ┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  NORMAL   1  2  2              ? help  10:30:00   tester 
@@ -33,7 +33,7 @@ r #263238 on #89DDFF
 aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeffffffffeaceghggggggggggggggggggggggggggggggggggggggghhgec
-aeeeeeeeeeeaceeieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejjeec
+aeffffffffeaceeieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejjeec
 aeeeeeeeeeeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeelleec
 aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc

@@ -196,6 +196,8 @@ fn fixed_columns_are_as_wide_as_their_widest_value() {
     });
     add(&mut store, TodoParent::Workspace(work), "b", |_| {});
     let mut app = app(store);
+    // the workspace counts would wrap in this narrow pane
+    app.formats.workspace.description.format_with_children = None;
     press(&mut app, &["j"]);
     let buffer = render(&mut app, 60, 8);
     let screen = text(&buffer);
@@ -257,6 +259,8 @@ fn the_dashboard_shows_until_a_workspace_is_highlighted() {
 #[test]
 fn dashboard_lines_come_from_the_app() {
     let mut app = app(sample());
+    // the workspace counts would wrap in this narrow pane
+    app.formats.workspace.description.format_with_children = None;
     app.dashboard.lines = vec!["one".into(), "three".into()];
     let buffer = render(&mut app, 60, 9);
     let screen = text(&buffer);
@@ -287,6 +291,8 @@ fn tree_guides_go_on_past_wrapped_descriptions() {
     add(&mut store, TodoParent::Todo(child), "Grandchild", |_| {});
     add(&mut store, first, "Last", |_| {});
     let mut app = app(store);
+    // the workspace counts would wrap in this narrow pane
+    app.formats.workspace.description.format_with_children = None;
     app.settings.expand_todos = true;
     press(&mut app, &["j"]);
     let screen = text(&render(&mut app, 40, 12));

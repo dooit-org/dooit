@@ -78,3 +78,27 @@ fn the_bar_shows_mode_clock_and_user() {
     assert_eq!(buffer[(99, 11)].bg, theme.secondary);
     assert_ne!(buffer[(0, 11)].bg, Color::Reset);
 }
+
+#[test]
+fn workspaces_count_their_open_todos_dimly() {
+    use dooit::store::TodoParent;
+    let mut store = sample();
+    let home = store.workspaces().find(|w| w.description == "Home");
+    let home = TodoParent::Workspace(home.unwrap().id);
+    store.add_todo(home, "Water plants").unwrap();
+    let done = store.add_todo(home, "Fix the tap").unwrap();
+    let mut todo = store.todo(done).unwrap().clone();
+    todo.pending = false;
+    store.save_todo(todo).unwrap();
+    let mut app = app(store);
+    let buffer = render(&mut app, 100, 12);
+
+    // Home has one todo left; Work has only a sub-workspace, so no count
+    let lines: Vec<String> = text(&buffer).lines().map(String::from).collect();
+    assert!(lines[2].contains("Work   "), "{}", lines[2]);
+    assert!(lines[3].contains("Home (1)"), "{}", lines[3]);
+    let x = lines[3].chars().position(|c| c == '(').unwrap() as u16;
+    let dim = ratatui::style::Modifier::DIM;
+    assert!(buffer[(x, 3)].modifier.contains(dim));
+    assert!(!buffer[(x - 2, 3)].modifier.contains(dim));
+}

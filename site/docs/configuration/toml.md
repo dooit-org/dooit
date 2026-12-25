@@ -341,9 +341,9 @@ highlight_links = "primary"
 | `highlight_links` | none | color web links (`http://`, `https://`), underlined and italic |
 | `strike_completed` | `false` | strike through completed todos' descriptions |
 | `dim_completed` | `false` | dim completed todos' descriptions |
-| `children` | `"any"` | workspaces only: what makes a workspace use `format_with_children`: `"any"` (todos or sub-workspaces), `"todos"` or `"workspaces"` |
+| `children` | `"any"` (workspaces: `"todos"`) | workspaces only: what makes a workspace use `format_with_children`: `"any"` (todos or sub-workspaces), `"todos"` or `"workspaces"` |
 
-`[workspace.description]` takes the same settings as `[todo.description]`, plus `children`. `strike_completed` and `dim_completed` have no effect there, since workspaces are never completed.
+`[workspace.description]` takes the same settings as `[todo.description]`, plus `children`. Its default `format_with_children` is `"{description} [dim]({remaining})[/]"` with `children = "todos"`: a workspace with todos shows how many are left, dimly (`Work (2)`). `strike_completed` and `dim_completed` have no effect there, since workspaces are never completed.
 
 `format_with_children` is used for todos with sub-todos and for workspaces with something nested (as `children` says); other items use `format`. It can use these counts:
 

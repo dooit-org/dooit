@@ -77,6 +77,8 @@ fn narrow_titles_end_with_an_ellipsis() {
 fn narrow_rows_split_long_words() {
     // too narrow for the counter, so only the rows show
     let mut app = app(crowded());
+    // the workspace counts would wrap in this narrow pane
+    app.formats.workspace.description.format_with_children = None;
     let buffer = render(&mut app, 40, 12);
     let pane: Vec<String> = text(&buffer)
         .lines()
