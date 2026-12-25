@@ -157,10 +157,6 @@ impl KeyMap {
         &self.pending
     }
 
-    pub fn clear_pending(&mut self) {
-        self.pending.clear();
-    }
-
     /// Feeds one key press
     pub fn feed(&mut self, key: &str) -> Lookup {
         if key == "escape" && !self.pending.is_empty() {

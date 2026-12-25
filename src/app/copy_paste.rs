@@ -80,7 +80,7 @@ impl App {
                     None => (TodoParent::Workspace(workspace), usize::MAX),
                 };
                 let id = self.store.paste_todo(&copy, parent, position).map_err(db)?;
-                if copy.pending {
+                if copy.todo.pending {
                     // a pending todo under a completed one reopens it (decision B)
                     self.reopen_ancestors(id)?;
                 }

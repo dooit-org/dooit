@@ -494,22 +494,6 @@ impl Store {
         }
         Ok(old)
     }
-
-    /// Saves every field of a workspace
-    pub fn save_workspace(&mut self, workspace: Workspace) -> Result<()> {
-        self.conn.execute(
-            "UPDATE workspace SET order_index = ?1, description = ?2, parent_workspace_id = ?3
-             WHERE id = ?4",
-            params![
-                workspace.order_index,
-                workspace.description,
-                workspace.parent,
-                workspace.id
-            ],
-        )?;
-        self.workspaces.insert(workspace.id, workspace);
-        Ok(())
-    }
 }
 
 /// One field of a todo with a value, for single-field changes

@@ -5,20 +5,14 @@
 //! a workspace can be pasted inside itself. Python stored only the id and
 //! cloned at paste time.
 
-use chrono::{NaiveDateTime, TimeDelta};
-
 use super::structure::missing;
-use super::{Id, Node, Result, Store, TodoField, TodoParent};
+use super::{Id, Node, Result, Store, Todo, TodoParent};
 
-/// A todo's own values and its sub-todos, in order
+/// A todo's own values (no id, order or parents, so copies of copies
+/// compare equal) and its sub-todos, in order
 #[derive(Clone, Debug, PartialEq)]
 pub struct TodoCopy {
-    pub description: String,
-    pub due: Option<NaiveDateTime>,
-    pub effort: i64,
-    pub recurrence: Option<TimeDelta>,
-    pub urgency: i64,
-    pub pending: bool,
+    pub todo: Todo,
     pub children: Vec<TodoCopy>,
 }
 
@@ -33,14 +27,14 @@ pub struct WorkspaceCopy {
 impl Store {
     /// A deep copy of a todo
     pub fn copy_todo(&self, id: Id) -> Option<TodoCopy> {
-        let todo = self.todo(id)?;
         Some(TodoCopy {
-            description: todo.description.clone(),
-            due: todo.due,
-            effort: todo.effort,
-            recurrence: todo.recurrence,
-            urgency: todo.urgency,
-            pending: todo.pending,
+            todo: Todo {
+                id: 0,
+                order_index: 0,
+                parent_workspace: None,
+                parent_todo: None,
+                ..self.todo(id)?.clone()
+            },
             children: self
                 .children(Node::Todo(id))
                 .into_iter()
@@ -103,20 +97,16 @@ impl Store {
 
     /// Appends a copy under `parent`, with all its children
     fn add_todo_copy(&mut self, copy: &TodoCopy, parent: TodoParent) -> Result<Id> {
-        let id = self.add_todo(parent, &copy.description)?;
-        let fields = [
-            TodoField::Due(copy.due),
-            TodoField::Effort(copy.effort),
-            TodoField::Recurrence(copy.recurrence),
-            TodoField::Urgency(copy.urgency),
-            TodoField::Pending(copy.pending),
-        ];
-        for field in fields {
-            // the raw write: a copy keeps its values as they were
-            if field != field.read(self.todo(id).ok_or(missing())?) {
-                self.set_todo_field(id, field)?;
-            }
-        }
+        let id = self.add_todo(parent, "")?;
+        let new = self.todo(id).ok_or(missing())?.clone();
+        // the raw write: a copy keeps its values as they were
+        self.save_todo(Todo {
+            id,
+            order_index: new.order_index,
+            parent_workspace: new.parent_workspace,
+            parent_todo: new.parent_todo,
+            ..copy.todo.clone()
+        })?;
         for child in &copy.children {
             self.add_todo_copy(child, TodoParent::Todo(id))?;
         }
@@ -154,7 +144,10 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
+    use chrono::{NaiveDateTime, TimeDelta};
+
     use super::*;
+    use crate::store::TodoField;
 
     fn day(d: u32) -> NaiveDateTime {
         chrono::NaiveDate::from_ymd_opt(2026, 3, d)

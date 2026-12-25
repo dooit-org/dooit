@@ -66,15 +66,6 @@ impl Store {
         Ok(changes)
     }
 
-    /// Completes a pending todo or reopens a completed one
-    pub fn toggle_complete(&mut self, id: Id, now: NaiveDateTime) -> Result<Vec<FieldChange>> {
-        let Some(todo) = self.todo(id) else {
-            return Err(rusqlite::Error::QueryReturnedNoRows);
-        };
-        let pending = todo.pending;
-        self.change_todo(id, TodoField::Pending(!pending), now)
-    }
-
     /// Makes the ancestors of a new (pending) todo pending
     pub fn reopen_ancestors(&mut self, id: Id) -> Result<Vec<FieldChange>> {
         let mut changes = Changes::new();
@@ -184,6 +175,14 @@ mod tests {
 
     use super::*;
     use crate::store::{TodoParent, decode_datetime};
+
+    /// What the `toggle_complete` key does
+    fn toggle(store: &mut Store, id: Id) {
+        let pending = store.todo(id).unwrap().pending;
+        store
+            .change_todo(id, TodoField::Pending(!pending), now())
+            .unwrap();
+    }
 
     fn now() -> NaiveDateTime {
         decode_datetime("2026-12-25 10:30:00").unwrap()
@@ -310,9 +309,9 @@ mod tests {
     #[test]
     fn toggling_flips_the_status_with_propagation() {
         let mut t = tree();
-        t.store.toggle_complete(t.mid, now()).unwrap();
+        toggle(&mut t.store, t.mid);
         assert_eq!(t.flags(), [true, false, true, false, false]);
-        t.store.toggle_complete(t.mid, now()).unwrap();
+        toggle(&mut t.store, t.mid);
         assert_eq!(t.flags(), [true; 5]);
     }
 
@@ -439,7 +438,7 @@ mod tests {
         let w = store.add_workspace(None, "w").unwrap();
         let a = store.add_todo(TodoParent::Workspace(w), "a").unwrap();
         let b = store.add_todo(TodoParent::Todo(a), "b").unwrap();
-        store.toggle_complete(a, now()).unwrap();
+        toggle(&mut store, a);
         drop(store);
 
         let store = Store::open(&path).unwrap();

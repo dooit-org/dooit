@@ -11,10 +11,11 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use chrono::{NaiveDateTime, TimeDelta, Timelike};
+use chrono::{NaiveDateTime, TimeDelta};
 
 use super::{App, Focus};
 use crate::bar::{External, Source, WidgetKind};
+use crate::lua::values::due_text;
 use crate::markup::Markup;
 use crate::notify::Level;
 use crate::shell::{Outcome, Runner};
@@ -259,19 +260,13 @@ fn set_todo_vars(set: &mut impl FnMut(&str, String), todo: &Todo, now: NaiveDate
     set("DOOIT_STATUS", todo.status(now).name().to_string());
     set("DOOIT_URGENCY", todo.urgency.to_string());
     set("DOOIT_EFFORT", todo.effort.to_string());
-    let due = todo.due.map_or_else(String::new, |due| {
-        let mut text = due.format("%Y-%m-%d %H:%M:%S").to_string();
-        let micros = due.nanosecond() / 1000 % 1_000_000;
-        if micros != 0 {
-            text.push_str(&format!(".{micros:06}"));
-        }
-        text
-    });
-    set("DOOIT_DUE", due);
+    set("DOOIT_DUE", todo.due.map(due_text).unwrap_or_default());
 }
 
 #[cfg(test)]
 mod tests {
+    use chrono::Timelike;
+
     use super::*;
     use crate::bar::BarWidget;
     use crate::shell::Failure;
