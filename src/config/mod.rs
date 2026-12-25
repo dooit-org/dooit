@@ -1,0 +1,270 @@
+//! `config.toml`: reading it over the built-in defaults
+//!
+//! Order: the defaults (`default.toml`, built in), then the user's
+//! `config.toml` (or `-c some.toml`), then `config.lua` (ticket 13), which
+//! wins. Tables merge setting by setting; lists and key bindings are replaced
+//! whole. A mistake never stops dooit: the bad setting keeps its default and
+//! `Problems` says what's wrong, shown at startup.
+//!
+//! Every section of the schema is checked now; `apply` puts in the ones dooit
+//! uses so far (`[general]`, `[layout]`, `[keys]`). Later tickets read their
+//! sections from `Config::table` (or add a typed getter here) and apply them.
+
+pub mod apply;
+mod closest;
+pub mod keys;
+pub mod problems;
+pub mod schema;
+
+pub use apply::apply;
+pub use closest::closest;
+pub use keys::{KeyBinding, KeyEntry};
+pub use problems::Problems;
+
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use toml::de::DeTable;
+use toml::{Table, Value};
+
+use crate::app::Settings;
+use crate::format::TodoColumn;
+use schema::{BUILTIN_THEMES, merge, validate};
+
+/// The built-in defaults; a user's file only needs what differs
+pub const DEFAULT_TOML: &str = include_str!("default.toml");
+
+/// What `dooit config init` writes (finished in ticket 15)
+pub const TEMPLATE_TOML: &str = include_str!("template.toml");
+
+/// The settings in effect: the user's over the defaults, all checked
+#[derive(Clone, Debug, PartialEq)]
+pub struct Config {
+    /// Every setting, by section, in the shape the schema guarantees. `keys`
+    /// has each user binding replacing the default one whole.
+    pub table: Table,
+    /// The default bindings, then the user's in file order: binding them in
+    /// this order lets a user entry replace a default in place
+    pub keys: Vec<KeyEntry>,
+}
+
+/// Which files hold the user's config
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConfigFiles {
+    pub toml: PathBuf,
+    pub lua: PathBuf,
+}
+
+/// The config files in `dir`, with `-c <path>` replacing the one of its kind:
+/// a `.toml` path replaces `config.toml`, anything else `config.lua`
+pub fn files(dir: &Path, cli: Option<&Path>) -> ConfigFiles {
+    let mut files = ConfigFiles {
+        toml: dir.join("config.toml"),
+        lua: dir.join("config.lua"),
+    };
+    if let Some(path) = cli {
+        if path.extension().is_some_and(|e| e == "toml") {
+            files.toml = path.to_path_buf();
+        } else {
+            files.lua = path.to_path_buf();
+        }
+    }
+    files
+}
+
+/// The defaults alone
+pub fn defaults() -> Config {
+    let mut problems = Problems::new(None, DEFAULT_TOML);
+    let table = parse(DEFAULT_TOML, &mut problems).expect("default.toml parses");
+    assert!(problems.is_empty(), "{:?}", problems.messages);
+    let keys = keys::entries(section(&table, "keys"));
+    Config { table, keys }
+}
+
+/// The defaults with whatever is valid in the file at `path` on top
+///
+/// A missing file isn't a problem: dooit runs on its defaults.
+pub fn load(path: &Path) -> (Config, Problems) {
+    if !path.exists() {
+        return (defaults(), Problems::new(Some(path), ""));
+    }
+    match std::fs::read_to_string(path) {
+        Ok(text) => load_str(&text, Some(path)),
+        Err(error) => {
+            let mut problems = Problems::new(Some(path), "");
+            problems.add_general(format!("could not read the file, using defaults: {error}"));
+            (defaults(), problems)
+        }
+    }
+}
+
+/// `load` for text already read; `path` only names the file in messages
+pub fn load_str(text: &str, path: Option<&Path>) -> (Config, Problems) {
+    let mut problems = Problems::new(path, text);
+    let defaults = defaults();
+    let Some(mut user) = parse(text, &mut problems) else {
+        return (defaults, problems);
+    };
+
+    // a key binding is replaced as a whole, not merged field by field
+    let user_keys = match user.remove("keys") {
+        Some(Value::Table(keys)) => keys,
+        _ => Table::new(),
+    };
+    let mut table = defaults.table;
+    merge(&mut table, user);
+    let mut keys = defaults.keys;
+    keys.extend(keys::entries(&user_keys));
+    if let Some(Value::Table(merged)) = table.get_mut("keys") {
+        merged.extend(user_keys);
+    }
+
+    check_theme_names(&mut table, &mut problems);
+    (Config { table, keys }, problems)
+}
+
+/// Parses and checks a file's text; `None` if it isn't valid TOML
+fn parse(text: &str, problems: &mut Problems) -> Option<Table> {
+    match DeTable::parse(text) {
+        Ok(document) => Some(validate(&document, problems)),
+        Err(error) => {
+            let mut message = error.message().trim().replace('\n', ", ");
+            if let Some(span) = error.span() {
+                let line = problems.line_of(&span).unwrap_or(1);
+                let column = text[..span.start.min(text.len())]
+                    .rsplit('\n')
+                    .next()
+                    .map_or(0, |l| l.chars().count())
+                    + 1;
+                message = format!("{message} (line {line}, column {column})");
+            }
+            problems.add_general(format!(
+                "could not read the file, using defaults: {message}"
+            ));
+            None
+        }
+    }
+}
+
+/// `theme` and every `extends` must name a theme that exists
+///
+/// Ticket 08 builds the themes; the names can be checked already.
+fn check_theme_names(table: &mut Table, problems: &mut Problems) {
+    let user_themes: Vec<String> = section(table, "themes").keys().cloned().collect();
+    let mut all: Vec<&str> = BUILTIN_THEMES.to_vec();
+    all.extend(user_themes.iter().map(String::as_str));
+    all.sort();
+
+    let mut bad_extends = Vec::new();
+    for name in &user_themes {
+        let Some(base) = table["themes"][name].get("extends").and_then(Value::as_str) else {
+            continue;
+        };
+        if base == name || !all.contains(&base) {
+            let others: Vec<&str> = all.iter().copied().filter(|t| t != name).collect();
+            let path = ["themes", name, "extends"].map(String::from);
+            problems.unknown(&path, base, others);
+            bad_extends.push(name.clone());
+        }
+    }
+    for name in bad_extends {
+        if let Some(Value::Table(theme)) = table.get_mut("themes").and_then(|t| t.get_mut(&name)) {
+            theme.remove("extends");
+        }
+    }
+
+    let theme = table
+        .get("theme")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if !all.contains(&theme) {
+        problems.unknown(&["theme".to_string()], theme, all.clone());
+        table.insert("theme".into(), Value::String(BUILTIN_THEMES[0].into()));
+    }
+}
+
+/// A section of a checked config (empty if it isn't there)
+fn section<'a>(table: &'a Table, name: &str) -> &'a Table {
+    static EMPTY: std::sync::LazyLock<Table> = std::sync::LazyLock::new(Table::new);
+    table.get(name).and_then(Value::as_table).unwrap_or(&EMPTY)
+}
+
+impl Config {
+    /// A setting by its path (`["todo", "due", "date_format"]`)
+    pub fn get(&self, path: &[&str]) -> Option<&Value> {
+        let (first, rest) = path.split_first()?;
+        rest.iter()
+            .try_fold(self.table.get(*first)?, |value, key| value.get(*key))
+    }
+
+    fn bool(&self, path: &[&str]) -> bool {
+        self.get(path).and_then(Value::as_bool).unwrap_or_default()
+    }
+
+    fn strings(&self, path: &[&str]) -> Vec<String> {
+        self.get(path)
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|i| i.as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The theme's name (`theme`), known to exist
+    pub fn theme(&self) -> &str {
+        self.get(&["theme"])
+            .and_then(Value::as_str)
+            .unwrap_or(BUILTIN_THEMES[0])
+    }
+
+    /// `[general]`
+    pub fn settings(&self) -> Settings {
+        Settings {
+            confirm_delete: self.bool(&["general", "confirm_delete"]),
+            expand_workspaces: self.bool(&["general", "expand_workspaces"]),
+            expand_todos: self.bool(&["general", "expand_todos"]),
+        }
+    }
+
+    /// `[layout] todos`
+    pub fn todo_layout(&self) -> Vec<TodoColumn> {
+        self.strings(&["layout", "todos"])
+            .iter()
+            .filter_map(|name| TodoColumn::from_name(name))
+            .collect()
+    }
+
+    /// `[layout] workspaces`; only `description` exists so far
+    pub fn workspace_layout(&self) -> Vec<String> {
+        self.strings(&["layout", "workspaces"])
+    }
+}
+
+/// `dooit config init`: writes the starter file into `dir`, never over an
+/// existing one
+pub fn init(dir: &Path) -> Result<PathBuf, String> {
+    let target = dir.join("config.toml");
+    if target.exists() {
+        return Err(format!(
+            "{} already exists, not overwriting it.",
+            target.display()
+        ));
+    }
+    let write = || -> std::io::Result<()> {
+        std::fs::create_dir_all(dir)?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&target)?;
+        file.write_all(TEMPLATE_TOML.as_bytes())
+    };
+    write().map_err(|e| format!("Couldn't write {}: {e}", target.display()))?;
+    Ok(target)
+}
+
+#[cfg(test)]
+mod tests;

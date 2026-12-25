@@ -6,6 +6,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 
 use crate::app::App;
+use crate::config;
 use crate::paths;
 use crate::runtime;
 use crate::store::Store;
@@ -37,6 +38,17 @@ pub struct Cli {
 pub enum Command {
     /// Print where dooit looks for its config files
     ConfigLoc,
+    /// Manage the config file
+    Config {
+        #[command(subcommand)]
+        command: ConfigCommand,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum ConfigCommand {
+    /// Write a commented config.toml to start from (never overwrites one)
+    Init,
 }
 
 pub fn main() -> ExitCode {
@@ -54,11 +66,31 @@ pub fn main() -> ExitCode {
             println!("{}", dir.join("config.lua").display());
             ExitCode::SUCCESS
         }
+        Some(Command::Config {
+            command: ConfigCommand::Init,
+        }) => match config::init(&paths::config_dir()) {
+            Ok(path) => {
+                println!("Created {}", path.display());
+                ExitCode::SUCCESS
+            }
+            Err(message) => {
+                eprintln!("Error: {message}");
+                ExitCode::FAILURE
+            }
+        },
         None => launch(cli),
     }
 }
 
 fn launch(cli: Cli) -> ExitCode {
+    let cli_config = cli.config.map(expand_home);
+    if let Some(path) = &cli_config
+        && !path.is_file()
+    {
+        eprintln!("Config file {} not found.", path.display());
+        return ExitCode::FAILURE;
+    }
+
     if let Some(message) = v2_data_message(&paths::data_dir()) {
         eprintln!("{message}");
         return ExitCode::FAILURE;
@@ -73,7 +105,12 @@ fn launch(cli: Cli) -> ExitCode {
         }
     };
 
+    let files = config::files(&paths::config_dir(), cli_config.as_deref());
+    let (config, mut problems) = config::load(&files.toml);
     let mut app = App::new(store);
+    config::apply(&mut app, &config, &mut problems);
+    // shown over the panes until a key is pressed
+    app.notice = problems.notice();
     match runtime::run(&mut app) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {

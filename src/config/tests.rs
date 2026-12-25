@@ -1,0 +1,480 @@
+//! Ported from the Python `tests/test_core/test_toml_schema.py`, plus the
+//! v4 rules (rename of `format`, rejected keys keep their default, `no_op`)
+
+use super::*;
+use crate::app::{App, Settings};
+use crate::format::DEFAULT_TODO_LAYOUT;
+use crate::keys::{Binding, DEFAULT_KEYS};
+use crate::store::Store;
+
+fn load(text: &str) -> (Config, Vec<String>) {
+    let (config, problems) = load_str(text, None);
+    (config, problems.messages)
+}
+
+/// Loads and applies, like startup does
+fn applied(text: &str) -> (App, Vec<String>) {
+    let (config, mut problems) = load_str(text, None);
+    let mut app = App::new(Store::open_in_memory().unwrap());
+    apply(&mut app, &config, &mut problems);
+    (app, problems.messages)
+}
+
+fn binding<'a>(app: &'a App, keys: &str) -> Option<&'a Binding> {
+    app.keys
+        .bindings()
+        .find(|(written, _)| *written == keys)
+        .map(|(_, b)| b)
+}
+
+#[test]
+fn defaults_are_valid() {
+    let config = defaults();
+    assert_eq!(
+        config
+            .keys
+            .iter()
+            .find(|k| k.sequence == "xx")
+            .unwrap()
+            .binding,
+        KeyBinding::Action(Binding::action("remove_node"))
+    );
+    let bar: Vec<&str> = config
+        .get(&["bar"])
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w["type"].as_str().unwrap())
+        .collect();
+    assert_eq!(bar, ["mode", "spacer", "clock", "spacer", "user"]);
+    assert_eq!(
+        config
+            .get(&["todo", "due", "date_format"])
+            .unwrap()
+            .as_str(),
+        Some("%Y-%m-%d")
+    );
+}
+
+#[test]
+fn defaults_match_the_built_in_values() {
+    let config = defaults();
+    assert_eq!(config.settings(), Settings::default());
+    assert_eq!(config.todo_layout(), DEFAULT_TODO_LAYOUT);
+    assert_eq!(config.workspace_layout(), ["description"]);
+    assert_eq!(config.theme(), "dooit-nord");
+
+    let keys: Vec<(&str, &str)> = config
+        .keys
+        .iter()
+        .map(|k| match &k.binding {
+            KeyBinding::Action(b) => (k.sequence.as_str(), b.action.as_str()),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(keys, DEFAULT_KEYS);
+
+    let lines: Vec<&str> = config
+        .get(&["dashboard", "lines"])
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l.as_str().unwrap())
+        .collect();
+    assert_eq!(lines, crate::app::DEFAULT_DASHBOARD);
+}
+
+#[test]
+fn applying_the_defaults_changes_nothing() {
+    let (app, problems) = applied("");
+    assert!(problems.is_empty());
+    let fresh = App::new(Store::open_in_memory().unwrap());
+    let listed = |app: &App| -> Vec<(String, Binding)> {
+        app.keys
+            .bindings()
+            .map(|(k, b)| (k.to_string(), b.clone()))
+            .collect()
+    };
+    assert_eq!(listed(&app), listed(&fresh));
+    assert_eq!(app.settings, fresh.settings);
+    assert_eq!(app.todo_layout, fresh.todo_layout);
+}
+
+#[test]
+fn a_missing_file_is_not_a_problem() {
+    let dir = tempfile::tempdir().unwrap();
+    let (config, problems) = super::load(&dir.path().join("nope.toml"));
+    assert!(problems.is_empty());
+    assert_eq!(config, defaults());
+}
+
+#[test]
+fn only_differences_are_needed() {
+    let (config, problems) =
+        load("[keys]\n\"D\" = \"remove_node\"\n[todo.status]\noverdue = {text=\"?\"}\n");
+    assert!(problems.is_empty(), "{problems:?}");
+    let keys = config.get(&["keys"]).unwrap();
+    assert_eq!(keys["D"]["action"].as_str(), Some("remove_node"));
+    assert_eq!(keys["j"]["action"].as_str(), Some("move_down"));
+    let overdue = config.get(&["todo", "status", "overdue"]).unwrap();
+    assert_eq!(overdue["text"].as_str(), Some("?"));
+    assert_eq!(overdue["color"].as_str(), Some("red"));
+    assert_eq!(overdue["bold"].as_bool(), Some(true));
+}
+
+#[test]
+fn a_syntax_error_gives_the_line_and_uses_the_defaults() {
+    let (config, problems) = load("theme = \"dooit-gruvbox\"\n[keys\n");
+    assert_eq!(config.theme(), "dooit-nord");
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].contains("line 2"), "{problems:?}");
+    assert!(problems[0].starts_with("could not read the file, using defaults"));
+}
+
+#[test]
+fn every_mistake_is_reported_and_good_settings_survive() {
+    let (config, problems) = load(
+        "theme = \"dooit-gruvbx\"
+[general]
+confirm_delete = \"yes\"
+expand_todos = true
+[layout]
+todos = [\"status\", \"descripton\"]
+[nonsense]
+",
+    );
+    let report = problems.join("\n");
+    assert_eq!(problems.len(), 4, "{report}");
+    assert!(report.contains("did you mean 'dooit-gruvbox'"), "{report}");
+    assert!(report.contains("did you mean 'description'"), "{report}");
+    assert!(
+        report.contains("general.confirm_delete (line 3)"),
+        "{report}"
+    );
+    assert!(report.contains("layout.todos (line 6)"), "{report}");
+    assert!(report.contains("nonsense (line 7)"), "{report}");
+    assert_eq!(
+        config.settings(),
+        Settings {
+            confirm_delete: true,
+            expand_workspaces: false,
+            expand_todos: true,
+        }
+    );
+    assert_eq!(config.todo_layout(), [crate::format::TodoColumn::Status]);
+    assert_eq!(config.theme(), "dooit-nord");
+}
+
+#[test]
+fn messages_read_like_python() {
+    let (_, problems) =
+        load("[general]\nconfirm_delete = \"yes\"\n[dashboard]\nalign = \"middle\"\n");
+    assert_eq!(
+        problems,
+        [
+            "general.confirm_delete (line 2): expected true or false, got 'yes'",
+            "dashboard.align (line 4): unknown value 'middle', expected one of: left, center, right",
+        ]
+    );
+}
+
+#[test]
+fn bad_values_are_each_reported_once() {
+    let cases = [
+        "keys = 1",
+        "bar = 1",
+        "[[bar]]\nwidth = 2",
+        "[[bar]]\ntype = \"command\"",
+        "[[bar]]\ntype = \"clock\"\nwidth = 0",
+        "[[bar]]\ntype = \"spacer\"\nwidth = -1",
+        "[[bar]]\ntype = \"clock\"\nnope = 1",
+        "[keys]\n\"o\" = { run = \"a\", action = \"quit\" }",
+        "[keys]\n\"o\" = { help = \"a\" }",
+        "[keys]\n\"o\" = { action = \"quit\", nope = 1 }",
+        "[keys]\n\"o\" = { action = 1 }",
+        "[keys]\n\"o\" = { action = \"edit\", args = [1] }",
+        "[keys]\n\"o\" = 5",
+        "[keys]\n\"\" = \"quit\"",
+        "[todo.urgency]\nicons = [\"a\"]",
+        "[todo.status]\npending = { color = \"nocolor\" }",
+        "[todo.description]\nformat = \"{nope}\"",
+        "[todo.description]\nformat_with_children = \"{workspaces}\"",
+        "[workspace.description]\nformat = \"{description} {workspaces}\"",
+        "[appearance]\nunfocused_opacity = 200",
+        "[appearance]\ncss = \"x\"",
+        "[themes.x]\nprimary = \"red; }\"",
+        "[themes.x]\nnot_a_color = \"#000000\"",
+        "[themes.dooit-nord]\nprimary = \"#000000\"",
+        "[themes.x]\nextends = \"y\"",
+        "[themes.x]\nextends = \"x\"",
+        "[dashboard]\nalign = \"middle\"",
+        "[todo.due]\nformat = \"%d\"",
+        "[layout]\ntodos = \"status\"",
+        "[general]\nexpand_todos = 1",
+    ];
+    for text in cases {
+        let (_, problems) = load(text);
+        assert_eq!(problems.len(), 1, "{text}: {problems:?}");
+    }
+}
+
+#[test]
+fn good_values_give_no_problems() {
+    let cases = [
+        "[[bar]]\ntype = \"spacer\"\nwidth = 0",
+        "[[bar]]\ntype = \"my_lua_widget\"\nanything = [1, 2]",
+        "[[bar]]\ntype = \"mode\"\nmodes = { normal = { label = \"N\", bg = \"primary\" } }",
+        "theme = \"x\"\n[themes.x]\nextends = \"dooit-gruvbox\"\nprimary = \"#FE8019\"\nsecondary = \"orange\"\nred = \"#f00\"",
+        "[todo.due]\ndate_format = \"%b %d\"\ntime_format = \"%H:%M\"\ntoday = { text = \"Today\" }",
+        "[todo.description]\nformat_with_children = \"{description} ({done}/{total}) {percent}%\"",
+        "[workspace.description]\nformat_with_children = \"{description} {workspaces}\"",
+        "[keys]\n\"o\" = { run = \"echo hi\", help = \"Hi\" }",
+        "[keys]\n\"<ctrl+n>\" = { action = \"move_down\", help = \"Down\", group = \"Move\" }",
+    ];
+    for text in cases {
+        let (_, problems) = load(text);
+        assert!(problems.is_empty(), "{text}: {problems:?}");
+    }
+}
+
+#[test]
+fn problems_without_a_setting_of_their_own_still_have_a_line() {
+    let (_, problems) = load(
+        "[keys]\n\"\" = \"quit\"\n[themes.dooit-nord]\nprimary = \"#000000\"\n[[bar]]\ntype = \"spacer\"\n[[bar]]\ntype = 3\n",
+    );
+    assert_eq!(
+        problems,
+        [
+            "keys (line 2): a key binding can't be empty",
+            "themes.dooit-nord (line 3): is a built-in theme, pick another name",
+            "bar[2] (line 7): widget 2 needs a 'type'",
+        ]
+    );
+}
+
+#[test]
+fn counts_in_format_point_to_format_with_children() {
+    let (config, problems) =
+        load("[todo.description]\nformat = \"{description} ({done}/{total})\"\n");
+    assert_eq!(
+        problems,
+        ["todo.description.format (line 2): {done} only works in format_with_children"]
+    );
+    assert_eq!(
+        config
+            .get(&["todo", "description", "format"])
+            .unwrap()
+            .as_str(),
+        Some("{description}")
+    );
+}
+
+#[test]
+fn the_old_due_format_points_to_date_format() {
+    let (_, problems) = load("[todo.due]\nformat = \"%d\"\n");
+    assert_eq!(
+        problems,
+        ["todo.due.format (line 2): renamed to 'date_format' (`format` is always a template now)"]
+    );
+}
+
+#[test]
+fn one_bad_entry_keeps_the_rest_of_its_section() {
+    let (config, problems) = load(
+        "[general]\nconfirm_delete = 1\nexpand_todos = true\nnope = 2\nexpand_workspaces = true\n",
+    );
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    let settings = config.settings();
+    assert!(settings.confirm_delete && settings.expand_todos && settings.expand_workspaces);
+}
+
+#[test]
+fn layouts_drop_repeats_and_keep_the_default_when_empty() {
+    let (config, problems) = load("[layout]\ntodos = [\"due\", \"due\", \"description\"]\n");
+    assert!(problems.is_empty());
+    use crate::format::TodoColumn::{Description, Due};
+    assert_eq!(config.todo_layout(), [Due, Description]);
+
+    let (config, problems) = load("[layout]\ntodos = []\n");
+    assert!(problems.is_empty());
+    assert_eq!(config.todo_layout(), DEFAULT_TODO_LAYOUT);
+
+    let (config, problems) = load("[layout]\ntodos = [\"nope\"]\n");
+    assert_eq!(problems.len(), 1);
+    assert_eq!(config.todo_layout(), DEFAULT_TODO_LAYOUT);
+}
+
+#[test]
+fn an_unknown_theme_falls_back_to_the_default() {
+    let (config, problems) = load("theme = \"mine\"\n");
+    assert_eq!(config.theme(), "dooit-nord");
+    assert_eq!(problems.len(), 1);
+    assert!(problems[0].starts_with("theme (line 1): unknown value 'mine'"));
+
+    let (config, problems) = load("theme = \"dooit-dracula\"\n");
+    assert!(problems.is_empty());
+    assert_eq!(config.theme(), "dooit-dracula");
+}
+
+// ---------------- keys ----------------
+
+#[test]
+fn user_keys_replace_defaults_key_by_key() {
+    let (app, problems) = applied(
+        "[keys]\n\"D\" = { action = \"add_sibling\", help = \"New\", group = \"Mine\" }\n\"xx\" = \"none\"\n\"j\" = \"move_up\"\n",
+    );
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(binding(&app, "xx"), None);
+    let d = binding(&app, "D").unwrap();
+    assert_eq!(d.help.as_deref(), Some("New"));
+    assert_eq!(d.group.as_deref(), Some("Mine"));
+    assert_eq!(binding(&app, "j").unwrap().action, "move_up");
+
+    // a replaced default keeps its place, new keys go last
+    let order: Vec<&str> = app.keys.bindings().map(|(k, _)| k).collect();
+    assert_eq!(order[1], "j");
+    assert_eq!(order.last(), Some(&"D"));
+}
+
+#[test]
+fn a_rejected_binding_keeps_the_default() {
+    let (app, problems) = applied(
+        "[keys]\n\"j\" = \"move_dwn\"\n\"k\" = { action = \"quit\", args = [\"x\"] }\n\"i\" = { action = 5 }\n\"Q\" = \"nope\"\n",
+    );
+    let report = problems.join("\n");
+    assert_eq!(problems.len(), 4, "{report}");
+    assert!(
+        report.contains("keys.j (line 2): unknown value 'move_dwn', did you mean 'move_down'?"),
+        "{report}"
+    );
+    assert!(
+        report.contains("keys.k (line 3): 'quit' takes no args, got 1"),
+        "{report}"
+    );
+    assert!(
+        report.contains("keys.i.action (line 4): expected text, got 5"),
+        "{report}"
+    );
+    assert_eq!(binding(&app, "j").unwrap().action, "move_down");
+    assert_eq!(binding(&app, "k").unwrap().action, "move_up");
+    assert_eq!(binding(&app, "i").unwrap().action, "edit_description");
+    assert_eq!(binding(&app, "Q"), None);
+}
+
+#[test]
+fn actions_take_their_arguments() {
+    let (app, problems) = applied(
+        "[keys]\n\"E\" = { action = \"edit\", args = [\"effort\"] }\n\"N\" = { action = \"notify\", args = [\"hi\", \"warning\"] }\n\"F\" = { action = \"edit\" }\n\"G\" = { action = \"edit\", args = [\"dew\"] }\n",
+    );
+    let report = problems.join("\n");
+    assert_eq!(problems.len(), 2, "{report}");
+    assert!(
+        report.contains("keys.F (line 4): 'edit' takes args = [column], got 0"),
+        "{report}"
+    );
+    assert!(
+        report.contains(
+            "keys.G (line 5): column of 'edit': unknown value 'dew', did you mean 'due'?"
+        ),
+        "{report}"
+    );
+    assert_eq!(binding(&app, "E").unwrap().args, ["effort"]);
+    assert_eq!(binding(&app, "N").unwrap().args, ["hi", "warning"]);
+    assert_eq!(binding(&app, "F"), None);
+}
+
+#[test]
+fn every_action_can_be_bound_by_name() {
+    for action in crate::app::ACTIONS {
+        let args: Vec<String> = action
+            .params
+            .iter()
+            .filter(|p| p.required)
+            .map(|p| format!("\"{}\"", p.values.map_or("x", |v| v[0])))
+            .collect();
+        let text = format!(
+            "[keys]\n\"Q\" = {{ action = \"{}\", args = [{}] }}\n",
+            action.name,
+            args.join(", ")
+        );
+        let (app, problems) = applied(&text);
+        assert!(problems.is_empty(), "{text}: {problems:?}");
+        assert_eq!(binding(&app, "Q").unwrap().action, action.name);
+    }
+    // no_op is bindable too (the Python TOML loader rejected it)
+    let (app, problems) = applied("[keys]\n\"j\" = \"no_op\"\n");
+    assert!(problems.is_empty());
+    assert_eq!(binding(&app, "j").unwrap().action, "no_op");
+}
+
+#[test]
+fn general_and_layout_are_applied() {
+    let (app, problems) = applied(
+        "[general]\nconfirm_delete = false\nexpand_todos = true\nexpand_workspaces = true\n[layout]\ntodos = [\"effort\", \"recurrence\", \"description\"]\n",
+    );
+    assert!(problems.is_empty());
+    use crate::format::TodoColumn::{Description, Effort, Recurrence};
+    assert_eq!(app.todo_layout, [Effort, Recurrence, Description]);
+    assert!(!app.settings.confirm_delete);
+    assert!(app.settings.expand_todos && app.settings.expand_workspaces);
+}
+
+// ---------------- files ----------------
+
+#[test]
+fn dash_c_replaces_the_file_of_its_kind() {
+    let dir = Path::new("/cfg");
+    assert_eq!(
+        files(dir, None),
+        ConfigFiles {
+            toml: dir.join("config.toml"),
+            lua: dir.join("config.lua"),
+        }
+    );
+    let other = Path::new("/x/other.toml");
+    assert_eq!(files(dir, Some(other)).toml, other);
+    assert_eq!(files(dir, Some(other)).lua, dir.join("config.lua"));
+    let lua = Path::new("/x/mine.lua");
+    assert_eq!(files(dir, Some(lua)).lua, lua);
+    assert_eq!(files(dir, Some(lua)).toml, dir.join("config.toml"));
+}
+
+#[test]
+fn a_file_is_read_with_its_name_in_the_title() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("other.toml");
+    std::fs::write(&path, "theme = \"dooit-gruvbox\"\n[general]\nnope = 1\n").unwrap();
+    let (config, problems) = super::load(&path);
+    assert_eq!(config.theme(), "dooit-gruvbox");
+    assert_eq!(problems.title(), "Problems in other.toml");
+    assert_eq!(problems.messages.len(), 1);
+}
+
+#[test]
+fn init_writes_the_starter_file_and_never_overwrites() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("dooit");
+    let target = init(&folder).unwrap();
+    assert_eq!(target, folder.join("config.toml"));
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), TEMPLATE_TOML);
+
+    std::fs::write(&target, "mine").unwrap();
+    let error = init(&folder).unwrap_err();
+    assert!(error.contains("already exists"), "{error}");
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "mine");
+}
+
+#[test]
+fn the_starter_file_loads_cleanly_commented_and_uncommented() {
+    let uncommented: String = TEMPLATE_TOML
+        .lines()
+        .map(|l| l.strip_prefix("# ").unwrap_or(l))
+        .collect::<Vec<_>>()
+        .join("\n");
+    for text in [TEMPLATE_TOML, uncommented.as_str()] {
+        let (_, problems) = applied(text);
+        assert!(problems.is_empty(), "{problems:?}");
+    }
+}

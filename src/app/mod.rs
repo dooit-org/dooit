@@ -1,11 +1,13 @@
 //! Application state and actions
 
+mod actions;
 mod copy_paste;
 mod help;
 mod reload;
 mod search_sort;
 mod tree_actions;
 
+pub use actions::{ACTIONS, Action, Param, action_help, find_action};
 pub use help::{HelpGroup, HelpRow, HelpScreen};
 pub use search_sort::SortBar;
 
@@ -19,7 +21,7 @@ use crate::edit::{EditTarget, Editing, parse_todo_input};
 use crate::format::{DEFAULT_TODO_LAYOUT, TodoColumn, edit_value};
 use crate::input::Input;
 use crate::keys::{KeyMap, Lookup, default_keymap};
-use crate::notify::{Level, Notification};
+use crate::notify::{Level, Notice, Notification};
 use crate::search;
 use crate::store::{FieldChange, Id, Store, TodoCopy, TodoField, WorkspaceCopy};
 use crate::theme::Theme;
@@ -105,6 +107,9 @@ pub struct App {
     pub overlay: Option<BarOverlay>,
     /// The help screen, while it's open; it takes every key
     pub help: Option<HelpScreen>,
+    /// A message box over everything (config problems at startup); the next
+    /// key dismisses it
+    pub notice: Option<Notice>,
     pub focus: Focus,
     pub expanded: Expanded,
     pub workspace_tree: TreeState,
@@ -136,6 +141,7 @@ impl App {
             editing: None,
             overlay: None,
             help: None,
+            notice: None,
             focus: Focus::Workspaces,
             expanded: Expanded::default(),
             workspace_tree: TreeState::default(),
@@ -259,6 +265,10 @@ impl App {
             self.should_quit = true;
             return;
         }
+        // the key that dismisses the notice does nothing else
+        if self.notice.take().is_some() {
+            return;
+        }
         if self.help.is_some() {
             self.help_key(key);
             return;
@@ -293,7 +303,7 @@ impl App {
     /// Handles pasted text: it goes into the editor or the search bar, if
     /// one is open
     pub fn handle_paste(&mut self, text: &str) {
-        if self.help.is_some() {
+        if self.help.is_some() || self.notice.is_some() {
             return;
         }
         // both are a single line
@@ -354,7 +364,12 @@ impl App {
             "start_search" => self.start_search()?,
             "start_sort" => self.start_sort()?,
             "show_help" => self.show_help(),
-            _ if ACTIONS.iter().any(|(n, _)| *n == name) => {}
+            "notify" => {
+                let message = args.first().cloned().unwrap_or_default();
+                let level = args.get(1).and_then(|l| Level::from_name(l));
+                self.notify(level.unwrap_or(Level::Info), message);
+            }
+            _ if find_action(name).is_some() => {}
             _ => return Err(format!("Unknown action: {name}")),
         }
         Ok(())
@@ -469,77 +484,6 @@ pub const DEFAULT_DASHBOARD: [&str; 3] = [
     "",
     "If you're stuck, press '?' for help.",
 ];
-
-/// Every action a key can run, with the help text the help screen shows
-///
-/// The help texts are the Python API's docstrings, so the help screen reads
-/// the same.
-pub const ACTIONS: &[(&str, &str)] = &[
-    (
-        "switch_focus",
-        "Switch focus between the workspace and the todo list",
-    ),
-    ("move_down", "Move the cursor down in the focused list"),
-    ("move_up", "Move the cursor up in the focused list"),
-    ("go_to_top", "Move the cursor to the top of the list"),
-    ("go_to_bottom", "Move the cursor to the bottom of the list"),
-    (
-        "edit_description",
-        "Start editing the description of the focused item",
-    ),
-    ("edit_due", "Start editing the due date of the todo"),
-    (
-        "edit_recurrence",
-        "Start editing the recurrence of the todo",
-    ),
-    ("edit_effort", "Start editing the effort of the todo"),
-    ("edit", "Start editing a property of the focused item"),
-    ("add_sibling", "Add a sibling to highlighted item"),
-    ("add_child_node", "Add a child to the highlighted item"),
-    ("remove_node", "Remove the highlighted item"),
-    ("shift_up", "Shift the highlighted item up"),
-    ("shift_down", "Shift the highlighted item down"),
-    (
-        "toggle_expand",
-        "Toggle the expansion of the highlighted item",
-    ),
-    (
-        "toggle_expand_parent",
-        "Toggle the expansion of the parent of the highlighted item",
-    ),
-    ("toggle_complete", "Toggle the completion of the todo"),
-    ("increase_urgency", "Increase the urgency of the todo"),
-    ("decrease_urgency", "Decrease the urgency of the todo"),
-    (
-        "copy_description_to_clipboard",
-        "Copy the description of the focused item to the clipboard",
-    ),
-    (
-        "copy_model",
-        "Copy the current highlighted node to clipboard",
-    ),
-    (
-        "paste_model_below",
-        "Paste the copied node in the list (puts below the highlighted)",
-    ),
-    (
-        "paste_model_above",
-        "Paste the copied node in the list (puts above the highlighted)",
-    ),
-    ("start_search", "Start a search within the list"),
-    (
-        "start_sort",
-        "Start sorting the siblings of the highlighted item",
-    ),
-    ("show_help", "Show the help screen"),
-    ("quit", "Quit dooit"),
-    ("no_op", "Do nothing"),
-];
-
-/// The help text of an action
-pub fn action_help(name: &str) -> Option<&'static str> {
-    ACTIONS.iter().find(|(n, _)| *n == name).map(|(_, h)| *h)
-}
 
 fn username() -> String {
     std::env::var("USER")

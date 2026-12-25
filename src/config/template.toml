@@ -1,0 +1,125 @@
+## Dooit configuration
+##
+## Everything here is optional: uncomment (remove the leading "# ") only what you
+## want to change. Lines starting with "##" are explanations.
+##
+## Colors are theme names (background1-3, foreground1-3, red, orange, yellow,
+## green, blue, purple, magenta, cyan, primary, secondary) or values like
+## "#88C0D0". Styled entries accept `color`, `bg` and `bold`.
+
+## Built in: dooit-nord, dooit-gruvbox, dooit-catppuccin, dooit-dracula,
+## dooit-material, dooit-nymph, dooit-everforest
+# theme = "dooit-nord"
+
+## Your own theme: start from one and list only the colors to change
+# [themes.my-gruvbox]
+# extends = "dooit-gruvbox"
+# primary = "#FE8019"
+
+# [general]
+# confirm_delete = true
+# expand_workspaces = false
+# expand_todos = false
+
+## Columns, in order. Also available for todos: "effort", "recurrence"
+# [layout]
+# workspaces = ["description"]
+# todos = ["status", "description", "due", "urgency"]
+
+## Only list the keys you want to change. "none" removes a default binding.
+## Actions: switch_focus, move_down, move_up, go_to_top, go_to_bottom,
+## add_sibling, add_child_node, remove_node, shift_up, shift_down,
+## edit_description, edit_due, edit_effort, edit_recurrence, edit,
+## toggle_complete, increase_urgency, decrease_urgency, toggle_expand,
+## toggle_expand_parent, copy_model, paste_model_above, paste_model_below,
+## copy_description_to_clipboard, start_search, start_sort, show_help,
+## notify, no_op, quit
+## `edit` takes a column: args = ["due"]. `notify` takes a message and
+## optionally a level (info, warning, error): args = ["Hi", "warning"]
+# [keys]
+# "D" = "remove_node"
+# "xx" = "none"
+# "<ctrl+n>" = { action = "move_down", help = "Down", group = "Move" }
+# "<ctrl+e>" = { action = "edit", args = ["effort"] }
+## A shell command. It can read $DOOIT_DESCRIPTION, $DOOIT_WORKSPACE, $DOOIT_ID,
+## $DOOIT_STATUS, $DOOIT_DUE, $DOOIT_URGENCY and $DOOIT_EFFORT
+# "o" = { run = 'notify-send "$DOOIT_DESCRIPTION"', help = "Notify" }
+
+# [todo.status]
+# pending = { text = "o", color = "yellow" }
+# completed = { text = "x", color = "green" }
+# overdue = { text = "!", color = "red" }
+
+## Date formats follow strftime
+# [todo.due]
+# date_format = "%b %d"
+# time_format = "%H:%M"
+# today = { text = "Today", color = "red", bold = true }
+
+# [todo.urgency]
+# icons = ["!1", "!2", "!3", "!4"]
+# colors = ["green", "yellow", "orange", "red"]
+
+# [todo.effort]
+# icon = "+"
+# color = "orange"
+# show_zero = false
+
+# [todo.recurrence]
+# icon = "~"
+# color = "blue"
+
+## `format` is for items with nothing nested, and only has {description}.
+## `format_with_children` replaces it for todos with sub-todos and workspaces
+## with todos, adding {done} {total} {remaining} {percent}, and for workspaces
+## {workspaces} (the number of sub-workspaces).
+# [todo.description]
+# format = "{description}"
+# format_with_children = "{description} ({done}/{total})"
+# highlight_tags = "blue"
+# strike_completed = true
+
+# [workspace.description]
+# format_with_children = "{description} ({done}/{total})"
+
+## `[color]text[/]` colors part of a line. Write `\\[` for a literal bracket, or
+## use a '...' string with `\[`.
+# [dashboard]
+# align = "center"
+# lines = ["[primary]Welcome to Dooit![/]", "", "Press ? for help."]
+
+# [appearance]
+# unfocused_opacity = 50
+
+## The bar, left to right. Listing any [[bar]] replaces the whole default bar.
+## Types: mode, spacer, clock, date, user, workspace, text, command
+# [[bar]]
+# type = "mode"
+# modes = { normal = { label = "NOR", bg = "primary" }, insert = { label = "INS" } }
+
+## A spacer with no width fills the free space
+# [[bar]]
+# type = "spacer"
+
+# [[bar]]
+# type = "workspace"
+# format = " in {} "
+
+# [[bar]]
+# type = "text"
+# text = "dooit"
+# color = "primary"
+
+# [[bar]]
+# type = "command"
+# run = "git -C ~ branch --show-current"
+# every = 10
+
+# [[bar]]
+# type = "date"
+# date_format = "%b %d"
+
+# [[bar]]
+# type = "clock"
+# time_format = "%H:%M"
+# bg = "secondary"

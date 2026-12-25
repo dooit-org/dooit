@@ -44,6 +44,18 @@ impl Notification {
     }
 }
 
+/// A message box over the panes that stays until a key is pressed
+///
+/// For things too long or too important for the one-second bar notification,
+/// like the problems found in `config.toml` at startup (Python showed those
+/// in a 30-second toast).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Notice {
+    pub title: String,
+    /// One entry per problem; long ones wrap
+    pub messages: Vec<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

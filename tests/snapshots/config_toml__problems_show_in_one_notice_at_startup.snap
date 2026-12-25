@@ -1,0 +1,24 @@
+---
+source: tests/config_toml.rs
+expression: text(&buffer)
+---
+┏━ Workspaces ━━━━━┓┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                  ┃┃                                                                              ┃
+┃  Alpha           ┃┃                                                                              ┃
+┃  Beta            ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃       ┏━ Problems in config.toml ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓       ┃
+┃       ┃                                                                                  ┃       ┃
+┃       ┃ • theme (line 1): unknown value 'dooit-gruvbx', did you mean 'dooit-gruvbox'?    ┃       ┃
+┃       ┃ • general.confirm_delete (line 3): expected true or false, got 'yes'             ┃       ┃
+┃       ┃ • layout.todos (line 5): unknown value 'descripton', did you mean 'description'? ┃       ┃
+┃       ┃ • keys.D (line 7): unknown value 'remove_nod', did you mean 'remove_node'?       ┃       ┃
+┃       ┃ • keys.E (line 8): column of 'edit': unknown value 'dew', did you mean 'due'?    ┃       ┃
+┃       ┃                                                                                  ┃       ┃
+┃       ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Press any key to continue ━┛       ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ NORMAL                                                                           10:30:00   tester

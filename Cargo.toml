@@ -16,6 +16,7 @@ clap = { version = "4", features = ["derive"] }
 dirs = "6"
 ratatui = "0.30"
 rusqlite = { version = "0.44", features = ["bundled"] }
+toml = { version = "0.9", features = ["preserve_order"] }
 unicode-width = "0.2"
 
 [dev-dependencies]

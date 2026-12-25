@@ -1,0 +1,93 @@
+# Dooit's built-in defaults. A user's config.toml only needs what differs.
+
+theme = "dooit-nord"
+
+[general]
+confirm_delete = true
+expand_workspaces = false
+expand_todos = false
+
+[layout]
+workspaces = ["description"]
+todos = ["status", "description", "due", "urgency"]
+
+[keys]
+"<tab>" = "switch_focus"
+"j" = "move_down"
+"k" = "move_up"
+"i" = "edit_description"
+"d" = "edit_due"
+"r" = "edit_recurrence"
+"e" = "edit_effort"
+"a" = "add_sibling"
+"z" = "toggle_expand"
+"Z" = "toggle_expand_parent"
+"gg" = "go_to_top"
+"G" = "go_to_bottom"
+"A" = "add_child_node"
+"J" = "shift_down"
+"K" = "shift_up"
+"xx" = "remove_node"
+"y" = "copy_description_to_clipboard"
+"Y" = "copy_model"
+"p" = "paste_model_below"
+"P" = "paste_model_above"
+"c" = "toggle_complete"
+"=" = "increase_urgency"
+"+" = "increase_urgency"
+"-" = "decrease_urgency"
+"_" = "decrease_urgency"
+"/" = "start_search"
+"<ctrl+s>" = "start_sort"
+"<ctrl+q>" = "quit"
+"?" = "show_help"
+
+[todo.status]
+pending = { text = "o", color = "yellow", bold = true }
+completed = { text = "x", color = "green", bold = true }
+overdue = { text = "!", color = "red", bold = true }
+
+[todo.due]
+date_format = "%Y-%m-%d"
+time_format = "(%H:%M)"
+
+[todo.urgency]
+icons = ["!1", "!2", "!3", "!4"]
+colors = ["green", "yellow", "orange", "red"]
+bold = true
+
+[todo.effort]
+icon = ""
+show_zero = true
+
+[todo.recurrence]
+icon = ""
+
+[todo.description]
+format = "{description}"
+
+[workspace.description]
+format = "{description}"
+
+[dashboard]
+align = "center"
+lines = ["Welcome to Dooit!", "", "If you're stuck, press '?' for help."]
+
+[appearance]
+unfocused_opacity = 100
+
+[[bar]]
+type = "mode"
+
+[[bar]]
+type = "spacer"
+
+[[bar]]
+type = "clock"
+
+[[bar]]
+type = "spacer"
+width = 1
+
+[[bar]]
+type = "user"

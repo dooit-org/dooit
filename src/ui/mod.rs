@@ -3,6 +3,7 @@
 pub mod bar;
 pub mod dashboard;
 pub mod help;
+pub mod notice;
 pub mod pane;
 pub mod rows;
 pub mod scrollbar;
@@ -21,9 +22,16 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     // the help screen covers everything, the bar included, as in Python
     if app.help.is_some() {
         help::draw(frame, frame.area(), app);
-        return;
+    } else {
+        draw_main(frame, app);
     }
+    if let Some(notice) = &app.notice {
+        notice::draw(frame, frame.area(), &app.theme, notice);
+    }
+}
 
+/// The panes and the bar
+fn draw_main(frame: &mut Frame, app: &mut App) {
     let theme = app.theme.clone();
     frame.render_widget(
         Block::new().style(Style::new().bg(theme.background1).fg(theme.foreground3)),
