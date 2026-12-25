@@ -4,12 +4,12 @@ expression: style_dump(&buffer)
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃  Work (2)        ┃┃    󱠇 3 Plan the trip  travel  1/2                       󱫚 Dec 25 (18:00)  ┃
-┃     Meetings     ┃┃       󱠇 0 Book flights                                           -          ┃
-┃     Reports      ┃┃       󱠇 0 Pack  bags                                     󱫚 Jan 02 '27      ┃
-┃  Home            ┃┃    󱠇 0 Fix [x] in the [b]report[/b]                       󱫦 Dec 20          ┃
-┃  Empty           ┃┃    󱠇 1 Send the  weekly notes                            󱫐 Dec 01 (09:00)  ┃
-┃                  ┃┃    󱠇 0 Someday                                                   -          ┃
+┃  Work (2)        ┃┃     󱠇 3 Plan the trip  travel  1/2                      󱫚 Dec 25 (18:00)  ┃
+┃     Meetings     ┃┃        󱠇 0 Book flights                                          -          ┃
+┃     Reports      ┃┃        󱠇 0 Pack  bags                                    󱫚 Jan 02 '27      ┃
+┃  Home            ┃┃     󱠇 0 Fix [x] in the [b]report[/b]                      󱫦 Dec 20          ┃
+┃  Empty           ┃┃     󱠇 1 Send the  weekly notes                           󱫐 Dec 01 (09:00)  ┃
+┃                  ┃┃     󱠇 0 Someday                                                  -          ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
@@ -42,12 +42,12 @@ w #1E1E2E on #89B4FA
 
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-aefffffgggggffffffeacehiihjjhhhhhhhhhhhhhhhhkkkkkkkkllllllhhhhhhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhec
-aeeeeeeeeeeeeeeeeeeaceeeeenneooeeppppppppppppeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeqeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceeeeerreooeeeeeeecccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeerreeeeeeeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceesseooeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeesseeeeeeeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceenneooeepppppppppttttttttppppppeeeeeeeeeeeeeeeeeeeeeeeeeeeenneeeeeeeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceerreooeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeqeeeeeeeeeec
+aefffffgggggffffffeacehiihhjjhhhhhhhhhhhhhhhhkkkkkkkkllllllhhhhhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhec
+aeeeeeeeeeeeeeeeeeeaceeeeenneeooeeppppppppppppeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeqeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceeeeerreeooeeeeeeecccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeerreeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceesseeooeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeesseeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceenneeooeepppppppppttttttttppppppeeeeeeeeeeeeeeeeeeeeeeeeeeenneeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceerreeooeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeqeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec

@@ -4,10 +4,10 @@ expression: "style_dump(&render(&mut app, 60, 10))"
 ---
 ┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃          ┃┃                                              ┃
-┃  Work    ┃┃  o Write the report   2026-12-25 (18:00) !1  ┃
-┃  Home    ┃┃  ! Call Bob           2026-12-25 (08:00) !1  ┃
-┃          ┃┃  x Done already       2026-12-25 (09:00) !1  ┃
-┃          ┃┃  o Someday                    -          !1  ┃
+┃  Work    ┃┃  o  Write the report  2026-12-25 (18:00) !1  ┃
+┃  Home    ┃┃  !  Call Bob          2026-12-25 (08:00) !1  ┃
+┃          ┃┃  x  Done already      2026-12-25 (09:00) !1  ┃
+┃          ┃┃  o  Someday                   -          !1  ┃
 ┃          ┃┃                                              ┃
 ┃          ┃┃                                              ┃
 ┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

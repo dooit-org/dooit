@@ -87,14 +87,14 @@ fn nested_todos_with_every_status_and_empty_values() {
     assert_eq!(buffer[(20, 0)].fg, theme.primary);
 
     // status letters
-    let (x, y) = find(&buffer, "o Pending");
+    let (x, y) = find(&buffer, "o  Pending");
     assert_eq!(buffer[(x, y)].fg, theme.yellow);
     assert!(buffer[(x, y)].modifier.contains(Modifier::BOLD));
-    let (x, y) = find(&buffer, "x Child");
+    let (x, y) = find(&buffer, "x  Child");
     assert_eq!(buffer[(x, y)].fg, theme.green);
-    let (x, y) = find(&buffer, "! Grandchild");
+    let (x, y) = find(&buffer, "!  Grandchild");
     assert_eq!(buffer[(x, y)].fg, theme.red);
-    let (x, y) = find(&buffer, "x Done");
+    let (x, y) = find(&buffer, "x  Done");
     assert_eq!(buffer[(x, y)].fg, theme.green);
 
     // urgency colours
@@ -144,7 +144,7 @@ fn unfocused_todos_pane() {
     assert_eq!(buffer[(x, y)].fg, theme.foreground3);
     assert!(!buffer[(x, y)].modifier.contains(Modifier::BOLD));
     // coloured columns keep their colour
-    assert_eq!(buffer[(x - 2, y)].fg, theme.yellow);
+    assert_eq!(buffer[(x - 3, y)].fg, theme.yellow);
 }
 
 #[test]
@@ -170,14 +170,14 @@ fn fixed_columns_are_as_wide_as_their_widest_value() {
     let buffer = render(&mut app, 60, 8);
     let screen = text(&buffer);
     let rows: Vec<&str> = screen.lines().skip(2).take(2).collect();
-    // status 1 wide, due 10, urgency 2
+    // status 1 wide plus a space, due 10, urgency 2
     assert_eq!(
         rows[0],
-        "┃  Work    ┃┃  o a                          2030-01-02 !1  ┃"
+        "┃  Work    ┃┃  o  a                         2030-01-02 !1  ┃"
     );
     assert_eq!(
         rows[1],
-        "┃          ┃┃  o b                              -      !1  ┃"
+        "┃          ┃┃  o  b                             -      !1  ┃"
     );
 }
 

@@ -101,7 +101,8 @@ fn draw_todos(frame: &mut Frame, area: Rect, app: &mut App, workspace: Id) {
             _ => formatter.todo_cell(todo, column),
         })
     };
-    // every column but the description is as wide as its widest value
+    // every column but the description is as wide as its widest value; the
+    // status gets a space more, as in Python dooit (`o  Buy milk`)
     let layout = &app_ref.todo_layout;
     let widths: Vec<usize> = layout
         .iter()
@@ -112,6 +113,7 @@ fn draw_todos(frame: &mut Frame, area: Rect, app: &mut App, workspace: Id) {
                 .max()
                 .unwrap_or(0)
                 .max(1)
+                + usize::from(c == TodoColumn::Status)
         })
         .collect();
     let cells = |row: &Row| {

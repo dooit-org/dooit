@@ -158,7 +158,7 @@ fn the_due_column_grows_while_typing() {
     let buffer = render(&mut app, 100, 8);
     let screen = text(&buffer);
     let rows: Vec<&str> = screen.lines().skip(2).take(2).collect();
-    assert!(rows[1].contains("o Call mom"), "{}", rows[1]);
+    assert!(rows[1].contains("o  Call mom"), "{}", rows[1]);
     assert!(rows[1].contains("2027-03-04 10:15 am| !1"), "{}", rows[1]);
     // the other row's value is padded to the same width
     assert!(rows[0].contains("2030-01-02 (14:30)   !1"), "{}", rows[0]);
