@@ -1,7 +1,7 @@
 //! `config.toml`: reading it over the built-in defaults
 //!
 //! Order: the defaults (`default.toml`, built in), then the user's
-//! `config.toml` (or `-c some.toml`), then `config.lua` (ticket 13), which
+//! `config.toml` (or `-c some.toml`), then `config.lua` (`crate::lua`), which
 //! wins. Tables merge setting by setting; lists and key bindings are replaced
 //! whole. A mistake never stops dooit: the bad setting keeps its default and
 //! `Problems` says what's wrong, shown at startup.
@@ -20,7 +20,7 @@ pub mod problems;
 pub mod schema;
 pub mod themes;
 
-pub use apply::apply;
+pub use apply::{apply, apply_with_lua};
 pub use closest::closest;
 pub use keys::{KeyBinding, KeyEntry};
 pub use problems::Problems;

@@ -82,7 +82,7 @@ impl App {
                 let id = self.store.paste_todo(&copy, parent, position).map_err(db)?;
                 if copy.pending {
                     // a pending todo under a completed one reopens it (decision B)
-                    self.store.reopen_ancestors(id).map_err(db)?;
+                    self.reopen_ancestors(id)?;
                 }
                 Node::Todo(id)
             }

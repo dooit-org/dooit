@@ -22,7 +22,7 @@ use crate::store::{Id, Todo};
 
 /// The key map's action for a `run = "..."` key; its one argument is the
 /// command. Not in `ACTIONS`, so `[keys]` can't name it as an action, and
-/// Lua actions (ticket 13) shouldn't take the name either.
+/// `dooit.action` refuses the name too.
 pub const RUN_ACTION: &str = "run";
 
 /// How soon the event loop looks again while commands are running, so
@@ -36,6 +36,8 @@ pub enum Job {
     Key { command: String },
     /// The bar's widget at `index`
     Widget { index: usize, command: String },
+    /// `dooit.run(command, callback)`; `id` names the callback, if any
+    Lua { id: Option<u64>, command: String },
 }
 
 /// A `command` widget's schedule and its last error
@@ -173,6 +175,23 @@ impl App {
                 }
             }
             Job::Widget { index, command } => self.widget_finished(index, &command, outcome),
+            Job::Lua { id: None, command } => {
+                if let Outcome::Failure(failure) = outcome {
+                    self.notify(Level::Error, failure.message(&command));
+                }
+            }
+            // `run_lua` calls it back
+            Job::Lua {
+                id: Some(id),
+                command,
+            } => {
+                let (ok, output) = match outcome {
+                    Outcome::Success(output) => (true, output),
+                    Outcome::Failure(failure) => (false, failure.message(&command)),
+                };
+                self.lua_queue
+                    .push_back(super::LuaCall::Job { id, ok, output });
+            }
         }
     }
 
@@ -215,6 +234,7 @@ impl App {
         for (job, outcome) in self.commands.runner.wait(max) {
             self.command_finished(job, outcome);
         }
+        self.run_lua();
     }
 
     /// Kills every running command; called when dooit quits (dropping the

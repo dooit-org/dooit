@@ -7,6 +7,7 @@ use clap::{Parser, Subcommand};
 
 use crate::app::App;
 use crate::config;
+use crate::lua::{self, LuaSource};
 use crate::paths;
 use crate::runtime;
 use crate::store::Store;
@@ -105,12 +106,37 @@ fn launch(cli: Cli) -> ExitCode {
         }
     };
 
-    let files = config::files(&paths::config_dir(), cli_config.as_deref());
+    let config_dir = paths::config_dir();
+    let files = config::files(&config_dir, cli_config.as_deref());
     let (config, mut problems) = config::load(&files.toml);
+    let (source, mut lua_problems) = match LuaSource::read(&files.lua) {
+        Ok(source) => (source, Vec::new()),
+        Err(message) => (None, vec![message]),
+    };
     let mut app = App::new(store);
-    config::apply(&mut app, &config, &mut problems);
+    lua_problems.extend(config::apply_with_lua(
+        &mut app,
+        &config,
+        &mut problems,
+        source.as_ref(),
+    ));
+    let python: Vec<String> = lua::config_py_problem(&config_dir, &files.lua)
+        .into_iter()
+        .collect();
+    let lua_name = files.lua.file_name().map_or_else(
+        || "config.lua".to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    );
     // shown over the panes until a key is pressed
-    app.notice = problems.notice();
+    app.notice = lua::startup_notice(&[
+        (
+            problems.file_name.as_str(),
+            problems.notice().map_or_else(Vec::new, |n| n.messages),
+        ),
+        (lua_name.as_str(), lua_problems),
+        ("config.py", python),
+    ]);
+    app.start();
     match runtime::run(&mut app) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {

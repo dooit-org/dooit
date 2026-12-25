@@ -91,11 +91,14 @@ impl App {
             .collect()
     }
 
-    /// An action's help text; the name itself when it has none, like Python
-    ///
-    /// Ticket 13's Lua actions (`dooit.action(name, fn, help)`) belong here.
+    /// An action's help text (a Lua action's `help`); the name itself when
+    /// it has none, like Python
     pub fn action_description(&self, action: &str) -> String {
-        action_help(action).unwrap_or(action).to_string()
+        if let Some(help) = action_help(action) {
+            return help.to_string();
+        }
+        let lua_help = self.lua.as_ref().and_then(|s| s.action_help(action));
+        lua_help.flatten().unwrap_or_else(|| action.to_string())
     }
 }
 

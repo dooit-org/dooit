@@ -14,6 +14,7 @@ categories = ["command-line-utilities"]
 chrono = "0.4"
 clap = { version = "4", features = ["derive"] }
 dirs = "6"
+mlua = { version = "0.12", features = ["lua54", "vendored"] }
 ratatui = "0.30"
 rusqlite = { version = "0.44", features = ["bundled"] }
 toml = { version = "0.9", features = ["preserve_order"] }

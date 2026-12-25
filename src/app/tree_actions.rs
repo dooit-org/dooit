@@ -71,7 +71,7 @@ impl App {
                     self.store.insert_todo_after(current, "")
                 };
                 let id = id.map_err(db)?;
-                self.store.reopen_ancestors(id).map_err(db)?;
+                self.reopen_ancestors(id)?;
                 Node::Todo(id)
             }
         };
@@ -89,7 +89,7 @@ impl App {
             }
             Node::Todo(id) => {
                 let child = self.store.add_todo(TodoParent::Todo(id), "").map_err(db)?;
-                self.store.reopen_ancestors(child).map_err(db)?;
+                self.reopen_ancestors(child)?;
                 Node::Todo(child)
             }
         };
@@ -146,6 +146,7 @@ impl App {
             Node::Todo(id) => self.store.remove_todo(id),
         }
         .map_err(db)?;
+        self.fire_removed(&removed);
 
         for workspace in &removed.workspaces {
             self.expanded.forget(Node::Workspace(workspace.id));

@@ -177,15 +177,26 @@ pub fn entries(table: &Table) -> Vec<KeyEntry> {
 ///
 /// An unknown action or wrong arguments are reported and the entry skipped,
 /// so the key keeps whatever was bound before: its default. `themes` are
-/// the theme names `set_theme` can take.
-pub fn bind(keymap: &mut KeyMap, entries: &[KeyEntry], themes: &[&str], problems: &mut Problems) {
+/// the theme names `set_theme` can take; `lua_actions` the actions
+/// `config.lua` defined, which take any arguments.
+pub fn bind(
+    keymap: &mut KeyMap,
+    entries: &[KeyEntry],
+    themes: &[&str],
+    lua_actions: &[&str],
+    problems: &mut Problems,
+) {
     for entry in entries {
         let path = vec!["keys".to_string(), entry.sequence.clone()];
         match &entry.binding {
             KeyBinding::Unbind => keymap.unbind(&entry.sequence),
+            KeyBinding::Action(binding) if lua_actions.contains(&binding.action.as_str()) => {
+                keymap.bind(&entry.sequence, binding.clone());
+            }
             KeyBinding::Action(binding) => match find_action(&binding.action) {
                 None => {
-                    let valid = ACTIONS.iter().map(|a| a.name).chain([UNBIND]);
+                    let valid = ACTIONS.iter().map(|a| a.name);
+                    let valid = valid.chain(lua_actions.iter().copied()).chain([UNBIND]);
                     problems.unknown(&path, &binding.action, valid.collect::<Vec<_>>());
                 }
                 Some(action) => match action.check_args(&binding.args, themes) {

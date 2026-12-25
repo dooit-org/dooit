@@ -4,6 +4,7 @@ mod actions;
 mod commands;
 mod copy_paste;
 mod help;
+mod lua;
 mod reload;
 mod search_sort;
 mod tree_actions;
@@ -11,10 +12,10 @@ mod tree_actions;
 pub use actions::{ACTIONS, Action, Param, Values, action_help, find_action};
 pub use commands::{Commands, Job, RUN_ACTION};
 pub use help::{HelpGroup, HelpRow, HelpScreen};
+pub use lua::{LuaCall, MAX_ROUNDS};
 pub use search_sort::SortBar;
 
-use std::collections::HashMap;
-
+use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
 
 use chrono::{Local, NaiveDateTime, Utc};
@@ -28,9 +29,10 @@ use crate::edit::{EditTarget, Editing, parse_todo_input};
 use crate::format::{DEFAULT_TODO_LAYOUT, Formats, TodoColumn, edit_value};
 use crate::input::Input;
 use crate::keys::{KeyMap, Lookup, default_keymap};
+use crate::lua::{Event, Script};
 use crate::notify::{Level, Notice, Notification};
 use crate::search;
-use crate::store::{FieldChange, Id, Store, TodoCopy, TodoField, WorkspaceCopy};
+use crate::store::{FieldChange, Id, Removed, Store, TodoCopy, TodoField, WorkspaceCopy};
 use crate::theme::Theme;
 use crate::tree::{Expanded, Node, Row, TreeState, todo_rows, workspace_rows};
 
@@ -146,6 +148,12 @@ pub struct App {
     /// Text for the system clipboard, waiting for the runtime to send it
     /// (OSC 52); see `take_clipboard_text`
     pub clipboard_text: Option<String>,
+    /// `config.lua`'s Lua state, if there is one
+    pub lua: Option<Script>,
+    /// Lua calls waiting for `run_lua`
+    pub lua_queue: VecDeque<LuaCall>,
+    /// The selection and mode Lua last saw, to notice changes
+    lua_seen: lua::Seen,
     pub should_quit: bool,
     pub username: String,
     /// Fixed time for tests; the real clock otherwise
@@ -180,6 +188,9 @@ impl App {
             todo_clipboard: None,
             workspace_clipboard: None,
             clipboard_text: None,
+            lua: None,
+            lua_queue: VecDeque::new(),
+            lua_seen: lua::Seen::default(),
             should_quit: false,
             username: username(),
             fixed_now: None,
@@ -192,7 +203,7 @@ impl App {
 
     /// The stopwatch's clock: UTC, so a change of local time (daylight
     /// saving) doesn't jump it; `fixed_now` in tests
-    fn ticker_now(&self) -> NaiveDateTime {
+    pub(crate) fn ticker_now(&self) -> NaiveDateTime {
         self.fixed_now.unwrap_or_else(|| Utc::now().naive_utc())
     }
 
@@ -211,7 +222,7 @@ impl App {
 
     /// How soon something on screen changes by itself, when that's sooner
     /// than the runtime's own wake-ups: a running ticker's next second, or a
-    /// shell command finishing
+    /// shell command finishing, or a Lua timer
     pub fn next_wake(&self) -> Option<Duration> {
         let ticking = self
             .bar
@@ -222,7 +233,10 @@ impl App {
         } else {
             None
         };
-        [ticker, self.commands_wake()].into_iter().flatten().min()
+        [ticker, self.commands_wake(), self.lua_wake()]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     pub fn workspace_rows(&self) -> Vec<Row> {
@@ -325,8 +339,14 @@ impl App {
         }
     }
 
-    /// Handles one key press, by its dooit name
+    /// Handles one key press, by its dooit name, then runs the Lua it set
+    /// off
     pub fn handle_key(&mut self, key: &str) {
+        self.key(key);
+        self.run_lua();
+    }
+
+    fn key(&mut self, key: &str) {
         if key == "ctrl+c" {
             self.should_quit = true;
             return;
@@ -369,6 +389,11 @@ impl App {
     /// Handles pasted text: it goes into the editor or the search bar, if
     /// one is open
     pub fn handle_paste(&mut self, text: &str) {
+        self.paste(text);
+        self.run_lua();
+    }
+
+    fn paste(&mut self, text: &str) {
         if self.help.is_some() || self.notice.is_some() {
             return;
         }
@@ -455,6 +480,11 @@ impl App {
                 self.notify(level.unwrap_or(Level::Info), message);
             }
             _ if find_action(name).is_some() => {}
+            // run by `run_lua` once the key is handled
+            _ if self.is_lua_action(name) => self.lua_queue.push_back(LuaCall::Action {
+                name: name.to_string(),
+                args: args.to_vec(),
+            }),
             _ => return Err(format!("Unknown action: {name}")),
         }
         Ok(())
@@ -481,11 +511,12 @@ impl App {
     }
 
     /// Called on every turn of the event loop, after any key press: expires
-    /// notifications, collects finished shell commands and starts the bar's
-    /// commands that are due
+    /// notifications, collects finished shell commands, starts the bar's
+    /// commands that are due and runs Lua timers and callbacks
     pub fn tick(&mut self) {
         // first: a command's failure brings up a notification of its own
         self.run_commands();
+        self.run_lua();
         if let Some(BarOverlay::Notification(n)) = &self.overlay
             && n.is_expired(self.now())
         {
@@ -552,11 +583,7 @@ impl App {
 
     fn save_edit(&mut self, target: EditTarget, text: &str) -> Result<(), String> {
         match target {
-            EditTarget::Workspace(id) => self
-                .store
-                .set_workspace_description(id, text)
-                .map(|_| ())
-                .map_err(|e| e.to_string()),
+            EditTarget::Workspace(id) => self.set_workspace_description(id, text),
             EditTarget::Todo(id, column) => match parse_todo_input(column, text, self.now())? {
                 Some(value) => self.set_todo_field(id, value).map(|_| ()),
                 None => Ok(()),
@@ -565,16 +592,59 @@ impl App {
     }
 
     /// Changes one field of a todo: the one save path for edits, key actions
-    /// (and Lua later)
+    /// and Lua
     ///
     /// Follows the store's rules (`Store::change_todo`): completion
-    /// propagation, recurrence, urgency limits. Returns every field that
-    /// changed, for "field changed" events.
+    /// propagation, recurrence, urgency limits. Fires a "field changed"
+    /// event for every field that changed (on this todo or others) and
+    /// returns them.
     pub fn set_todo_field(&mut self, id: Id, value: TodoField) -> Result<Vec<FieldChange>, String> {
         let now = self.now();
-        self.store
+        let changes = self
+            .store
             .change_todo(id, value, now)
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        self.fire_changes(&changes);
+        Ok(changes)
+    }
+
+    /// After adding a todo: its pending state reopens completed ancestors
+    /// (decision B), firing their status events
+    pub fn reopen_ancestors(&mut self, id: Id) -> Result<(), String> {
+        let changes = self.store.reopen_ancestors(id).map_err(|e| e.to_string())?;
+        self.fire_changes(&changes);
+        Ok(())
+    }
+
+    /// Changes a workspace's description: the one save path for the editor
+    /// and Lua; fires `workspace_description_changed` when it changed
+    pub fn set_workspace_description(&mut self, id: Id, text: &str) -> Result<(), String> {
+        let old = self
+            .store
+            .set_workspace_description(id, text)
+            .map_err(|e| e.to_string())?;
+        if old != text {
+            self.fire(Event::workspace_description_changed(
+                id,
+                old,
+                text.to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Fires the removed events for everything a removal took, parents first
+    pub(super) fn fire_removed(&mut self, removed: &Removed) {
+        if self.lua.is_none() {
+            return;
+        }
+        for workspace in &removed.workspaces {
+            self.fire(Event::workspace_removed(workspace));
+        }
+        let now = self.now();
+        for todo in &removed.todos {
+            self.fire(Event::todo_removed(todo, now));
+        }
     }
 
     fn switch_focus(&mut self) {
