@@ -1,7 +1,7 @@
 mod common;
 
 use chrono::NaiveDate;
-use common::{app, press, render, text};
+use common::{app, press, render, render_cursor, text};
 use dooit::app::{App, BarOverlay, Focus, Mode};
 use dooit::notify::Level;
 use dooit::store::{Id, Store, TodoField, TodoParent};
@@ -105,7 +105,7 @@ fn search_dims_rows_that_dont_match_and_expands_everything() {
         ["Buy milk", "[buy Bread]", "Call mom", "  milk the cow"]
     );
 
-    let buffer = render(&mut app, 100, 10);
+    let (buffer, cursor) = render_cursor(&mut app, 100, 10);
     insta::assert_snapshot!(text(&buffer));
 
     let theme = Theme::nord();
@@ -122,8 +122,9 @@ fn search_dims_rows_that_dont_match_and_expands_everything() {
     // a matching row keeps the normal colours
     assert_eq!(fg_of(&buffer, 4, 20, "C"), theme.foreground3);
 
-    // the search bar: "/" and the query with the cursor, on background2
-    assert_eq!(bar_line(&buffer), "/m|");
+    // the search bar: "/" and the query, the terminal cursor after it, on background2
+    assert_eq!(bar_line(&buffer), "/m");
+    assert_eq!(cursor, Some((2, 9)));
     for x in [0, 2, 50, 99] {
         let cell = &buffer[(x, 9)];
         assert_eq!((cell.fg, cell.bg), (theme.foreground3, theme.background2));

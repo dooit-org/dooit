@@ -9,6 +9,7 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Padding, Paragraph};
+use unicode_width::UnicodeWidthStr;
 
 use crate::app::{App, BarOverlay, SortBar};
 use crate::bar::Width;
@@ -32,8 +33,14 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
         }
         Some(BarOverlay::Confirm(_)) => draw_confirm(frame, area, &app.theme),
         Some(BarOverlay::Search { input, .. }) => {
-            let text = Line::from(format!("/{}", input.draw()));
-            frame.render_widget(Paragraph::new(text).style(base_style(&app.theme)), area);
+            let value = input.value();
+            frame.render_widget(
+                Paragraph::new(format!("/{value}")).style(base_style(&app.theme)),
+                area,
+            );
+            let before: String = value.chars().take(input.cursor()).collect();
+            let x = area.x + 1 + before.width() as u16;
+            frame.set_cursor_position((x.min(area.right().saturating_sub(1)), area.y));
         }
         Some(BarOverlay::Sort(bar)) => draw_sort(frame, area, &app.theme, bar),
         None => {

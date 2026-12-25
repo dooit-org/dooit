@@ -2,7 +2,7 @@
 
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
-use ratatui::layout::{Constraint, Rect};
+use ratatui::layout::{Constraint, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{
@@ -12,6 +12,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::app::{App, Focus};
 use crate::format::{Formatter, TodoColumn, placeholder};
+use crate::input::Input;
 use crate::store::Id;
 use crate::theme::{Theme, blend};
 use crate::tree::{Row, TreeState};
@@ -42,10 +43,7 @@ pub fn draw_workspaces(frame: &mut Frame, area: Rect, app: &mut App, focused: bo
     app.workspace_tree.fix(&rows);
     let formatter = Formatter::for_app(app);
     let cells = rows.iter().map(|row| match &app.editing {
-        // the raw text: brackets a user typed stay literal
-        Some(e) if e.is_editing(row.node, TodoColumn::Description) => {
-            vec![Line::from(e.input.render())]
-        }
+        Some(e) if e.is_editing(row.node, TodoColumn::Description) => vec![edited(&e.input)],
         _ => vec![
             (app.store.workspace(row.node.id()))
                 .map(|w| formatter.workspace_description(w))
@@ -72,8 +70,7 @@ fn draw_todos(frame: &mut Frame, area: Rect, app: &mut App, workspace: Id) {
     let cells = rows.iter().map(|row| {
         let todo = app.store.todo(row.node.id());
         let cell = |column| match (&app.editing, todo) {
-            // the edited cell shows the raw text: brackets a user typed stay literal
-            (Some(e), _) if e.is_editing(row.node, column) => Line::from(e.input.render()),
+            (Some(e), _) if e.is_editing(row.node, column) => edited(&e.input),
             (_, Some(todo)) => formatter.todo_cell(todo, column),
             (_, None) => Line::default(),
         };
@@ -238,6 +235,7 @@ fn draw_tree(
         let mut table_state = TableState::new().with_offset(offset).with_selected(cursor);
         frame.render_stateful_widget(table, inner, &mut table_state);
         offset = table_state.offset();
+        place_cursor(frame, inner);
 
         if heights.iter().sum::<usize>() > usize::from(inner.height) {
             let position = cursor.map_or("-".into(), |i| (i + 1).to_string());
@@ -256,6 +254,44 @@ fn draw_tree(
         fade(frame.buffer_mut(), area, theme.background1, opacity);
     }
     offset
+}
+
+/// Mark the edited cell's cursor (as underline colours, which nothing else
+/// sets): the character before it and the one under it carry them, so
+/// `place_cursor` finds where wrapping put them on screen
+const BEFORE_CURSOR: Color = Color::Rgb(1, 2, 3);
+const AT_CURSOR: Color = Color::Rgb(1, 2, 4);
+
+/// The text being edited, raw (brackets a user typed stay literal), with a
+/// space for the cursor past the end, and the cursor marked
+fn edited(input: &Input) -> Line<'static> {
+    let (text, cursor) = input.render();
+    let mark = |i: usize| match i {
+        _ if i + 1 == cursor => Style::new().underline_color(BEFORE_CURSOR),
+        _ if i == cursor => Style::new().underline_color(AT_CURSOR),
+        _ => Style::new(),
+    };
+    let chars = text.chars().chain([' ']).enumerate();
+    Line::from_iter(chars.map(|(i, c)| Span::styled(c.to_string(), mark(i))))
+}
+
+/// Puts the terminal cursor on the marked character, or after the one before
+/// it when a line break dropped it (a space); clears the marks
+fn place_cursor(frame: &mut Frame, area: Rect) {
+    let (mut at, mut after) = (None, None);
+    let buffer = frame.buffer_mut();
+    for p in area.positions() {
+        let cell = &mut buffer[p];
+        match cell.underline_color {
+            AT_CURSOR => drop(at.get_or_insert(p)),
+            BEFORE_CURSOR => after = Some(Position::new(p.x + cell.symbol().width() as u16, p.y)),
+            _ => continue,
+        }
+        cell.underline_color = Color::Reset;
+    }
+    if let Some(position) = at.or(after) {
+        frame.set_cursor_position(position);
+    }
 }
 
 /// Fades everything in `area` toward `background`, like Textual's `opacity`

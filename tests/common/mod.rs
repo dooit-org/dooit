@@ -34,6 +34,17 @@ pub fn render(app: &mut App, width: u16, height: u16) -> Buffer {
     terminal.backend().buffer().clone()
 }
 
+/// Renders the app, with where the terminal cursor shows (`None` when hidden)
+pub fn render_cursor(app: &mut App, width: u16, height: u16) -> (Buffer, Option<(u16, u16)>) {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    terminal.draw(|frame| dooit::ui::draw(frame, app)).unwrap();
+    let backend = terminal.backend();
+    let cursor = backend
+        .cursor_visible()
+        .then(|| backend.cursor_position().into());
+    (backend.buffer().clone(), cursor)
+}
+
 /// The buffer's text, one string per line, trailing spaces kept
 pub fn text(buffer: &Buffer) -> String {
     let area = buffer.area;

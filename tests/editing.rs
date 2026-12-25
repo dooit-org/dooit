@@ -1,7 +1,7 @@
 mod common;
 
 use chrono::{NaiveDateTime, TimeDelta};
-use common::{app, now, press, render, text};
+use common::{app, now, press, render, render_cursor, text};
 use dooit::app::{App, BarOverlay, Mode};
 use dooit::format::TodoColumn;
 use dooit::keys::Binding;
@@ -67,8 +67,17 @@ fn editing_a_description_in_place() {
     type_text(&mut app, "Buy [b]oat[/b] milk");
     press(&mut app, &["left", "left", "left", "left", "left"]);
 
-    let buffer = render(&mut app, 100, 8);
+    let (buffer, cursor) = render_cursor(&mut app, 100, 8);
     insta::assert_snapshot!(text(&buffer));
+    // the terminal cursor sits on the space before "milk"; the text doesn't move
+    let screen = text(&buffer);
+    let (y, row) = screen
+        .lines()
+        .enumerate()
+        .find(|(_, l)| l.contains("Buy [b]"))
+        .unwrap();
+    let x = row.chars().position(|c| c == 'B').unwrap() + 14;
+    assert_eq!(cursor, Some((x as u16, y as u16)));
 
     // INSERT shows in the mode segment, on secondary
     let theme = Theme::nord();
@@ -82,8 +91,40 @@ fn editing_a_description_in_place() {
         app.store.todo(first).unwrap().description,
         "Buy [b]oat[/b] milk"
     );
-    let buffer = render(&mut app, 100, 8);
+    let (buffer, cursor) = render_cursor(&mut app, 100, 8);
     assert!(bar_line(&buffer).starts_with(" NORMAL "));
+    assert_eq!(cursor, None);
+}
+
+/// The character under the terminal cursor, or before it when it's past the end
+fn under_cursor(app: &mut App, width: u16) -> (String, String) {
+    let (buffer, cursor) = render_cursor(app, width, 12);
+    let (x, y) = cursor.expect("the cursor shows while editing");
+    let before = buffer[(x - 1, y)].symbol().to_string();
+    (buffer[(x, y)].symbol().to_string(), before)
+}
+
+#[test]
+fn the_cursor_follows_a_wrapped_description() {
+    let (store, _, _) = sample();
+    let mut app = on_first_todo(store);
+    let text = "Pick up the dry cleaning before the shop closes at six";
+    press(&mut app, &["i", "ctrl+l"]);
+    type_text(&mut app, text);
+    // a narrow pane wraps the description over several lines
+    let (_, before) = under_cursor(&mut app, 50);
+    assert_eq!(before, "x");
+    press(&mut app, &["home"]);
+    for (i, c) in text.char_indices() {
+        let (at, before) = under_cursor(&mut app, 50);
+        match c {
+            // a space where the line breaks isn't drawn: the cursor follows
+            // the word before it, or sits on it
+            ' ' => assert!(at == " " || before == text[..i].chars().last().unwrap().to_string()),
+            _ => assert_eq!(at, c.to_string(), "at {i}"),
+        }
+        press(&mut app, &["right"]);
+    }
 }
 
 #[test]
@@ -102,8 +143,15 @@ fn editing_a_workspace_description() {
     let (store, work, _) = sample();
     let mut app = app(store);
     press(&mut app, &["j", "i", "end", "s"]);
-    let buffer = render(&mut app, 100, 8);
-    assert!(text(&buffer).contains("Works|"));
+    let (buffer, cursor) = render_cursor(&mut app, 100, 8);
+    let screen = text(&buffer);
+    let (y, row) = screen
+        .lines()
+        .enumerate()
+        .find(|(_, l)| l.contains("Works "))
+        .unwrap();
+    let x = row.chars().position(|c| c == 'W').unwrap() + 5;
+    assert_eq!(cursor, Some((x as u16, y as u16)));
     press(&mut app, &["enter"]);
     assert_eq!(app.store.workspace(work).unwrap().description, "Works");
 }
@@ -155,11 +203,14 @@ fn the_due_column_grows_while_typing() {
     let mut app = on_first_todo(store);
     press(&mut app, &["j", "d"]);
     type_text(&mut app, "2027-03-04 10:15 am");
-    let buffer = render(&mut app, 100, 8);
+    let (buffer, cursor) = render_cursor(&mut app, 100, 8);
     let screen = text(&buffer);
     let rows: Vec<&str> = screen.lines().skip(2).take(2).collect();
     assert!(rows[1].contains("o  Call mom"), "{}", rows[1]);
-    assert!(rows[1].contains("2027-03-04 10:15 am| !1"), "{}", rows[1]);
+    // a cell's width for the cursor past the end
+    assert!(rows[1].contains("2027-03-04 10:15 am  !1"), "{}", rows[1]);
+    let x = rows[1].chars().position(|c| c == '!').unwrap() - 2;
+    assert_eq!(cursor, Some((x as u16, 3)));
     // the other row's value is padded to the same width
     assert!(rows[0].contains("2030-01-02 (14:30)   !1"), "{}", rows[0]);
 }

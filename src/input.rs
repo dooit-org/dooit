@@ -2,9 +2,6 @@
 //!
 //! Positions count characters (not bytes or columns), like Python strings.
 
-/// What the cursor looks like inside the text
-pub const CURSOR: char = '|';
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Input {
     value: Vec<char>,
@@ -36,17 +33,14 @@ impl Input {
         self.value.is_empty()
     }
 
-    /// The value with the cursor drawn in, like Python's `draw()`
-    pub fn draw(&self) -> String {
-        let mut text: String = self.value[..self.cursor].iter().collect();
-        text.push(CURSOR);
-        text.extend(&self.value[self.cursor..]);
-        text
-    }
-
-    /// The value with the cursor drawn in, trimmed like Python's `render()`
-    pub fn render(&self) -> String {
-        self.draw().trim().to_string()
+    /// The value trimmed like Python's `render()` (spaces up to the cursor
+    /// stay), and the cursor's character position in it
+    pub fn render(&self) -> (String, usize) {
+        let (v, c) = (&self.value, self.cursor);
+        let text = |c: &char| !c.is_whitespace();
+        let start = v.iter().position(text).map_or(c, |i| c.min(i));
+        let end = v.iter().rposition(text).map_or(c, |i| c.max(i + 1));
+        (v[start..end].iter().collect(), c - start)
     }
 
     /// Inserts text where the cursor is
@@ -137,22 +131,30 @@ mod tests {
         Input { value, cursor }
     }
 
+    /// The rendered text with `|` where the cursor is
+    fn shown(input: &Input) -> String {
+        let (mut text, cursor) = input.render();
+        let byte = text
+            .char_indices()
+            .nth(cursor)
+            .map_or(text.len(), |(i, _)| i);
+        text.insert(byte, '|');
+        text
+    }
+
     fn after(text: &str, keys: &[&str]) -> String {
         let mut input = at(text);
         for key in keys {
             input.keypress(key);
         }
-        let mut shown: String = input.value[..input.cursor].iter().collect();
-        shown.push('|');
-        shown.extend(&input.value[input.cursor..]);
-        shown
+        shown(&input)
     }
 
     #[test]
     fn new_inputs_put_the_cursor_at_the_end() {
         let input = Input::new("abc");
         assert_eq!(input.cursor(), 3);
-        assert_eq!(input.render(), "abc|");
+        assert_eq!(shown(&input), "abc|");
     }
 
     #[test]
@@ -204,8 +206,9 @@ mod tests {
 
     #[test]
     fn rendering_trims_like_python() {
-        assert_eq!(at("  a b  |").render(), "a b  |");
-        assert_eq!(at("a| b ").render(), "a| b");
-        assert_eq!(at("|").render(), "|");
+        assert_eq!(shown(&at("  a b  |")), "a b  |");
+        assert_eq!(shown(&at("a| b ")), "a| b");
+        assert_eq!(shown(&at("|  a ")), "|  a");
+        assert_eq!(shown(&at("|")), "|");
     }
 }
