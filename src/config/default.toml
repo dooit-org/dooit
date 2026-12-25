@@ -10,6 +10,7 @@ expand_todos = false
 [layout]
 workspaces = ["description"]
 todos = ["status", "description", "due", "urgency"]
+empty = "-"
 
 [keys]
 "<tab>" = "switch_focus"
@@ -60,6 +61,7 @@ overdue = { text = "", color = "red" }
 [todo.urgency]
 icons = ["!1", "!2", "!3", "!4"]
 colors = ["green", "yellow", "orange", "red"]
+hide_lowest = false
 bold = true
 
 [todo.effort]

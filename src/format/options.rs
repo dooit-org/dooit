@@ -62,6 +62,8 @@ pub struct DueFormat {
 pub struct UrgencyFormat {
     pub icons: [String; 4],
     pub colors: [Color; 4],
+    /// Urgency 1, the default, shows as an empty cell
+    pub hide_lowest: bool,
     /// For every level
     pub bold: Option<bool>,
     pub bg: Option<Color>,
@@ -141,6 +143,8 @@ pub struct WorkspaceFormats {
 pub struct Formats {
     pub todo: TodoFormats,
     pub workspace: WorkspaceFormats,
+    /// What an empty cell shows (`[layout] empty`)
+    pub empty: String,
 }
 
 impl Default for Formats {

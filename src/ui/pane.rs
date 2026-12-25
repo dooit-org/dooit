@@ -155,6 +155,7 @@ fn draw_tree(
         // with the row's depth, 2 per level and a gap, as in Python dooit;
         // they share one table column, so the others stay lined up
         let d = description.unwrap_or(0);
+        let blank = placeholder(&app.formats.empty);
         let indent = |row: &Row| match row.depth {
             0 => 0,
             depth => 2 * depth + 1,
@@ -169,7 +170,7 @@ fn draw_tree(
                     };
                     indent + c[j].width()
                 });
-                let widest = widest.max().unwrap_or(0).max(1);
+                let widest = widest.max().unwrap_or(0).max(blank.width());
                 match column {
                     TodoColumn::Description => 0,
                     TodoColumn::Status => widest + 1,
@@ -185,7 +186,7 @@ fn draw_tree(
         }
         let lead_width: usize = widths[..d].iter().map(|w| w + 1).sum();
         let empty = |line: Line<'static>| match line.width() {
-            0 => placeholder(),
+            0 => blank.clone(),
             _ => line,
         };
         let faint = Style::new().fg(theme.background3);
@@ -213,7 +214,7 @@ fn draw_tree(
                 let rest = cells
                     .zip(&widths[d + 1..])
                     .map(|(line, &width)| match line.width() {
-                        0 => Text::from(placeholder().centered()),
+                        0 => Text::from(blank.clone().centered()),
                         _ => Text::from(hanging(Line::default(), &line, width)),
                     });
                 std::iter::once(Text::from(first)).chain(rest).collect()

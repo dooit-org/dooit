@@ -127,6 +127,35 @@ fn nested_todos_with_every_status_and_empty_values() {
 }
 
 #[test]
+fn empty_cells_show_the_empty_text_and_the_lowest_urgency_can_hide() {
+    let mut app = app(sample());
+    let work = app.store.workspaces().find(|w| w.description == "Work");
+    let work = TodoParent::Workspace(work.unwrap().id);
+    add(&mut app.store, work, "Lowest", |_| {});
+    app.formats.todo.urgency.hide_lowest = true;
+    app.formats.empty = "?".into();
+    press(&mut app, &["j", "tab"]);
+    let buffer = render(&mut app, 100, 14);
+    let row = |needle| {
+        let (_, y) = find(&buffer, needle);
+        text(&buffer).lines().nth(y as usize).unwrap().to_string()
+    };
+    // urgency 1 is blank like any other empty cell, in the same dim text
+    assert_eq!(row("Lowest").matches('?').count(), 2, "{}", row("Lowest"));
+    assert!(!row("Lowest").contains("!1"));
+    let (x, y) = find(&buffer, "?");
+    assert!(buffer[(x, y)].modifier.contains(Modifier::DIM));
+    assert_eq!(row("No urgency").matches('?').count(), 2);
+
+    // "" leaves them blank
+    app.formats.empty = String::new();
+    let buffer = render(&mut app, 100, 14);
+    let (_, y) = find(&buffer, "Lowest");
+    let line = text(&buffer).lines().nth(y as usize).unwrap().to_string();
+    assert!(!line.contains(['?', '-']), "{line}");
+}
+
+#[test]
 fn unfocused_todos_pane() {
     let mut app = app(sample());
     press(&mut app, &["j", "tab", "j", "tab"]);

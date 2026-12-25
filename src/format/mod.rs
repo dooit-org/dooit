@@ -254,7 +254,7 @@ fn with_icon(format: &IconFormat, value: String) -> Markup {
 }
 
 fn urgency(format: &UrgencyFormat, urgency: i64) -> Markup {
-    if urgency == 0 {
+    if urgency == 0 || (urgency <= 1 && format.hide_lowest) {
         return Markup::default();
     }
     let index = urgency.clamp(1, 4) as usize - 1;
@@ -265,9 +265,12 @@ fn urgency(format: &UrgencyFormat, urgency: i64) -> Markup {
     markup
 }
 
-/// What an empty value shows: a dim `-`, centred by the caller
-pub fn placeholder() -> Line<'static> {
-    Line::from(Span::styled("-", Style::new().add_modifier(Modifier::DIM)))
+/// What an empty value shows: `[layout] empty`, dim, centred by the caller
+pub fn placeholder(text: &str) -> Line<'static> {
+    Line::from(Span::styled(
+        text.to_string(),
+        Style::new().add_modifier(Modifier::DIM),
+    ))
 }
 
 /// The text a column's editor starts with
@@ -425,6 +428,15 @@ mod tests {
         }
         t.urgency = 0;
         assert_eq!(text(&todo_cell(&theme, &t, TodoColumn::Urgency, now())), "");
+    }
+
+    #[test]
+    fn hide_lowest_leaves_urgency_one_blank() {
+        let formats = formats("[todo.urgency]\nhide_lowest = true");
+        let mut t = todo();
+        assert_eq!(text(&cell_with(&formats, &t, TodoColumn::Urgency)), "");
+        t.urgency = 2;
+        assert_eq!(text(&cell_with(&formats, &t, TodoColumn::Urgency)), "!2");
     }
 
     #[test]

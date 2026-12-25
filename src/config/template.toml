@@ -32,10 +32,12 @@
 # expand_todos = false
 
 ## Columns, in order. Also available for todos: "effort", "recurrence". A
-## column has to be shown to be edited.
+## column has to be shown to be edited. `empty` is what a cell with no value
+## shows (dim); "" leaves it blank.
 # [layout]
 # workspaces = ["description"]
 # todos = ["status", "description", "due", "urgency"]
+# empty = "-"
 
 ## Only list the keys you want to change. Keys longer than one character are
 ## written in <>: "<tab>", "<ctrl+s>", "<enter>". Sequences like "gg" work.
@@ -96,10 +98,12 @@
 # completed = { text = "v ", color = "green" }
 # overdue = { text = "! ", color = "red" }
 
-## One icon and one color per urgency level, 1 to 4
+## One icon and one color per urgency level, 1 to 4. `hide_lowest` leaves
+## urgency 1 (every new todo's) as an empty cell.
 # [todo.urgency]
 # icons = ["!1", "!2", "!3", "!4"]
 # colors = ["green", "yellow", "orange", "red"]
+# hide_lowest = true
 # bold = true
 # bg = "background2"
 

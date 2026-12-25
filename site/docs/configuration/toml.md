@@ -117,9 +117,10 @@ The columns of each list, in order. The description takes the width the other co
 [layout]
 workspaces = ["description"]
 todos = ["status", "description", "due", "urgency"]
+empty = "-"
 ```
 
-Workspaces only have `description`. Todos have `status`, `description`, `due`, `urgency`, `effort` and `recurrence`. A column has to be in the layout for you to edit it.
+Workspaces only have `description`. Todos have `status`, `description`, `due`, `urgency`, `effort` and `recurrence`. A column has to be in the layout for you to edit it. `empty` is what a cell with no value shows, dim (no due date, urgency 0, ...); `""` leaves it blank.
 
 ## Keys
 
@@ -271,11 +272,12 @@ overdue = { text = "! ", color = "red" }
 [todo.urgency]
 icons = ["!1", "!2", "!3", "!4"]
 colors = ["green", "yellow", "orange", "red"]
+hide_lowest = true
 bold = true
 bg = "background2"
 ```
 
-`icons` and `colors` have one value per urgency level, 1 to 4 (4 is the most urgent). A todo with urgency 0 shows nothing. `bold` and `bg` apply to every level.
+`icons` and `colors` have one value per urgency level, 1 to 4 (4 is the most urgent). A todo with urgency 0 shows the `empty` text. `hide_lowest` (default `false`) shows urgency 1, every new todo's, the same way, so only raised urgencies stand out. `bold` and `bg` apply to every level.
 
 ### Effort
 

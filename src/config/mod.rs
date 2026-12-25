@@ -76,6 +76,8 @@ pub struct Config {
 pub struct Layout {
     pub workspaces: Vec<WorkspaceColumn>,
     pub todos: Vec<TodoColumn>,
+    /// What an empty cell shows, dim
+    pub empty: String,
 }
 
 /// A column of the workspace pane; only the description so far
@@ -293,6 +295,7 @@ impl Config {
         Formats {
             todo: self.todo.clone(),
             workspace: self.workspace.clone(),
+            empty: self.layout.empty.clone(),
         }
     }
 }
