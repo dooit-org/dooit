@@ -10,6 +10,7 @@ use ratatui::widgets::{Block, BorderType, Padding, Paragraph};
 use chrono::NaiveDateTime;
 
 use crate::app::{App, Focus};
+use crate::edit::Editing;
 use crate::format::{TodoColumn, placeholder, todo_cell, todo_cell_width};
 use crate::store::{Id, Store};
 use crate::theme::{DIM_FACTOR, TEXTUAL_FOREGROUND, Theme, blend};
@@ -51,7 +52,8 @@ pub fn draw_workspaces(frame: &mut Frame, area: Rect, app: &mut App, focused: bo
     app.workspace_tree.fix(&rows);
 
     let store = &app.store;
-    let cells = |row: &Row| workspace_cells(store, row);
+    let editing = app.editing.as_ref();
+    let cells = |row: &Row| workspace_cells(store, row, editing);
     draw_tree(
         frame,
         area,
@@ -64,13 +66,14 @@ pub fn draw_workspaces(frame: &mut Frame, area: Rect, app: &mut App, focused: bo
     );
 }
 
-fn workspace_cells(store: &Store, row: &Row) -> Vec<Cell> {
-    let description = match row.node {
-        Node::Workspace(id) => store
+fn workspace_cells(store: &Store, row: &Row, editing: Option<&Editing>) -> Vec<Cell> {
+    let description = match (row.node, editing) {
+        (node, Some(e)) if e.is_editing(node, TodoColumn::Description) => e.input.render(),
+        (Node::Workspace(id), _) => store
             .workspace(id)
             .map(|w| w.description.clone())
             .unwrap_or_default(),
-        Node::Todo(_) => String::new(),
+        (Node::Todo(_), _) => String::new(),
     };
     with_indent(row.depth, vec![Cell::fill(description)])
 }
@@ -100,7 +103,15 @@ pub fn draw_todos(frame: &mut Frame, area: Rect, app: &mut App, workspace: Id, f
     let state = app.todo_trees.entry(workspace).or_default();
     state.fix(&rows);
 
-    let columns = TodoColumns::new(&app.store, &app.theme, &app.todo_layout, &rows, now);
+    let columns = TodoColumns {
+        store: &app.store,
+        theme: &app.theme,
+        layout: &app.todo_layout,
+        editing: app.editing.as_ref(),
+        widths: Vec::new(),
+        now,
+    }
+    .sized_for(&rows);
     let cells = |row: &Row| columns.cells(row);
     draw_tree(
         frame, area, &app.theme, "Todos", focused, &rows, state, cells,
@@ -112,37 +123,42 @@ struct TodoColumns<'a> {
     store: &'a Store,
     theme: &'a Theme,
     layout: &'a [TodoColumn],
+    /// The edit in progress, drawn in place of its cell
+    editing: Option<&'a Editing>,
     /// Width of each fixed column, by layout position
     widths: Vec<usize>,
     now: NaiveDateTime,
 }
 
-impl<'a> TodoColumns<'a> {
-    fn new(
-        store: &'a Store,
-        theme: &'a Theme,
-        layout: &'a [TodoColumn],
-        rows: &[Row],
-        now: NaiveDateTime,
-    ) -> Self {
-        // Every column but the description is as wide as its widest value
-        let widths = layout
+impl TodoColumns<'_> {
+    /// The edited cell, if `row`'s `column` is being edited
+    fn editor(&self, row: &Row, column: TodoColumn) -> Option<&Editing> {
+        self.editing.filter(|e| e.is_editing(row.node, column))
+    }
+
+    /// Every column but the description is as wide as its widest value
+    fn sized_for(mut self, rows: &[Row]) -> Self {
+        self.widths = self
+            .layout
             .iter()
             .map(|&column| {
                 rows.iter()
-                    .filter_map(|row| store.todo(row.node.id()))
-                    .map(|todo| todo_cell_width(theme, todo, column, now))
+                    .filter_map(|row| {
+                        let todo = self.store.todo(row.node.id())?;
+                        // Python grows the column with the text being typed
+                        Some(match self.editor(row, column) {
+                            Some(e) => {
+                                let shown = todo_cell(self.theme, todo, column, self.now).width();
+                                shown.max(1).max(e.input.len() + 1)
+                            }
+                            None => todo_cell_width(self.theme, todo, column, self.now),
+                        })
+                    })
                     .max()
                     .unwrap_or(1)
             })
             .collect();
-        TodoColumns {
-            store,
-            theme,
-            layout,
-            widths,
-            now,
-        }
+        self
     }
 
     fn cells(&self, row: &Row) -> Vec<Cell> {
@@ -154,6 +170,14 @@ impl<'a> TodoColumns<'a> {
             .iter()
             .zip(&self.widths)
             .map(|(&column, &width)| {
+                if let Some(editing) = self.editor(row, column) {
+                    // the raw text: brackets a user typed stay literal
+                    let line = Line::from(editing.input.render());
+                    return match column {
+                        TodoColumn::Description => Cell::fill(line),
+                        _ => Cell::fixed(line, width),
+                    };
+                }
                 let line = todo_cell(self.theme, todo, column, self.now);
                 let empty = line.width() == 0;
                 let line = if empty { placeholder() } else { line };

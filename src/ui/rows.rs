@@ -67,9 +67,10 @@ pub fn layout_row(cells: &[Cell], width: usize) -> Vec<Line<'static>> {
                 CellWidth::Fixed(w) => w,
                 CellWidth::Fill => fill,
             };
+            let line = expand_tabs(&cell.line);
             let lines = match cell.width {
-                CellWidth::Fill => wrap(&cell.line, w),
-                CellWidth::Fixed(_) => vec![truncate(&cell.line, w)],
+                CellWidth::Fill => wrap(&line, w),
+                CellWidth::Fixed(_) => vec![truncate(&line, w)],
             };
             (
                 w,
@@ -101,6 +102,34 @@ pub fn layout_row(cells: &[Cell], width: usize) -> Vec<Line<'static>> {
             Line::from(spans)
         })
         .collect()
+}
+
+/// Turns tabs into spaces up to the next multiple of 8 columns, as Rich does
+/// before laying out text
+pub fn expand_tabs(line: &Line<'static>) -> Line<'static> {
+    if !line.spans.iter().any(|s| s.content.contains('\t')) {
+        return line.clone();
+    }
+    let mut column = 0;
+    let spans = line
+        .spans
+        .iter()
+        .map(|span| {
+            let mut text = String::new();
+            for c in span.content.chars() {
+                if c == '\t' {
+                    let spaces = 8 - column % 8;
+                    text.extend(std::iter::repeat_n(' ', spaces));
+                    column += spaces;
+                } else {
+                    text.push(c);
+                    column += c.width().unwrap_or(0);
+                }
+            }
+            Span::styled(text, span.style)
+        })
+        .collect::<Vec<_>>();
+    Line::from(spans).style(line.style)
 }
 
 /// Display width of a line
@@ -263,6 +292,14 @@ mod tests {
             text(&wrap(&Line::from("abcdefgh"), 3)),
             ["abc", "def", "gh"]
         );
+    }
+
+    #[test]
+    fn tabs_expand_to_the_next_multiple_of_eight() {
+        let line = Line::from(vec![Span::raw("ab\t"), Span::raw("c\td")]);
+        assert_eq!(text(&[expand_tabs(&line)]), ["ab      c       d"]);
+        let cells = [Cell::fixed("o", 1), Cell::fill("a\tb")];
+        assert_eq!(text(&layout_row(&cells, 14)), [" o a       b  "]);
     }
 
     #[test]

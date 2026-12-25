@@ -350,6 +350,47 @@ impl Store {
         Ok(())
     }
 
+    /// Changes one field of a todo and saves it; returns the old value
+    ///
+    /// Every single-field change goes through here (editing now, Lua later),
+    /// so "todo field changed" events can hook in at one place.
+    pub fn set_todo_field(&mut self, id: Id, value: TodoField) -> Result<TodoField> {
+        let Some(todo) = self.todos.get(&id) else {
+            return Err(rusqlite::Error::QueryReturnedNoRows);
+        };
+        let old = value.read(todo);
+        let sql = format!("UPDATE todo SET {} = ?1 WHERE id = ?2", value.column());
+        match &value {
+            TodoField::Description(v) => self.conn.execute(&sql, params![v, id]),
+            TodoField::Due(v) => self.conn.execute(&sql, params![v.map(encode_datetime), id]),
+            TodoField::Effort(v) | TodoField::Urgency(v) => self.conn.execute(&sql, params![v, id]),
+            TodoField::Recurrence(v) => {
+                self.conn.execute(&sql, params![v.map(encode_interval), id])
+            }
+            TodoField::Pending(v) => self.conn.execute(&sql, params![v, id]),
+        }?;
+        if let Some(todo) = self.todos.get_mut(&id) {
+            value.write(todo);
+        }
+        Ok(old)
+    }
+
+    /// Renames a workspace and saves it; returns the old description
+    pub fn set_workspace_description(&mut self, id: Id, description: &str) -> Result<String> {
+        let Some(workspace) = self.workspaces.get(&id) else {
+            return Err(rusqlite::Error::QueryReturnedNoRows);
+        };
+        let old = workspace.description.clone();
+        self.conn.execute(
+            "UPDATE workspace SET description = ?1 WHERE id = ?2",
+            params![description, id],
+        )?;
+        if let Some(workspace) = self.workspaces.get_mut(&id) {
+            workspace.description = description.to_string();
+        }
+        Ok(old)
+    }
+
     /// Saves every field of a workspace
     pub fn save_workspace(&mut self, workspace: Workspace) -> Result<()> {
         self.conn.execute(
@@ -364,6 +405,54 @@ impl Store {
         )?;
         self.workspaces.insert(workspace.id, workspace);
         Ok(())
+    }
+}
+
+/// One field of a todo with a value, for single-field changes
+#[derive(Clone, Debug, PartialEq)]
+pub enum TodoField {
+    Description(String),
+    Due(Option<NaiveDateTime>),
+    Effort(i64),
+    Recurrence(Option<TimeDelta>),
+    Urgency(i64),
+    Pending(bool),
+}
+
+impl TodoField {
+    /// The field's name, which is also its database column
+    pub fn column(&self) -> &'static str {
+        match self {
+            TodoField::Description(_) => "description",
+            TodoField::Due(_) => "due",
+            TodoField::Effort(_) => "effort",
+            TodoField::Recurrence(_) => "recurrence",
+            TodoField::Urgency(_) => "urgency",
+            TodoField::Pending(_) => "pending",
+        }
+    }
+
+    /// The same field's current value in `todo`
+    pub fn read(&self, todo: &Todo) -> TodoField {
+        match self {
+            TodoField::Description(_) => TodoField::Description(todo.description.clone()),
+            TodoField::Due(_) => TodoField::Due(todo.due),
+            TodoField::Effort(_) => TodoField::Effort(todo.effort),
+            TodoField::Recurrence(_) => TodoField::Recurrence(todo.recurrence),
+            TodoField::Urgency(_) => TodoField::Urgency(todo.urgency),
+            TodoField::Pending(_) => TodoField::Pending(todo.pending),
+        }
+    }
+
+    fn write(&self, todo: &mut Todo) {
+        match self {
+            TodoField::Description(v) => todo.description = v.clone(),
+            TodoField::Due(v) => todo.due = *v,
+            TodoField::Effort(v) => todo.effort = *v,
+            TodoField::Recurrence(v) => todo.recurrence = *v,
+            TodoField::Urgency(v) => todo.urgency = *v,
+            TodoField::Pending(v) => todo.pending = *v,
+        }
     }
 }
 
@@ -521,6 +610,66 @@ mod tests {
         assert_eq!(todo.description, "Ship");
         assert_eq!(todo.recurrence, Some(TimeDelta::days(7)));
         assert_eq!(todo.due, decode_datetime("2025-01-31 14:30:00"));
+    }
+
+    #[test]
+    fn single_field_changes_are_saved_and_return_the_old_value() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("dooit.db");
+        let due = decode_datetime("2027-01-31 17:00:00");
+        let (w, t) = {
+            let mut store = Store::open(&path).unwrap();
+            let w = store.add_workspace(None, "Work").unwrap();
+            let t = store.add_todo(TodoParent::Workspace(w), "Ship").unwrap();
+
+            let old = store
+                .set_todo_field(t, TodoField::Description("Ship it".into()))
+                .unwrap();
+            assert_eq!(old, TodoField::Description("Ship".into()));
+            store.set_todo_field(t, TodoField::Due(due)).unwrap();
+            store.set_todo_field(t, TodoField::Effort(3)).unwrap();
+            let old = store
+                .set_todo_field(t, TodoField::Recurrence(Some(TimeDelta::weeks(2))))
+                .unwrap();
+            assert_eq!(old, TodoField::Recurrence(None));
+            store.set_todo_field(t, TodoField::Urgency(4)).unwrap();
+            store.set_todo_field(t, TodoField::Pending(false)).unwrap();
+            let old = store.set_workspace_description(w, "Job").unwrap();
+            assert_eq!(old, "Work");
+            assert_eq!(store.todo(t).unwrap().effort, 3);
+            (w, t)
+        };
+
+        let store = Store::open(&path).unwrap();
+        let todo = store.todo(t).unwrap();
+        assert_eq!(todo.description, "Ship it");
+        assert_eq!(todo.due, due);
+        assert_eq!(todo.effort, 3);
+        assert_eq!(todo.recurrence, Some(TimeDelta::weeks(2)));
+        assert_eq!(todo.urgency, 4);
+        assert!(!todo.pending);
+        assert_eq!(store.workspace(w).unwrap().description, "Job");
+
+        let raw: (String, String) = store
+            .conn()
+            .query_row("SELECT due, recurrence FROM todo WHERE id = ?1", [t], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(
+            raw,
+            (
+                "2027-01-31 17:00:00.000000".into(),
+                "1970-01-15 00:00:00.000000".into()
+            )
+        );
+    }
+
+    #[test]
+    fn changing_a_missing_todo_is_an_error() {
+        let mut store = Store::open_in_memory().unwrap();
+        assert!(store.set_todo_field(42, TodoField::Effort(1)).is_err());
+        assert!(store.set_workspace_description(42, "x").is_err());
     }
 
     #[test]

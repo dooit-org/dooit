@@ -4,9 +4,11 @@ use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::Line;
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Block, Padding, Paragraph};
 
-use crate::app::{App, Mode};
+use crate::app::{App, BarOverlay, Mode};
+use crate::notify::{Level, Notification};
+use crate::theme::Theme;
 
 /// One piece of the bar
 pub struct Segment {
@@ -25,11 +27,39 @@ pub enum SegmentWidth {
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
-    let base = Style::new()
-        .bg(app.theme.background2)
-        .fg(app.theme.foreground3);
-    frame.render_widget(Paragraph::new("").style(base), area);
-    draw_segments(frame, area, &default_segments(app));
+    match &app.overlay {
+        Some(BarOverlay::Notification(notification)) => {
+            draw_notification(frame, area, &app.theme, notification)
+        }
+        None => {
+            let base = Style::new()
+                .bg(app.theme.background2)
+                .fg(app.theme.foreground3);
+            frame.render_widget(Paragraph::new("").style(base), area);
+            draw_segments(frame, area, &default_segments(app));
+        }
+    }
+}
+
+/// The message on the level's colour, with a space of padding at each end
+pub fn draw_notification(
+    frame: &mut Frame,
+    area: Rect,
+    theme: &Theme,
+    notification: &Notification,
+) {
+    let bg = match notification.level {
+        Level::Info => theme.primary,
+        Level::Warning => theme.yellow,
+        Level::Error => theme.red,
+    };
+    let block = Block::new()
+        .padding(Padding::horizontal(1))
+        .style(Style::new().fg(theme.background1).bg(bg));
+    frame.render_widget(
+        Paragraph::new(notification.message.clone()).block(block),
+        area,
+    );
 }
 
 /// The built-in bar: mode, a gap, the clock, a space, the user name

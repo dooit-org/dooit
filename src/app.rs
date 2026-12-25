@@ -3,10 +3,15 @@
 use std::collections::HashMap;
 
 use chrono::{Local, NaiveDateTime};
+use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
 
-use crate::format::{DEFAULT_TODO_LAYOUT, TodoColumn};
+use crate::edit::{EditTarget, Editing, parse_todo_input};
+use crate::format::{DEFAULT_TODO_LAYOUT, TodoColumn, edit_value};
+use crate::input::Input;
 use crate::keys::{KeyMap, Lookup, default_keymap};
-use crate::store::{Id, Store};
+use crate::notify::{Level, Notification};
+use crate::store::{Id, Store, TodoField};
 use crate::theme::Theme;
 use crate::tree::{Expanded, Node, Row, TreeState, todo_rows, workspace_rows};
 
@@ -54,6 +59,14 @@ impl Default for Settings {
     }
 }
 
+/// What replaces the default bar for a while
+///
+/// Later tickets add the confirm, search and sort bars here.
+#[derive(Clone, Debug, PartialEq)]
+pub enum BarOverlay {
+    Notification(Notification),
+}
+
 pub struct App {
     pub store: Store,
     pub theme: Theme,
@@ -64,6 +77,10 @@ pub struct App {
     /// What the right pane shows while no workspace is highlighted
     pub dashboard: Vec<String>,
     pub mode: Mode,
+    /// The edit in progress, in INSERT mode
+    pub editing: Option<Editing>,
+    /// What the bar shows instead of the default bar, if anything
+    pub overlay: Option<BarOverlay>,
     pub focus: Focus,
     pub expanded: Expanded,
     pub workspace_tree: TreeState,
@@ -85,6 +102,8 @@ impl App {
             todo_layout: DEFAULT_TODO_LAYOUT.to_vec(),
             dashboard: DEFAULT_DASHBOARD.iter().map(|l| l.to_string()).collect(),
             mode: Mode::Normal,
+            editing: None,
+            overlay: None,
             focus: Focus::Workspaces,
             expanded: Expanded::default(),
             workspace_tree: TreeState::default(),
@@ -157,17 +176,45 @@ impl App {
 
         match self.mode {
             Mode::Normal => {
-                if let Lookup::Run(binding) = self.keys.feed(key) {
-                    // Errors become notifications once the notification bar exists
-                    let _ = self.run_action(&binding.action, &binding.args);
+                if let Lookup::Run(binding) = self.keys.feed(key)
+                    && let Err(message) = self.run_action(&binding.action, &binding.args)
+                {
+                    self.notify(Level::Error, message);
                 }
             }
-            Mode::Insert | Mode::Search | Mode::Sort | Mode::Confirm => {}
+            Mode::Insert => match key {
+                // there's no cancel: both save (decision A)
+                "escape" | "enter" => self.stop_edit(),
+                _ => {
+                    if let Some(editing) = &mut self.editing {
+                        editing.input.keypress(key);
+                    }
+                }
+            },
+            Mode::Search | Mode::Sort | Mode::Confirm => {}
         }
     }
 
+    /// Handles pasted text: it goes into the editor, if one is open
+    pub fn handle_paste(&mut self, text: &str) {
+        if let Some(editing) = &mut self.editing {
+            // the editor is a single line
+            let text = text.replace("\r\n", " ").replace(['\n', '\r'], " ");
+            editing.input.insert(&text);
+        }
+    }
+
+    /// Shows a notification in the bar for a second
+    pub fn notify(&mut self, level: Level, message: impl Into<Line<'static>>) {
+        self.overlay = Some(BarOverlay::Notification(Notification {
+            level,
+            message: message.into(),
+            shown_at: self.now(),
+        }));
+    }
+
     /// Runs an action by name, as bound in the key map
-    pub fn run_action(&mut self, name: &str, _args: &[String]) -> Result<(), String> {
+    pub fn run_action(&mut self, name: &str, args: &[String]) -> Result<(), String> {
         match name {
             "quit" => self.should_quit = true,
             "no_op" => {}
@@ -176,6 +223,14 @@ impl App {
             "move_up" => self.with_focused_tree(|t, rows| t.move_up(rows)),
             "go_to_top" => self.with_focused_tree(|t, rows| t.go_to_top(rows)),
             "go_to_bottom" => self.with_focused_tree(|t, rows| t.go_to_bottom(rows)),
+            "edit" => match args.first() {
+                Some(column) => self.start_edit(column),
+                None => return Err("edit needs a column name".into()),
+            },
+            "edit_description" => self.start_edit("description"),
+            "edit_due" => self.start_edit("due"),
+            "edit_recurrence" => self.start_edit("recurrence"),
+            "edit_effort" => self.start_edit("effort"),
             _ if ACTIONS.iter().any(|(n, _)| *n == name) => {}
             _ => return Err(format!("Unknown action: {name}")),
         }
@@ -183,7 +238,113 @@ impl App {
     }
 
     /// Called on every turn of the event loop, after any key press
-    pub fn tick(&mut self) {}
+    pub fn tick(&mut self) {
+        if let Some(BarOverlay::Notification(n)) = &self.overlay
+            && n.is_expired(self.now())
+        {
+            self.overlay = None;
+        }
+    }
+
+    /// Starts editing a column of the focused tree's highlighted item
+    ///
+    /// Like Python, a column missing from the layout is reported even when
+    /// nothing is highlighted.
+    pub fn start_edit(&mut self, column: &str) {
+        let todo_column = TodoColumn::from_name(column).filter(|c| self.todo_layout.contains(c));
+        let in_layout = match self.focus {
+            // workspaces only show their description
+            Focus::Workspaces => column == "description",
+            Focus::Todos => todo_column.is_some(),
+        };
+        if !in_layout {
+            let bold = Style::new().add_modifier(Modifier::BOLD);
+            let message = Line::from(vec![
+                Span::raw("No such column: "),
+                Span::styled(column.to_string(), bold),
+            ]);
+            self.notify(Level::Error, message);
+            return;
+        }
+
+        let target = match self.focus {
+            Focus::Workspaces => self.current_workspace().map(EditTarget::Workspace),
+            Focus::Todos => todo_column
+                .zip(self.current_todo())
+                .map(|(column, id)| EditTarget::Todo(id, column)),
+        };
+        let Some(target) = target else {
+            return;
+        };
+
+        let text = match target {
+            EditTarget::Workspace(id) => self.store.workspace(id).map(|w| w.description.clone()),
+            EditTarget::Todo(id, column) => self
+                .store
+                .todo(id)
+                .map(|t| edit_value(t, column, self.now())),
+        };
+        self.editing = Some(Editing {
+            target,
+            input: Input::new(&text.unwrap_or_default()),
+        });
+        self.mode = Mode::Insert;
+    }
+
+    /// Ends the edit in progress, saving what was typed
+    pub fn stop_edit(&mut self) {
+        self.mode = Mode::Normal;
+        let Some(editing) = self.editing.take() else {
+            return;
+        };
+        let text = editing.input.value().trim().to_string();
+        if let Err(message) = self.save_edit(editing.target, &text) {
+            self.notify(Level::Error, message);
+        }
+    }
+
+    fn save_edit(&mut self, target: EditTarget, text: &str) -> Result<(), String> {
+        match target {
+            EditTarget::Workspace(id) => self
+                .store
+                .set_workspace_description(id, text)
+                .map(|_| ())
+                .map_err(|e| e.to_string()),
+            EditTarget::Todo(id, column) => match parse_todo_input(column, text, self.now())? {
+                Some(value) => self.set_todo_field(id, value),
+                None => Ok(()),
+            },
+        }
+    }
+
+    /// Changes one field of a todo: the one save path for edits (and Lua later)
+    ///
+    /// Keeps Python's rules for recurring todos: setting a recurrence makes the
+    /// todo pending, and a recurring todo always has a due date (now, if it had
+    /// none).
+    pub fn set_todo_field(&mut self, id: Id, value: TodoField) -> Result<(), String> {
+        let sets_recurrence = matches!(value, TodoField::Recurrence(Some(_)));
+        self.store
+            .set_todo_field(id, value)
+            .map_err(|e| e.to_string())?;
+
+        // Ticket 04 routes this through completion propagation
+        if sets_recurrence {
+            self.store
+                .set_todo_field(id, TodoField::Pending(true))
+                .map_err(|e| e.to_string())?;
+        }
+        if let Some(todo) = self.store.todo(id)
+            && todo.recurrence.is_some()
+            && todo.due.is_none()
+        {
+            let now = self.now();
+            self.store
+                .set_todo_field(id, TodoField::Due(Some(now)))
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
 
     fn switch_focus(&mut self) {
         self.focus = match self.focus {

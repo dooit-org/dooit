@@ -5,7 +5,10 @@ use std::time::Duration;
 
 use chrono::{Local, Timelike};
 use ratatui::DefaultTerminal;
-use ratatui::crossterm::event::{self, Event, KeyEventKind};
+use ratatui::crossterm::event::{
+    self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind,
+};
+use ratatui::crossterm::execute;
 
 use crate::app::App;
 use crate::keys::key_name;
@@ -14,7 +17,10 @@ use crate::ui;
 /// Runs dooit in the terminal until the user quits
 pub fn run(app: &mut App) -> io::Result<()> {
     let mut terminal = ratatui::init();
+    // Pasted text arrives in one piece, for the editor
+    let _ = execute!(io::stdout(), EnableBracketedPaste);
     let result = event_loop(&mut terminal, app);
+    let _ = execute!(io::stdout(), DisableBracketedPaste);
     ratatui::restore();
     result
 }
@@ -31,6 +37,7 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> io::Result<()> {
                 Event::Key(key) if key.kind != KeyEventKind::Release => {
                     app.handle_key(&key_name(&key));
                 }
+                Event::Paste(text) => app.handle_paste(&text),
                 _ => {}
             }
         }
