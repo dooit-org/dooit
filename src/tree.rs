@@ -81,6 +81,11 @@ impl Expanded {
     pub fn forget(&mut self, node: Node) {
         self.nodes.remove(&node);
     }
+
+    /// Keeps only the items `keep` accepts (after a reload)
+    pub fn retain(&mut self, keep: impl Fn(Node) -> bool) {
+        self.nodes.retain(|&node| keep(node));
+    }
 }
 
 /// Visible rows of the workspace tree

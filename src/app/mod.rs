@@ -1,9 +1,12 @@
 //! Application state and actions
 
 mod copy_paste;
+mod help;
+mod reload;
 mod search_sort;
 mod tree_actions;
 
+pub use help::{HelpGroup, HelpRow, HelpScreen};
 pub use search_sort::SortBar;
 
 use std::collections::HashMap;
@@ -100,6 +103,8 @@ pub struct App {
     pub editing: Option<Editing>,
     /// What the bar shows instead of the default bar, if anything
     pub overlay: Option<BarOverlay>,
+    /// The help screen, while it's open; it takes every key
+    pub help: Option<HelpScreen>,
     pub focus: Focus,
     pub expanded: Expanded,
     pub workspace_tree: TreeState,
@@ -130,6 +135,7 @@ impl App {
             mode: Mode::Normal,
             editing: None,
             overlay: None,
+            help: None,
             focus: Focus::Workspaces,
             expanded: Expanded::default(),
             workspace_tree: TreeState::default(),
@@ -253,6 +259,10 @@ impl App {
             self.should_quit = true;
             return;
         }
+        if self.help.is_some() {
+            self.help_key(key);
+            return;
+        }
 
         match self.mode {
             Mode::Normal => match self.keys.feed(key) {
@@ -283,6 +293,9 @@ impl App {
     /// Handles pasted text: it goes into the editor or the search bar, if
     /// one is open
     pub fn handle_paste(&mut self, text: &str) {
+        if self.help.is_some() {
+            return;
+        }
         // both are a single line
         let text = text.replace("\r\n", " ").replace(['\n', '\r'], " ");
         if let Some(editing) = &mut self.editing {
@@ -340,6 +353,7 @@ impl App {
             "paste_model_above" => self.paste_model(false)?,
             "start_search" => self.start_search()?,
             "start_sort" => self.start_sort()?,
+            "show_help" => self.show_help(),
             _ if ACTIONS.iter().any(|(n, _)| *n == name) => {}
             _ => return Err(format!("Unknown action: {name}")),
         }
@@ -457,40 +471,67 @@ pub const DEFAULT_DASHBOARD: [&str; 3] = [
 ];
 
 /// Every action a key can run, with the help text the help screen shows
+///
+/// The help texts are the Python API's docstrings, so the help screen reads
+/// the same.
 pub const ACTIONS: &[(&str, &str)] = &[
     (
         "switch_focus",
-        "Change focus between workspace and todo lists",
+        "Switch focus between the workspace and the todo list",
     ),
-    ("move_down", "Move down in list"),
-    ("move_up", "Move up in list"),
-    ("go_to_top", "Go to top of list"),
-    ("go_to_bottom", "Go to bottom of list"),
-    ("edit_description", "Edit description"),
-    ("edit_due", "Edit due"),
-    ("edit_recurrence", "Edit recurrence"),
-    ("edit_effort", "Edit effort"),
-    ("edit", "Edit a column"),
-    ("add_sibling", "Add sibling"),
-    ("add_child_node", "Add child"),
-    ("remove_node", "Remove item"),
-    ("shift_up", "Shift item up"),
-    ("shift_down", "Shift item down"),
-    ("toggle_expand", "Toggle expand/collapse"),
-    ("toggle_expand_parent", "Toggle expand/collapse of parent"),
-    ("toggle_complete", "Toggle todo status"),
-    ("increase_urgency", "Increase urgency"),
-    ("decrease_urgency", "Decrease urgency"),
+    ("move_down", "Move the cursor down in the focused list"),
+    ("move_up", "Move the cursor up in the focused list"),
+    ("go_to_top", "Move the cursor to the top of the list"),
+    ("go_to_bottom", "Move the cursor to the bottom of the list"),
+    (
+        "edit_description",
+        "Start editing the description of the focused item",
+    ),
+    ("edit_due", "Start editing the due date of the todo"),
+    (
+        "edit_recurrence",
+        "Start editing the recurrence of the todo",
+    ),
+    ("edit_effort", "Start editing the effort of the todo"),
+    ("edit", "Start editing a property of the focused item"),
+    ("add_sibling", "Add a sibling to highlighted item"),
+    ("add_child_node", "Add a child to the highlighted item"),
+    ("remove_node", "Remove the highlighted item"),
+    ("shift_up", "Shift the highlighted item up"),
+    ("shift_down", "Shift the highlighted item down"),
+    (
+        "toggle_expand",
+        "Toggle the expansion of the highlighted item",
+    ),
+    (
+        "toggle_expand_parent",
+        "Toggle the expansion of the parent of the highlighted item",
+    ),
+    ("toggle_complete", "Toggle the completion of the todo"),
+    ("increase_urgency", "Increase the urgency of the todo"),
+    ("decrease_urgency", "Decrease the urgency of the todo"),
     (
         "copy_description_to_clipboard",
-        "Copy description to clipboard",
+        "Copy the description of the focused item to the clipboard",
     ),
-    ("copy_model", "Copy item"),
-    ("paste_model_below", "Paste item below"),
-    ("paste_model_above", "Paste item above"),
-    ("start_search", "Start search"),
-    ("start_sort", "Start sort"),
-    ("show_help", "Show help"),
+    (
+        "copy_model",
+        "Copy the current highlighted node to clipboard",
+    ),
+    (
+        "paste_model_below",
+        "Paste the copied node in the list (puts below the highlighted)",
+    ),
+    (
+        "paste_model_above",
+        "Paste the copied node in the list (puts above the highlighted)",
+    ),
+    ("start_search", "Start a search within the list"),
+    (
+        "start_sort",
+        "Start sorting the siblings of the highlighted item",
+    ),
+    ("show_help", "Show the help screen"),
     ("quit", "Quit dooit"),
     ("no_op", "Do nothing"),
 ];

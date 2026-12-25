@@ -3,12 +3,14 @@
 //! Mirrors the Python version's `Table.grid(expand=True, padding=(0, 1),
 //! pad_edge=True)`: one space at each edge and between columns, every column
 //! but the description as wide as its widest value, and the description taking
-//! what's left (wrapping onto more lines when it doesn't fit).
+//! what's left (wrapping onto more lines when it doesn't fit; a word wider
+//! than the column ends with `…`, as in a Rich table cell).
 
 use ratatui::layout::Alignment;
-use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthChar;
+
+use crate::ui::wrap::{Overflow, wrap};
 
 #[derive(Clone, Debug)]
 pub struct Cell {
@@ -57,7 +59,8 @@ pub fn layout_row(cells: &[Cell], width: usize) -> Vec<Line<'static>> {
         })
         .sum();
     let gaps = cells.len() + 1;
-    let fill = width.saturating_sub(fixed + gaps).max(1);
+    // can be 0 in a very narrow pane: the description doesn't show at all
+    let fill = width.saturating_sub(fixed + gaps);
 
     // Each cell as a list of lines, already padded to its width
     let columns: Vec<(usize, Vec<Line<'static>>)> = cells
@@ -69,7 +72,8 @@ pub fn layout_row(cells: &[Cell], width: usize) -> Vec<Line<'static>> {
             };
             let line = expand_tabs(&cell.line);
             let lines = match cell.width {
-                CellWidth::Fill => wrap(&line, w),
+                CellWidth::Fill if w == 0 => vec![Line::default()],
+                CellWidth::Fill => wrap(&line, w, Overflow::Ellipsis),
                 CellWidth::Fixed(_) => vec![truncate(&line, w)],
             };
             (
@@ -181,81 +185,6 @@ pub fn truncate(line: &Line<'static>, width: usize) -> Line<'static> {
     Line::from(spans)
 }
 
-/// Word-wraps a styled line to `width` columns, like Rich does
-pub fn wrap(line: &Line<'static>, width: usize) -> Vec<Line<'static>> {
-    let width = width.max(1);
-
-    // Flatten to styled characters
-    let chars: Vec<(char, Style)> = line
-        .spans
-        .iter()
-        .flat_map(|s| {
-            let style = line.style.patch(s.style);
-            s.content.chars().map(move |c| (c, style))
-        })
-        .collect();
-
-    let mut lines: Vec<Vec<(char, Style)>> = vec![Vec::new()];
-    let mut used = 0;
-    let mut i = 0;
-
-    while i < chars.len() {
-        // Take the next word (non-spaces) or a single space
-        let start = i;
-        if chars[i].0 == ' ' {
-            i += 1;
-        } else {
-            while i < chars.len() && chars[i].0 != ' ' {
-                i += 1;
-            }
-        }
-        let word = &chars[start..i];
-        let word_width: usize = word.iter().map(|(c, _)| c.width().unwrap_or(0)).sum();
-
-        if used + word_width <= width {
-            lines.last_mut().unwrap().extend_from_slice(word);
-            used += word_width;
-            continue;
-        }
-
-        // A space at the end of a line is dropped
-        if word.len() == 1 && word[0].0 == ' ' {
-            lines.push(Vec::new());
-            used = 0;
-            continue;
-        }
-
-        // Words longer than a whole line are split across lines
-        if used > 0 {
-            lines.push(Vec::new());
-            used = 0;
-        }
-        for &(c, style) in word {
-            let w = c.width().unwrap_or(0);
-            if used + w > width && used > 0 {
-                lines.push(Vec::new());
-                used = 0;
-            }
-            lines.last_mut().unwrap().push((c, style));
-            used += w;
-        }
-    }
-
-    lines
-        .into_iter()
-        .map(|chars| {
-            let mut spans: Vec<Span<'static>> = Vec::new();
-            for (c, style) in chars {
-                match spans.last_mut() {
-                    Some(last) if last.style == style => last.content.to_mut().push(c),
-                    _ => spans.push(Span::styled(c.to_string(), style)),
-                }
-            }
-            Line::from(spans)
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -287,11 +216,10 @@ mod tests {
     }
 
     #[test]
-    fn words_longer_than_the_line_are_split() {
-        assert_eq!(
-            text(&wrap(&Line::from("abcdefgh"), 3)),
-            ["abc", "def", "gh"]
-        );
+    fn descriptions_longer_than_the_column_end_with_an_ellipsis() {
+        // Rich's table cells crop long words instead of folding them
+        let cells = [Cell::fill("Space 1")];
+        assert_eq!(text(&layout_row(&cells, 3)), [" … ", " 1 "]);
     }
 
     #[test]

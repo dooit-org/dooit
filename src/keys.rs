@@ -104,10 +104,22 @@ pub enum Lookup {
     NoMatch,
 }
 
+/// The key map, in the order bindings were made
+///
+/// The order is what the help screen lists. Like the Python dict of
+/// bindings, rebinding a sequence keeps its place and new ones go last.
 #[derive(Clone, Debug, Default)]
 pub struct KeyMap {
-    bindings: Vec<(Vec<String>, Binding)>,
+    bindings: Vec<Bound>,
     pending: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+struct Bound {
+    keys: Vec<String>,
+    /// The sequence as written (`<tab>`, `gg`), shown by the help screen
+    written: String,
+    binding: Binding,
 }
 
 impl KeyMap {
@@ -118,17 +130,27 @@ impl KeyMap {
     /// Binds (or rebinds) a sequence written like `gg` or `<ctrl+s>`
     pub fn bind(&mut self, sequence: &str, binding: Binding) {
         let keys = parse_sequence(sequence);
-        self.bindings.retain(|(k, _)| *k != keys);
-        self.bindings.push((keys, binding));
+        let bound = Bound {
+            keys,
+            written: sequence.to_string(),
+            binding,
+        };
+        match self.bindings.iter_mut().find(|b| b.keys == bound.keys) {
+            Some(existing) => *existing = bound,
+            None => self.bindings.push(bound),
+        }
     }
 
     pub fn unbind(&mut self, sequence: &str) {
         let keys = parse_sequence(sequence);
-        self.bindings.retain(|(k, _)| *k != keys);
+        self.bindings.retain(|b| b.keys != keys);
     }
 
-    pub fn bindings(&self) -> impl Iterator<Item = (&[String], &Binding)> {
-        self.bindings.iter().map(|(k, b)| (k.as_slice(), b))
+    /// Every binding in order, with its sequence as written
+    pub fn bindings(&self) -> impl Iterator<Item = (&str, &Binding)> {
+        self.bindings
+            .iter()
+            .map(|b| (b.written.as_str(), &b.binding))
     }
 
     pub fn pending(&self) -> &[String] {
@@ -147,10 +169,10 @@ impl KeyMap {
         }
 
         self.pending.push(key.to_string());
-        let candidates: Vec<&(Vec<String>, Binding)> = self
+        let candidates: Vec<&Bound> = self
             .bindings
             .iter()
-            .filter(|(keys, _)| keys.starts_with(&self.pending))
+            .filter(|b| b.keys.starts_with(&self.pending))
             .collect();
 
         match candidates.as_slice() {
@@ -158,8 +180,8 @@ impl KeyMap {
                 self.pending.clear();
                 Lookup::NoMatch
             }
-            [(keys, binding)] if *keys == self.pending => {
-                let binding = binding.clone();
+            [bound] if bound.keys == self.pending => {
+                let binding = bound.binding.clone();
                 self.pending.clear();
                 Lookup::Run(binding)
             }
@@ -177,36 +199,37 @@ pub fn default_keymap() -> KeyMap {
     map
 }
 
+/// In the order of the Python `default.toml`, which the help screen follows
 pub const DEFAULT_KEYS: &[(&str, &str)] = &[
     ("<tab>", "switch_focus"),
     ("j", "move_down"),
     ("k", "move_up"),
-    ("gg", "go_to_top"),
-    ("G", "go_to_bottom"),
     ("i", "edit_description"),
     ("d", "edit_due"),
     ("r", "edit_recurrence"),
     ("e", "edit_effort"),
     ("a", "add_sibling"),
-    ("A", "add_child_node"),
-    ("xx", "remove_node"),
-    ("K", "shift_up"),
-    ("J", "shift_down"),
     ("z", "toggle_expand"),
     ("Z", "toggle_expand_parent"),
+    ("gg", "go_to_top"),
+    ("G", "go_to_bottom"),
+    ("A", "add_child_node"),
+    ("J", "shift_down"),
+    ("K", "shift_up"),
+    ("xx", "remove_node"),
+    ("y", "copy_description_to_clipboard"),
+    ("Y", "copy_model"),
+    ("p", "paste_model_below"),
+    ("P", "paste_model_above"),
     ("c", "toggle_complete"),
     ("=", "increase_urgency"),
     ("+", "increase_urgency"),
     ("-", "decrease_urgency"),
     ("_", "decrease_urgency"),
-    ("y", "copy_description_to_clipboard"),
-    ("Y", "copy_model"),
-    ("p", "paste_model_below"),
-    ("P", "paste_model_above"),
     ("/", "start_search"),
     ("<ctrl+s>", "start_sort"),
-    ("?", "show_help"),
     ("<ctrl+q>", "quit"),
+    ("?", "show_help"),
 ];
 
 #[cfg(test)]
@@ -259,6 +282,20 @@ mod tests {
         map.feed("g");
         assert_eq!(map.feed("q"), Lookup::NoMatch);
         assert_eq!(map.feed("j"), Lookup::Run(Binding::action("move_down")));
+    }
+
+    #[test]
+    fn rebinding_keeps_the_place_and_new_keys_go_last() {
+        let mut map = KeyMap::new();
+        map.bind("a", Binding::action("x"));
+        map.bind("<tab>", Binding::action("y"));
+        map.bind("a", Binding::action("z"));
+        map.bind("b", Binding::action("w"));
+        let listed: Vec<(&str, &str)> = map
+            .bindings()
+            .map(|(keys, b)| (keys, b.action.as_str()))
+            .collect();
+        assert_eq!(listed, [("a", "z"), ("<tab>", "y"), ("b", "w")]);
     }
 
     #[test]

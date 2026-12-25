@@ -1,7 +1,7 @@
 //! The terminal event loop
 
 use std::io::{self, Write};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::{Local, Timelike};
 use ratatui::DefaultTerminal;
@@ -26,7 +26,11 @@ pub fn run(app: &mut App) -> io::Result<()> {
     result
 }
 
+/// How often to look for changes another program made to the database
+const RELOAD_CHECK: Duration = Duration::from_secs(1);
+
 fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> io::Result<()> {
+    let mut last_check = Instant::now();
     loop {
         terminal.draw(|frame| ui::draw(frame, app))?;
         if app.should_quit {
@@ -48,6 +52,10 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> io::Result<()> {
             backend.flush()?;
         }
         app.tick();
+        if last_check.elapsed() >= RELOAD_CHECK {
+            last_check = Instant::now();
+            app.reload_if_changed();
+        }
     }
 }
 

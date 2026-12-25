@@ -2,8 +2,12 @@
 
 pub mod bar;
 pub mod dashboard;
+pub mod help;
 pub mod pane;
 pub mod rows;
+pub mod scrollbar;
+pub mod table;
+pub mod wrap;
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -14,6 +18,12 @@ use crate::app::{App, Focus};
 
 /// Draws the whole screen
 pub fn draw(frame: &mut Frame, app: &mut App) {
+    // the help screen covers everything, the bar included, as in Python
+    if app.help.is_some() {
+        help::draw(frame, frame.area(), app);
+        return;
+    }
+
     let theme = app.theme.clone();
     frame.render_widget(
         Block::new().style(Style::new().bg(theme.background1).fg(theme.foreground3)),
@@ -30,6 +40,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
 }
 
 /// The workspace pane takes 2/10 of the width, the todo pane the rest
+///
+/// Rounded down, as Textual places `2fr 8fr` (ratatui's ratios round to
+/// nearest, which made the left pane a column wider at some widths).
 pub fn panes_layout(area: Rect) -> [Rect; 2] {
-    Layout::horizontal([Constraint::Ratio(2, 10), Constraint::Ratio(8, 10)]).areas(area)
+    let left = area.width / 5;
+    Layout::horizontal([Constraint::Length(left), Constraint::Min(0)]).areas(area)
 }

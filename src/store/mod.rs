@@ -116,6 +116,10 @@ pub struct Store {
     workspaces: HashMap<Id, Workspace>,
     todos: HashMap<Id, Todo>,
     root: Id,
+    /// SQLite's `data_version` when the store last read the file: it changes
+    /// only when another connection commits, so the store's own writes never
+    /// look like outside changes
+    data_version: i64,
 }
 
 impl Store {
@@ -140,6 +144,7 @@ impl Store {
             workspaces: HashMap::new(),
             todos: HashMap::new(),
             root: 0,
+            data_version: 0,
         };
         store.reload()?;
         Ok(store)
@@ -155,14 +160,28 @@ impl Store {
     }
 
     /// Reads everything from the database again
+    ///
+    /// Done in one transaction, so another program's changes come in whole.
     pub fn reload(&mut self) -> Result<()> {
-        self.root = self.ensure_root()?;
+        self.conn.execute_batch("SAVEPOINT reload")?;
+        match self.read_all() {
+            Ok(()) => self.conn.execute_batch("RELEASE reload"),
+            Err(error) => {
+                let _ = self
+                    .conn
+                    .execute_batch("ROLLBACK TO reload; RELEASE reload");
+                Err(error)
+            }
+        }
+    }
+
+    fn read_all(&mut self) -> Result<()> {
+        let root = self.ensure_root()?;
 
         let mut stmt = self.conn.prepare(
             "SELECT id, order_index, description, is_root, parent_workspace_id FROM workspace",
         )?;
-        let root = self.root;
-        self.workspaces = stmt
+        let workspaces = stmt
             .query_map([], |row| workspace_from_row(row, root))?
             .map(|w| w.map(|w| (w.id, w)))
             .collect::<Result<_>>()?;
@@ -171,12 +190,28 @@ impl Store {
             "SELECT id, order_index, description, due, effort, recurrence, urgency, pending,
                     parent_workspace_id, parent_todo_id FROM todo",
         )?;
-        self.todos = stmt
+        let todos = stmt
             .query_map([], todo_from_row)?
             .map(|t| t.map(|t| (t.id, t)))
             .collect::<Result<_>>()?;
 
+        // still inside the transaction, so it matches what was just read
+        self.data_version = self.read_data_version()?;
+        self.root = root;
+        self.workspaces = workspaces;
+        self.todos = todos;
         Ok(())
+    }
+
+    /// Whether another program changed the database since the store last
+    /// read it; the store's own writes don't count
+    pub fn changed_elsewhere(&self) -> Result<bool> {
+        Ok(self.read_data_version()? != self.data_version)
+    }
+
+    fn read_data_version(&self) -> Result<i64> {
+        self.conn
+            .query_row("PRAGMA data_version", [], |row| row.get(0))
     }
 
     /// The invisible workspace every top-level workspace hangs off
@@ -725,6 +760,28 @@ mod tests {
         let mut store = Store::open_in_memory().unwrap();
         assert!(store.set_todo_field(42, TodoField::Effort(1)).is_err());
         assert!(store.set_workspace_description(42, "x").is_err());
+    }
+
+    #[test]
+    fn only_other_connections_count_as_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("dooit.db");
+        let mut store = Store::open(&path).unwrap();
+        let w = store.add_workspace(None, "Mine").unwrap();
+        store.add_todo(TodoParent::Workspace(w), "mine").unwrap();
+        assert!(!store.changed_elsewhere().unwrap());
+
+        let other = Connection::open(&path).unwrap();
+        other
+            .execute("UPDATE workspace SET description = 'Theirs'", [])
+            .unwrap();
+        assert!(store.changed_elsewhere().unwrap());
+        store.reload().unwrap();
+        assert!(!store.changed_elsewhere().unwrap());
+        assert_eq!(store.workspace(w).unwrap().description, "Theirs");
+
+        store.set_workspace_description(w, "Mine again").unwrap();
+        assert!(!store.changed_elsewhere().unwrap());
     }
 
     #[test]

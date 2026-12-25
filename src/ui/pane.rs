@@ -17,6 +17,8 @@ use crate::theme::{DIM_FACTOR, TEXTUAL_FOREGROUND, Theme, blend};
 use crate::tree::{Node, Row, TreeState};
 use crate::ui::dashboard;
 use crate::ui::rows::{Cell, layout_row};
+use crate::ui::scrollbar::{self, Scroll};
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 /// A bordered pane like the Python `ModelTree`: heavy border, padding 1, a title
 pub fn pane_block(theme: &Theme, title: Option<&str>, focused: bool) -> Block<'static> {
@@ -208,7 +210,8 @@ pub fn draw_tree(
     state: &mut TreeState,
     cells: impl Fn(&Row) -> Vec<Cell>,
 ) {
-    let block = pane_block(theme, Some(title), focused);
+    let title = border_label(title, area.width);
+    let block = pane_block(theme, title.as_deref(), focused);
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
@@ -221,11 +224,21 @@ pub fn draw_tree(
         return;
     }
 
-    let width = inner.width as usize;
-    let rendered: Vec<Vec<Line<'static>>> =
-        rows.iter().map(|r| layout_row(&cells(r), width)).collect();
+    let height = inner.height as usize;
+    let layout = |width: usize| -> Vec<Vec<Line<'static>>> {
+        rows.iter().map(|r| layout_row(&cells(r), width)).collect()
+    };
+    let mut rendered = layout(inner.width as usize);
+    // Like Textual, rows that overflow get a scrollbar and one column less
+    let overflows = rendered.iter().map(Vec::len).sum::<usize>() > height;
+    let rows_area = if overflows && inner.width > 1 {
+        rendered = layout(inner.width as usize - 1);
+        Rect::new(inner.x, inner.y, inner.width - 1, inner.height)
+    } else {
+        inner
+    };
     let heights: Vec<usize> = rendered.iter().map(Vec::len).collect();
-    scroll_into_view(state, rows, &heights, inner.height as usize);
+    scroll_into_view(state, rows, &heights, height);
 
     // Textual's option list makes the focused highlight bold, and gives the
     // unfocused one its own default foreground
@@ -248,7 +261,7 @@ pub fn draw_tree(
             if y >= inner.bottom() {
                 break 'rows;
             }
-            let area = Rect::new(inner.x, y, inner.width, 1);
+            let area = Rect::new(rows_area.x, y, rows_area.width, 1);
             let mut paragraph = Paragraph::new(line.clone());
             if rows[index].dimmed {
                 paragraph = paragraph.style(dimmed);
@@ -260,7 +273,57 @@ pub fn draw_tree(
         }
     }
 
-    resolve_dim(frame.buffer_mut(), inner, theme.background1);
+    resolve_dim(frame.buffer_mut(), rows_area, theme.background1);
+
+    if rows_area != inner {
+        let scroll = Scroll {
+            virtual_size: heights.iter().sum(),
+            window: height,
+            position: heights[..state.offset].iter().sum(),
+        };
+        let bar = Rect::new(rows_area.right(), inner.y, 1, inner.height);
+        scrollbar::draw(
+            frame.buffer_mut(),
+            bar,
+            scroll,
+            theme.background3,
+            theme.primary,
+        );
+    }
+}
+
+/// A border title cut to fit a box `width` wide, as Textual cuts it
+///
+/// Textual keeps a corner and a border cell plus a space on each side, so the
+/// text gets `width - 6` cells and ends with `…` when it's longer (`Works…`);
+/// with no room at all there's no title.
+pub fn border_label(text: &str, width: u16) -> Option<String> {
+    let room = (width as usize).saturating_sub(6);
+    if text.is_empty() || room == 0 {
+        return None;
+    }
+    Some(if text.width() > room {
+        ellipsize(text, room)
+    } else {
+        text.to_string()
+    })
+}
+
+/// `text` cut to `width` cells, its last cell replaced by `…`
+pub fn ellipsize(text: &str, width: usize) -> String {
+    let mut out = String::new();
+    let mut used = 0;
+    for c in text.chars() {
+        let w = c.width().unwrap_or(0);
+        if used + w > width.saturating_sub(1) {
+            break;
+        }
+        used += w;
+        out.push(c);
+    }
+    out.extend(std::iter::repeat_n(' ', width.saturating_sub(1) - used));
+    out.push('…');
+    out
 }
 
 /// Turns the dim attribute into a colour, the way Textual draws it

@@ -1,0 +1,16 @@
+---
+source: tests/pane_overflow.rs
+expression: text(&buffer)
+---
+┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                  ┃┃                                                                              ┃
+┃  Alpha           ┃┃  o  Todo 1                                                            - !1   ┃
+┃  Space 1         ┃┃  o  Todo 2                                                            - !1   ┃
+┃  Space 2         ┃┃  o  Todo 3                                                            - !1 ▄ ┃
+┃  Space 3       ▇ ┃┃  o  Todo 4                                                            - !1   ┃
+┃  Space 4         ┃┃  o  Todo 5                                                            - !1   ┃
+┃  Space 5         ┃┃  o  Todo 6                                                            - !1   ┃
+┃  Space 6         ┃┃  o  Todo 7                                                            - !1   ┃
+┃                  ┃┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ NORMAL                                                                           10:30:00   tester
