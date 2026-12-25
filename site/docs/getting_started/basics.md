@@ -82,15 +82,17 @@ A todo is **pending**, **completed** or **overdue** (pending, with its due date 
 
 ### Due dates
 
-Type a date the way you'd write it:
+Type a date the way you'd say it:
 
 | You type | You get |
 |---|---|
-| `2025-01-31` | 31 January 2025 |
-| `31 jan` | 31 January this year |
-| `jan 31 5pm` | 31 January this year, 17:00 |
-| `2025-01-31 14:30` | 31 January 2025, 14:30 |
-| `10am` | today, 10:00 |
+| `2025-01-31`, `31 jan`, `January 31st` | 31 January (this year when no year is given) |
+| `jan 31 5pm`, `2025-01-31 14:30` | that day at that time |
+| `10am`, `14:30`, `noon` | today at that time |
+| `tomorrow`, `tomorrow at 5pm` | tomorrow, optionally at a time |
+| `friday`, `next fri 9am` | the coming (or next week's) Friday |
+| `in 3 days`, `3 days`, `+3d`, `2w`, `next month` | that far from today |
+| `31/01/2025`, `01/31/2025` | 31 January 2025 (month first unless the first number can only be a day) |
 
 What you leave out is taken from today (and 00:00 for the time). An empty value removes the due date, and text dooit can't read keeps the old date. The time is shown only when it isn't midnight.
 

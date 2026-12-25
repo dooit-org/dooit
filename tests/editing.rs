@@ -109,7 +109,7 @@ fn editing_a_workspace_description() {
 }
 
 #[test]
-fn due_editing_parses_like_dateutil() {
+fn due_editing_reads_dates_and_keeps_the_old_one_on_nonsense() {
     let (store, _, first) = sample();
     let mut app = on_first_todo(store);
     let due = |app: &App| app.store.todo(first).unwrap().due;

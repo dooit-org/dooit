@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn empty_due_clears_and_invalid_due_keeps_the_old_value() {
         assert_eq!(parse(TodoColumn::Due, ""), Ok(Some(TodoField::Due(None))));
-        assert_eq!(parse(TodoColumn::Due, "tomorrow"), Ok(None));
+        assert_eq!(parse(TodoColumn::Due, "someday"), Ok(None));
         assert_eq!(parse(TodoColumn::Due, "31 feb"), Ok(None));
     }
 
