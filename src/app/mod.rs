@@ -1,6 +1,7 @@
 //! Application state and actions
 
 mod actions;
+mod commands;
 mod copy_paste;
 mod help;
 mod reload;
@@ -8,6 +9,7 @@ mod search_sort;
 mod tree_actions;
 
 pub use actions::{ACTIONS, Action, Param, Values, action_help, find_action};
+pub use commands::{Commands, Job, RUN_ACTION};
 pub use help::{HelpGroup, HelpRow, HelpScreen};
 pub use search_sort::SortBar;
 
@@ -119,6 +121,9 @@ pub struct App {
     pub bar: Vec<BarWidget>,
     /// The ticker widgets' stopwatch, one for the whole app
     pub ticker: Stopwatch,
+    /// Shell commands running in the background (`run` keys, `command`
+    /// widgets); dropping the app kills them
+    pub commands: Commands,
     pub mode: Mode,
     /// The edit in progress, in INSERT mode
     pub editing: Option<Editing>,
@@ -162,6 +167,7 @@ impl App {
             workspaces_hidden: false,
             bar: default_bar(),
             ticker: Stopwatch::default(),
+            commands: Commands::default(),
             mode: Mode::Normal,
             editing: None,
             overlay: None,
@@ -204,17 +210,19 @@ impl App {
     }
 
     /// How soon something on screen changes by itself, when that's sooner
-    /// than the runtime's own wake-ups: a running ticker's next second
+    /// than the runtime's own wake-ups: a running ticker's next second, or a
+    /// shell command finishing
     pub fn next_wake(&self) -> Option<Duration> {
         let ticking = self
             .bar
             .iter()
             .any(|w| matches!(w.kind, WidgetKind::Ticker { .. }));
-        if ticking {
+        let ticker = if ticking {
             self.ticker.next_change(self.ticker_now())
         } else {
             None
-        }
+        };
+        [ticker, self.commands_wake()].into_iter().flatten().min()
     }
 
     pub fn workspace_rows(&self) -> Vec<Row> {
@@ -392,6 +400,10 @@ impl App {
         match name {
             "quit" => self.should_quit = true,
             "no_op" => {}
+            RUN_ACTION => match args.first() {
+                Some(command) => self.run_key_command(command),
+                None => return Err("run needs a command".into()),
+            },
             "switch_focus" => self.switch_focus(),
             "toggle_workspaces" => self.toggle_workspaces(),
             "move_down" => self.with_focused_tree(|t, rows| t.move_down(rows)),
@@ -468,8 +480,12 @@ impl App {
         }
     }
 
-    /// Called on every turn of the event loop, after any key press
+    /// Called on every turn of the event loop, after any key press: expires
+    /// notifications, collects finished shell commands and starts the bar's
+    /// commands that are due
     pub fn tick(&mut self) {
+        // first: a command's failure brings up a notification of its own
+        self.run_commands();
         if let Some(BarOverlay::Notification(n)) = &self.overlay
             && n.is_expired(self.now())
         {

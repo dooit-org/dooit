@@ -744,3 +744,34 @@ fn ticker_keys_never_replace_other_bindings() {
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(binding(&app, "g"), Some(&Binding::action("ticker_resume")));
 }
+
+#[test]
+fn command_every_is_a_whole_number_of_seconds() {
+    for every in ["0", "-1", "0.5", "\"5\""] {
+        let text = format!("[[bar]]\ntype = \"command\"\nrun = \"echo hi\"\nevery = {every}");
+        let (_, problems) = load(&text);
+        assert_eq!(problems.len(), 1, "{every}: {problems:?}");
+        assert!(
+            problems[0].starts_with("bar[1].every (line 4)"),
+            "{problems:?}"
+        );
+    }
+}
+
+#[test]
+fn run_keys_bind_the_run_action() {
+    let (app, problems) = applied("[keys]\n\"o\" = { run = \"echo hi\", group = \"Shell\" }");
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(
+        binding(&app, "o"),
+        Some(&Binding {
+            action: crate::app::RUN_ACTION.into(),
+            args: vec!["echo hi".into()],
+            help: Some("echo hi".into()),
+            group: Some("Shell".into()),
+        })
+    );
+    // `run` is only for `run = "..."`
+    let (_, problems) = applied("[keys]\n\"o\" = { action = \"run\", args = [\"x\"] }");
+    assert_eq!(problems.len(), 1, "{problems:?}");
+}

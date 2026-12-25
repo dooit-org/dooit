@@ -17,6 +17,7 @@ pub mod notify;
 pub mod paths;
 pub mod runtime;
 pub mod search;
+pub mod shell;
 pub mod store;
 pub mod theme;
 pub mod tree;

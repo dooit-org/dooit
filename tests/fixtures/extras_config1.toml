@@ -59,13 +59,14 @@ color = "background1"
 bg = "primary"
 
 # TextBox(api, text=" -4°C ", fg=theme.foreground3, bg=theme.background3):
-# a weather report, which needs the command widget (ticket 12)
-# [[bar]]
-# type = "command"
-# run = "curl -s 'wttr.in/?format=%t'"
-# every = 600
-# color = "foreground3"
-# bg = "background3"
+# a weather report, really `curl -s 'wttr.in/?format=%t'`; the tests can't
+# reach the network, so they `echo` one
+[[bar]]
+type = "command"
+run = "echo -4°C"
+every = 600
+color = "foreground3"
+bg = "background3"
 
 # TextBox(api, text=" \U000f0954 ", bg=theme.primary)
 [[bar]]

@@ -12,9 +12,9 @@
 //! `text`, labels, icons) reads colour markup; data (descriptions, the user
 //! name) never does.
 //!
-//! Widgets whose text comes from outside the bar (a shell command, ticket 12;
-//! a Lua function, ticket 14) are `WidgetKind::External`: the bar shows
-//! whatever text was last stored in them.
+//! Widgets whose text comes from outside the bar (a shell command, run by
+//! `app::commands`; a Lua function, ticket 14) are `WidgetKind::External`:
+//! the bar shows whatever text was last stored in them.
 
 pub mod platform;
 pub mod stopwatch;
@@ -139,7 +139,7 @@ pub struct External {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Source {
     /// The first line of a shell command's output, every `every` seconds
-    /// (run by ticket 12)
+    /// (run by `app::commands`)
     Command { run: String, every: u64 },
 }
 

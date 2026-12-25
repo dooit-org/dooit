@@ -13,7 +13,7 @@ use toml::{Spanned, Table, Value};
 
 use super::problems::Problems;
 use super::schema::{describe, mistyped, text, with};
-use crate::app::{ACTIONS, find_action};
+use crate::app::{ACTIONS, RUN_ACTION, find_action};
 use crate::keys::{Binding, KeyMap};
 
 /// The action name that removes a binding
@@ -33,7 +33,8 @@ pub enum KeyBinding {
     Unbind,
     /// An action by name, not yet checked against the known actions
     Action(Binding),
-    /// A shell command (ticket 12)
+    /// A shell command, bound as `RUN_ACTION` with the command as its
+    /// argument
     Run {
         command: String,
         help: Option<String>,
@@ -192,9 +193,20 @@ pub fn bind(keymap: &mut KeyMap, entries: &[KeyEntry], themes: &[&str], problems
                     Err(message) => problems.add(&path, message),
                 },
             },
-            // shell commands arrive with ticket 12; until then the key keeps
-            // its default
-            KeyBinding::Run { .. } => {}
+            // the help screen shows the command when there's no help text
+            KeyBinding::Run {
+                command,
+                help,
+                group,
+            } => keymap.bind(
+                &entry.sequence,
+                Binding {
+                    action: RUN_ACTION.to_string(),
+                    args: vec![command.clone()],
+                    help: Some(help.clone().unwrap_or_else(|| command.clone())),
+                    group: group.clone(),
+                },
+            ),
         }
     }
 }

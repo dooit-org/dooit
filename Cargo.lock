@@ -484,6 +484,7 @@ dependencies = [
  "clap",
  "dirs",
  "insta",
+ "libc",
  "ratatui",
  "rusqlite",
  "tempfile",

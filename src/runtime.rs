@@ -21,6 +21,8 @@ pub fn run(app: &mut App) -> io::Result<()> {
     // Pasted text arrives in one piece, for the editor
     let _ = execute!(io::stdout(), EnableBracketedPaste);
     let result = event_loop(&mut terminal, app);
+    // commands never outlive dooit
+    app.stop_commands();
     let _ = execute!(io::stdout(), DisableBracketedPaste);
     ratatui::restore();
     result

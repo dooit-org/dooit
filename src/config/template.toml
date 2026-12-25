@@ -46,8 +46,15 @@
 # "<ctrl+g>" = { action = "set_theme", args = ["dooit-gruvbox"] }
 ## Hide the workspace list (the todos take the full width); again to show it
 # "<ctrl+b>" = "toggle_workspaces"
-## A shell command. It can read $DOOIT_DESCRIPTION, $DOOIT_WORKSPACE, $DOOIT_ID,
-## $DOOIT_STATUS, $DOOIT_DUE, $DOOIT_URGENCY and $DOOIT_EFFORT
+## A shell command (`sh -c`; `cmd /C` on Windows), run in the background and
+## stopped after 10 seconds; a failure shows in the bar. It reads what's
+## highlighted from environment variables (always quote them):
+##   $DOOIT_WORKSPACE, $DOOIT_WORKSPACE_ID: the highlighted workspace
+##   $DOOIT_DESCRIPTION, $DOOIT_ID: the highlighted todo while the todo list
+##     has focus, otherwise the workspace
+##   $DOOIT_STATUS, $DOOIT_DUE, $DOOIT_URGENCY, $DOOIT_EFFORT: that todo's
+## On Windows, don't write %DOOIT_...% in the command: cmd pastes it into the
+## command text, so a description could run as code; read them from a script.
 # "o" = { run = 'notify-send "$DOOIT_DESCRIPTION"', help = "Notify" }
 
 # [todo.status]
@@ -199,6 +206,8 @@
 # type = "platform"
 # icon = true
 
+## The first line a shell command prints, run every `every` seconds (a whole
+## number, default 5) with the same variables as `run` keys
 # [[bar]]
 # type = "command"
 # run = "git -C ~ branch --show-current"

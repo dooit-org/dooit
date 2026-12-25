@@ -19,6 +19,10 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 toml = { version = "0.9", features = ["preserve_order"] }
 unicode-width = "0.2"
 
+# killing a command's whole process group (shell commands)
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 insta = "1"
 tempfile = "3"

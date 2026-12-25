@@ -277,10 +277,16 @@ fn switching_themes_recolours_the_bar() {
     assert_eq!(bar(&mut app, 80), bar(&mut fresh, 80));
 }
 
+/// Config 1's weather is a command widget (`echo -4°C`): Unix only, since
+/// `cmd` prints `°` in the console's code page
+#[cfg(unix)]
 #[test]
 fn extras_config_1_bar() {
     let mut app = started(&fixture("extras_config1.toml"));
     press(&mut app, &["j"]);
+    // the first tick starts the weather command
+    app.tick();
+    app.wait_for_commands(Duration::from_secs(5));
     insta::assert_snapshot!(style_dump(&bar(&mut app, 80)));
 }
 
