@@ -4,12 +4,12 @@ expression: "style_dump(&scene(&mut started(\"\")))"
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃  Work            ┃┃  o  Plan the trip @travel                             2026-12-25 (18:00) !2  ┃
-┃     Meetings     ┃┃     x  Book flights                                           -          !1  ┃
-┃     Reports      ┃┃     o  Pack @bags                                     2027-01-02         !1  ┃
-┃  Home            ┃┃  !  Fix [x] in the [b]report[/b]                      2026-12-20         !4  ┃
-┃  Empty           ┃┃  x  Send the @weekly notes                            2026-12-01 (09:00) !1  ┃
-┃                  ┃┃  o  Someday                                                   -          -   ┃
+┃  Work            ┃┃  o Plan the trip @travel                              2026-12-25 (18:00) !2  ┃
+┃     Meetings     ┃┃     x Book flights                                            -          !1  ┃
+┃     Reports      ┃┃     o Pack @bags                                      2027-01-02         !1  ┃
+┃  Home            ┃┃  ! Fix [x] in the [b]report[/b]                       2026-12-20         !4  ┃
+┃  Empty           ┃┃  x Send the @weekly notes                             2026-12-01 (09:00) !1  ┃
+┃                  ┃┃  o Someday                                                    -          -   ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
@@ -21,11 +21,11 @@ b #D8DEE9 on #434C5E
 c #8FBCBB on #2E3440
 d #2E3440 on #8FBCBB
 e #ECEFF4 on #2E3440
-f #E0E0E0 on #434C5E
+f #ECEFF4 on #434C5E
 g #ECEFF4 on #4F5F73 bold
 h #EBCB8B on #4F5F73 bold
 i #A3BE8C on #2E3440 bold
-j #ABAFB6 on #2E3440
+j #ECEFF4 on #2E3440 dim
 k #EBCB8B on #2E3440 bold
 l #BF616A on #2E3440 bold
 m #ECEFF4 on #3B4252

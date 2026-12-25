@@ -78,7 +78,7 @@ Theme color names follow the theme, so switching themes (even while dooit runs, 
 | `bold` / `b`, `italic` / `i`, `underline` / `u`, `strike` / `s`, `dim` / `d`, `reverse` / `r` | text styles; `not bold` turns one off |
 | `\[` | a literal `[` (in a `"..."` string, write `\\[`) |
 
-Something in brackets that doesn't look like a tag, like `[1/2]` or `[Note]`, is shown as written. Text you type into dooit (descriptions, a command's output) is never read as markup.
+Something in brackets that doesn't look like a tag, like `[1/2]` or `[Note]`, is shown as written. Text you type into dooit (descriptions, a command's output) is never read as markup. In templates and dashboard lines, <code v-pre>{{</code> and <code v-pre>}}</code> write literal braces.
 
 ## Themes
 

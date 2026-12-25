@@ -4,11 +4,11 @@ expression: style_dump(&buffer)
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃  Work (2)        ┃┃    󱠇 3 Plan the trip  travel  1/2                      󱫚 Dec 25 (18:00)   ┃
+┃  Work (2)        ┃┃    󱠇 3 Plan the trip  travel  1/2                       󱫚 Dec 25 (18:00)  ┃
 ┃     Meetings     ┃┃       󱠇 0 Book flights                                           -          ┃
-┃     Reports      ┃┃       󱠇 0 Pack  bags                                    󱫚 Jan 02 '27       ┃
-┃  Home            ┃┃    󱠇 0 Fix [x] in the [b]report[/b]                      󱫦 Dec 20           ┃
-┃  Empty           ┃┃    󱠇 1 Send the  weekly notes                           󱫐 Dec 01 (09:00)   ┃
+┃     Reports      ┃┃       󱠇 0 Pack  bags                                     󱫚 Jan 02 '27      ┃
+┃  Home            ┃┃    󱠇 0 Fix [x] in the [b]report[/b]                       󱫦 Dec 20          ┃
+┃  Empty           ┃┃    󱠇 1 Send the  weekly notes                            󱫐 Dec 01 (09:00)  ┃
 ┃                  ┃┃    󱠇 0 Someday                                                   -          ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
@@ -21,7 +21,7 @@ b #A6ADC8 on #45475A
 c #B4BEFE on #1E1E2E
 d #1E1E2E on #B4BEFE
 e #CDD6F4 on #1E1E2E
-f #E0E0E0 on #45475A
+f #CDD6F4 on #45475A
 g #B4BEFE on #45475A
 h #CDD6F4 on #485A7F bold
 i #F9E2AF on #485A7F
@@ -31,22 +31,22 @@ l #A6E3A1 on #485A7F bold
 m #F9E2AF on #485A7F bold
 n #A6E3A1 on #1E1E2E
 o #FAB387 on #1E1E2E
-p #9197B0 on #1E1E2E strike
-q #9197B0 on #1E1E2E
+p #CDD6F4 on #1E1E2E strike dim
+q #CDD6F4 on #1E1E2E dim
 r #F9E2AF on #1E1E2E
 s #F38BA8 on #1E1E2E
-t #8187B7 on #1E1E2E strike
+t #B4BEFE on #1E1E2E strike dim
 u #1E1E2E on #F5C2E7
 v #CDD6F4 on #313244
 w #1E1E2E on #89B4FA
 
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-aefffffgggggffffffeacehiihjjhhhhhhhhhhhhhhhhkkkkkkkkllllllhhhhhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhec
+aefffffgggggffffffeacehiihjjhhhhhhhhhhhhhhhhkkkkkkkkllllllhhhhhhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhec
 aeeeeeeeeeeeeeeeeeeaceeeeenneooeeppppppppppppeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeqeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceeeeerreooeeeeeeecccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeerreeeeeeeeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceesseooeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeesseeeeeeeeeeeeeeeeec
-aeeeeeeeeeeeeeeeeeeaceenneooeepppppppppttttttttppppppeeeeeeeeeeeeeeeeeeeeeeeeeeenneeeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceeeeerreooeeeeeeecccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeerreeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceesseooeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeesseeeeeeeeeeeeeeeec
+aeeeeeeeeeeeeeeeeeeaceenneooeepppppppppttttttttppppppeeeeeeeeeeeeeeeeeeeeeeeeeeeenneeeeeeeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceerreooeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeqeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec

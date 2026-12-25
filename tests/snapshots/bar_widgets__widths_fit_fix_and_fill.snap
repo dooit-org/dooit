@@ -2,7 +2,7 @@
 source: tests/bar_widgets.rs
 expression: "style_dump(&bar(&mut app, 24))"
 ---
- ab               te…   
+ ab               tes   
 
 a #ECEFF4 on #BF616A
 b #ECEFF4 on #3B4252

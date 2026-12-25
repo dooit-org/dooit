@@ -14,7 +14,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::notify::Notice;
 use crate::theme::Theme;
-use crate::ui::wrap::{Overflow, wrap};
+use crate::ui::wrap::hanging;
 
 /// The box's width when the messages are short
 const MIN_WIDTH: u16 = 40;
@@ -80,38 +80,6 @@ pub fn draw(frame: &mut Frame, area: Rect, theme: &Theme, notice: &Notice) {
 /// Each message as a bullet, wrapped to `width` with its lines hanging
 /// under the first
 fn message_lines(messages: &[String], width: usize) -> Vec<Line<'static>> {
-    let indent = BULLET.width();
-    let mut lines = Vec::new();
-    for message in messages {
-        let wrapped = wrap(
-            &Line::from(message.clone()),
-            width.saturating_sub(indent).max(1),
-            Overflow::Fold,
-        );
-        for (i, line) in wrapped.into_iter().enumerate() {
-            let lead = if i == 0 { BULLET } else { "  " };
-            let mut spans = vec![Span::raw(lead)];
-            spans.extend(line.spans);
-            lines.push(Line::from(spans));
-        }
-    }
-    lines
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn text(lines: &[Line]) -> Vec<String> {
-        lines.iter().map(|l| l.to_string()).collect()
-    }
-
-    #[test]
-    fn long_messages_hang_under_their_bullet() {
-        let lines = message_lines(&["short".into(), "a message that is too long".into()], 14);
-        assert_eq!(
-            text(&lines),
-            ["• short", "• a message ", "  that is too ", "  long"]
-        );
-    }
+    let message = |m: &String| hanging(BULLET.into(), &Line::from(m.as_str()), width);
+    messages.iter().flat_map(message).collect()
 }

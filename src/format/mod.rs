@@ -168,14 +168,6 @@ impl Formatter<'_> {
         }
     }
 
-    /// How wide a fixed column must be for one todo, like Python's
-    /// `_get_attr_width`
-    pub fn todo_cell_width(&self, todo: &Todo, column: TodoColumn) -> usize {
-        let shown = self.todo_cell(todo, column).width().max(1);
-        let edited = edit_value(todo, column, self.now).chars().count() + 1;
-        shown.max(edited)
-    }
-
     /// A workspace's description column
     pub fn workspace_description(&self, workspace: &Workspace) -> Line<'static> {
         if let Some(markup) = self
@@ -296,17 +288,11 @@ fn urgency(format: &UrgencyFormat, urgency: i64) -> Markup {
 }
 
 /// What an empty value shows: a dim `-`, centred by the caller
-///
-/// Rich's `dim`, which Textual turns into a colour (see `theme::DIM_FACTOR`);
-/// the panes do the same once the row is drawn, as the colour depends on it.
 pub fn placeholder() -> Line<'static> {
     Line::from(Span::styled("-", Style::new().add_modifier(Modifier::DIM)))
 }
 
 /// The text a column's editor starts with
-///
-/// Python also sizes columns by it: a column is at least one wider than this,
-/// leaving room for the editor's cursor.
 pub fn edit_value(todo: &Todo, column: TodoColumn, now: NaiveDateTime) -> String {
     match column {
         TodoColumn::Status => match todo.status(now) {
@@ -391,12 +377,6 @@ mod tests {
 
     fn todo_cell(_: &Theme, todo: &Todo, column: TodoColumn, _: NaiveDateTime) -> Line<'static> {
         cell_with(&Formats::default(), todo, column)
-    }
-
-    fn todo_cell_width(_: &Theme, todo: &Todo, column: TodoColumn, _: NaiveDateTime) -> usize {
-        let store = Store::open_in_memory().unwrap();
-        let (theme, formats) = (Theme::nord(), Formats::default());
-        formatter(&theme, &formats, &store).todo_cell_width(todo, column)
     }
 
     fn text(line: &Line) -> String {
@@ -493,26 +473,6 @@ mod tests {
         assert_eq!(recurrence_string(TimeDelta::minutes(90)), "1h");
         assert_eq!(recurrence_string(TimeDelta::minutes(10)), "10m");
         assert_eq!(recurrence_string(TimeDelta::seconds(5)), "?");
-    }
-
-    #[test]
-    fn columns_leave_room_for_the_editor_cursor() {
-        let theme = Theme::nord();
-        let mut t = todo();
-        let width = |t: &Todo, c| todo_cell_width(&theme, t, c, now());
-
-        // "o" edits as "o", plus one for the cursor
-        assert_eq!(width(&t, TodoColumn::Status), 2);
-        // empty: the placeholder and the cursor both take one
-        assert_eq!(width(&t, TodoColumn::Due), 1);
-        t.due = Some(at("2027-01-02 00:00:00"));
-        assert_eq!(width(&t, TodoColumn::Due), 11);
-        // "2027-01-02 (14:05)" is wider than "2027-01-02 14:05|"
-        t.due = Some(at("2027-01-02 14:05:00"));
-        assert_eq!(width(&t, TodoColumn::Due), 18);
-        assert_eq!(width(&t, TodoColumn::Urgency), 2);
-        t.urgency = 0;
-        assert_eq!(width(&t, TodoColumn::Urgency), 1);
     }
 
     fn spans(line: &Line) -> Vec<(String, Option<Color>, Modifier)> {

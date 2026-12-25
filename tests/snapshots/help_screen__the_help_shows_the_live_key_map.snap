@@ -3,23 +3,23 @@ source: tests/help_screen.rs
 expression: text(&buffer)
 ---
                                                                                 
-         ▊▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▎         
-         ▊                     Welcome to Dooit!                      ▎         
-         ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎         
+        ▕▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▏        
+        ▕                       Welcome to Dooit!                      ▏        
+        ▕▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▏        
                                                                                 
                                   Key Bindings                                  
                                                                                 
                                                                                 
-            j  ->  Move the cursor down in the focused list                     
-            ?  ->  Show the help screen                                         
+           j -> Move the cursor down in the focused list                        
+           ? -> Show the help screen                                            
                                                                                 
-             Looks                                                              
-            <ctrl+t>             ->     Cycle themes                            
-                                                                                
-                                                                                
+            Looks                                                               
+           <ctrl+t> -> Cycle themes                                             
                                                                                 
                                                                                 
-                         Thanks for using Dooit <3                              
+                                                                                
+                                                                                
+                            Thanks for using Dooit <3                           
                     You can find this project on  github ->                     
                                                                                 
-                         Use  escape  to go back
+                             Use  escape  to go back

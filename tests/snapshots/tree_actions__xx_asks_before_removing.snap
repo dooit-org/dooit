@@ -4,8 +4,8 @@ expression: text(&buffer)
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃  Alpha           ┃┃  o  Beta 0                                                             - !1  ┃
-┃  Beta            ┃┃  o  Beta 1                                                             - !1  ┃
+┃  Alpha           ┃┃  o Beta 0                                                              - !1  ┃
+┃  Beta            ┃┃  o Beta 1                                                              - !1  ┃
 ┃  Gamma           ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃

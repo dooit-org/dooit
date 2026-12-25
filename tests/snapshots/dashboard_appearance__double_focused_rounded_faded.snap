@@ -1,20 +1,19 @@
 ---
 source: tests/dashboard_appearance.rs
-assertion_line: 212
 expression: "style_dump(&render(&mut app, 60, 8))"
 ---
 ╔═ Works… ═╗╭─ Todos ──────────────────────────────────────╮
 ║          ║│                                              │
-║  Work    ║│  o  Write the report  2026-12-25 (18:00) !1  │
-║  Home    ║│  !  Call Bob          2026-12-25 (08:00) !1  │
-║          ║│  x  Done already      2026-12-25 (09:00) !1  │
+║  Work    ║│  o Write the report   2026-12-25 (18:00) !1  │
+║  Home    ║│  ! Call Bob           2026-12-25 (08:00) !1  │
+║          ║│  x Done already       2026-12-25 (09:00) !1  │
 ║          ║│                                              │
 ╚══════════╝╰──────────────────────────────────────── -/4 ─╯
  NORMAL                                   10:30:00   tester 
 
 a #8FBCBB on #2E3440
 b #2E3440 on #8FBCBB
-c #313744 on #2E3440
+c #363D4C on #2E3440
 d #727883 on #363D4C
 e #ECEFF4 on #2E3440
 f #7A7E88 on #2E3440

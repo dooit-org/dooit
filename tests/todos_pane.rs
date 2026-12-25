@@ -4,7 +4,7 @@ use chrono::NaiveDateTime;
 use common::{app, press, render, text};
 use dooit::app::Focus;
 use dooit::store::{Id, Store, Todo, TodoParent};
-use dooit::theme::{DIM_FACTOR, TEXTUAL_FOREGROUND, Theme, blend};
+use dooit::theme::{Theme, blend};
 use ratatui::buffer::Buffer;
 use ratatui::style::Modifier;
 
@@ -87,14 +87,14 @@ fn nested_todos_with_every_status_and_empty_values() {
     assert_eq!(buffer[(20, 0)].fg, theme.primary);
 
     // status letters
-    let (x, y) = find(&buffer, "o  Pending");
+    let (x, y) = find(&buffer, "o Pending");
     assert_eq!(buffer[(x, y)].fg, theme.yellow);
     assert!(buffer[(x, y)].modifier.contains(Modifier::BOLD));
-    let (x, y) = find(&buffer, "x  Child");
+    let (x, y) = find(&buffer, "x Child");
     assert_eq!(buffer[(x, y)].fg, theme.green);
-    let (x, y) = find(&buffer, "!  Grandchild");
+    let (x, y) = find(&buffer, "! Grandchild");
     assert_eq!(buffer[(x, y)].fg, theme.red);
-    let (x, y) = find(&buffer, "x  Done");
+    let (x, y) = find(&buffer, "x Done");
     assert_eq!(buffer[(x, y)].fg, theme.green);
 
     // urgency colours
@@ -120,13 +120,8 @@ fn nested_todos_with_every_status_and_empty_values() {
     assert_eq!(dashes.len(), 2, "due and urgency");
     for x in dashes {
         let cell = &buffer[(x, y)];
-        assert_eq!(
-            cell.fg,
-            blend(theme.foreground3, theme.background1, DIM_FACTOR)
-        );
         assert_eq!(cell.bg, highlight);
-        assert!(cell.modifier.contains(Modifier::BOLD));
-        assert!(!cell.modifier.contains(Modifier::DIM));
+        assert!(cell.modifier.contains(Modifier::BOLD | Modifier::DIM));
     }
 }
 
@@ -143,13 +138,13 @@ fn unfocused_todos_pane() {
     assert_eq!(buffer[(x, y)].fg, theme.foreground1);
     assert_eq!(buffer[(20, 0)].fg, theme.background3);
 
-    // the highlighted todo stays marked, in Textual's foreground, not bold
+    // the highlighted todo stays marked, not bold
     let (x, y) = find(&buffer, "Pending with time");
     assert_eq!(buffer[(x, y)].bg, theme.background3);
-    assert_eq!(buffer[(x, y)].fg, TEXTUAL_FOREGROUND);
+    assert_eq!(buffer[(x, y)].fg, theme.foreground3);
     assert!(!buffer[(x, y)].modifier.contains(Modifier::BOLD));
     // coloured columns keep their colour
-    assert_eq!(buffer[(x - 3, y)].fg, theme.yellow);
+    assert_eq!(buffer[(x - 2, y)].fg, theme.yellow);
 }
 
 #[test]
@@ -175,14 +170,14 @@ fn fixed_columns_are_as_wide_as_their_widest_value() {
     let buffer = render(&mut app, 60, 8);
     let screen = text(&buffer);
     let rows: Vec<&str> = screen.lines().skip(2).take(2).collect();
-    // status 2 wide (room for the editor cursor), due 11, urgency 2
+    // status 1 wide, due 10, urgency 2
     assert_eq!(
         rows[0],
-        "┃  Work    ┃┃  o  a                        2030-01-02  !1  ┃"
+        "┃  Work    ┃┃  o a                          2030-01-02 !1  ┃"
     );
     assert_eq!(
         rows[1],
-        "┃          ┃┃  o  b                             -      !1  ┃"
+        "┃          ┃┃  o b                              -      !1  ┃"
     );
 }
 
@@ -204,7 +199,7 @@ fn the_dashboard_shows_until_a_workspace_is_highlighted() {
     assert_eq!(buffer[(20, 0)].fg, theme.background3);
     assert_eq!(buffer[(21, 0)].symbol(), "━", "no title");
     let (x, y) = find(&buffer, "Welcome to Dooit!");
-    assert_eq!(buffer[(x, y)].fg, TEXTUAL_FOREGROUND);
+    assert_eq!(buffer[(x, y)].fg, theme.foreground3);
     assert_eq!(buffer[(x, y)].bg, theme.background1);
 }
 

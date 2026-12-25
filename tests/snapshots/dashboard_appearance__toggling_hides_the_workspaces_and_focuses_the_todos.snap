@@ -4,10 +4,10 @@ expression: "style_dump(&render(&mut app, 60, 9))"
 ---
 ┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                                                          ┃
-┃  o  Write the report              2026-12-25 (18:00) !1  ┃
-┃  !  Call Bob                      2026-12-25 (08:00) !1  ┃
-┃  x  Done already                  2026-12-25 (09:00) !1  ┃
-┃  o  Someday                               -          !1  ┃
+┃  o Write the report               2026-12-25 (18:00) !1  ┃
+┃  ! Call Bob                       2026-12-25 (08:00) !1  ┃
+┃  x Done already                   2026-12-25 (09:00) !1  ┃
+┃  o Someday                                -          !1  ┃
 ┃                                                          ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  NORMAL                                   10:30:00   tester 
@@ -20,7 +20,7 @@ e #A3BE8C on #2E3440 bold
 f #ECEFF4 on #4F5F73 bold
 g #BF616A on #4F5F73 bold
 h #A3BE8C on #4F5F73 bold
-i #ABAFB6 on #2E3440
+i #ECEFF4 on #2E3440 dim
 j #ECEFF4 on #3B4252
 k #2E3440 on #81A1C1
 

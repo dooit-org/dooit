@@ -107,7 +107,6 @@ fn search_dims_rows_that_dont_match_and_expands_everything() {
     let buffer = render(&mut app, 100, 10);
     insta::assert_snapshot!(text(&buffer));
 
-    // colours as in Python, cell by cell
     let theme = Theme::nord();
     let dimmed = blend(theme.foreground1, theme.background1, 0.5);
     assert_eq!(dimmed, Color::Rgb(0x83, 0x89, 0x94));
@@ -117,8 +116,8 @@ fn search_dims_rows_that_dont_match_and_expands_everything() {
     // its own colours stay: the status icon and the urgency
     assert_eq!(fg_of(&buffer, row, 20, "o"), theme.yellow);
     assert_eq!(fg_of(&buffer, row, 20, "!"), theme.green);
-    // the placeholder fades from the dimmed colour
-    assert_eq!(fg_of(&buffer, row, 30, "-"), Color::Rgb(0x66, 0x6c, 0x77));
+    // the placeholder is dim on top of that
+    assert_eq!(fg_of(&buffer, row, 30, "-"), dimmed);
     // a matching row keeps the normal colours
     assert_eq!(fg_of(&buffer, 4, 20, "C"), theme.foreground3);
 
@@ -298,7 +297,7 @@ fn a_notification_dismisses_the_search_bar() {
 }
 
 #[test]
-fn the_sort_bar_looks_like_pythons() {
+fn the_sort_bar_highlights_the_selected_key() {
     let (store, _) = sample();
     let mut app = app(store);
     press(&mut app, &["j", "tab", "j", "ctrl+s", "right", "right"]);

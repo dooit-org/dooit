@@ -3,49 +3,47 @@ source: tests/help_screen.rs
 expression: text(&buffer)
 ---
                                                                                                     
-           ▊▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▎           
-           ▊                             Welcome to Dooit!                              ▎           
-           ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎           
+          ▕▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▏          
+          ▕                               Welcome to Dooit!                              ▏          
+          ▕▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▏          
                                                                                                     
                                             Key Bindings                                            
                                                                                                     
                                                                                                     
-              <tab>    -> Switch focus between the workspace and the todo list                      
-              j        -> Move the cursor down in the focused list                                  
-              k        -> Move the cursor up in the focused list                                    
-              i        -> Start editing the description of the focused item                         
-              d        -> Start editing the due date of the todo                                    
-              r        -> Start editing the recurrence of the todo                                  
-              e        -> Start editing the effort of the todo                                      
-              a        -> Add a sibling to highlighted item                                         
-              z        -> Toggle the expansion of the highlighted item                              
-              Z        -> Toggle the expansion of the parent of the highlighted item                
-              gg       -> Move the cursor to the top of the list                                    
-              G        -> Move the cursor to the bottom of the list                                 
-              A        -> Add a child to the highlighted item                                       
-              J        -> Shift the highlighted item down                                           
-              K        -> Shift the highlighted item up                                             
-              xx       -> Remove the highlighted item                                               
-              y        -> Copy the description of the focused item to the clipboard                 
-              Y        -> Copy the current highlighted node to clipboard                            
-              p        -> Paste the copied node in the list (puts below the                         
-                          highlighted)                                                              
-              P        -> Paste the copied node in the list (puts above the                         
-                          highlighted)                                                              
-              c        -> Toggle the completion of the todo                                         
-              =        -> Increase the urgency of the todo                                          
-              +        -> Increase the urgency of the todo                                          
-              -        -> Decrease the urgency of the todo                                          
-              _        -> Decrease the urgency of the todo                                          
-              /        -> Start a search within the list                                            
-              <ctrl+s> -> Start sorting the siblings of the highlighted item                        
-              <ctrl+q> -> Quit dooit                                                                
-              ?        -> Show the help screen                                                      
+             <tab>    -> Switch focus between the workspace and the todo list                       
+             j        -> Move the cursor down in the focused list                                   
+             k        -> Move the cursor up in the focused list                                     
+             i        -> Start editing the description of the focused item                          
+             d        -> Start editing the due date of the todo                                     
+             r        -> Start editing the recurrence of the todo                                   
+             e        -> Start editing the effort of the todo                                       
+             a        -> Add a sibling to highlighted item                                          
+             z        -> Toggle the expansion of the highlighted item                               
+             Z        -> Toggle the expansion of the parent of the highlighted item                 
+             gg       -> Move the cursor to the top of the list                                     
+             G        -> Move the cursor to the bottom of the list                                  
+             A        -> Add a child to the highlighted item                                        
+             J        -> Shift the highlighted item down                                            
+             K        -> Shift the highlighted item up                                              
+             xx       -> Remove the highlighted item                                                
+             y        -> Copy the description of the focused item to the clipboard                  
+             Y        -> Copy the current highlighted node to clipboard                             
+             p        -> Paste the copied node in the list (puts below the highlighted)             
+             P        -> Paste the copied node in the list (puts above the highlighted)             
+             c        -> Toggle the completion of the todo                                          
+             =        -> Increase the urgency of the todo                                           
+             +        -> Increase the urgency of the todo                                           
+             -        -> Decrease the urgency of the todo                                           
+             _        -> Decrease the urgency of the todo                                           
+             /        -> Start a search within the list                                             
+             <ctrl+s> -> Start sorting the siblings of the highlighted item                         
+             <ctrl+q> -> Quit dooit                                                                 
+             ?        -> Show the help screen                                                       
                                                                                                     
                                                                                                     
                                                                                                     
                                                                                                     
-                                   Thanks for using Dooit <3                                        
+                                      Thanks for using Dooit <3                                     
                               You can find this project on  github ->                               
                                                                                                     
-                                   Use  escape  to go back
+                                       Use  escape  to go back

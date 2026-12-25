@@ -4,10 +4,10 @@ expression: "text(&render(&mut app, 40, 12))"
 ---
 ┏━ W… ━┓┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃      ┃┃                              ┃
-┃  W…  ┃┃                              ┃
-┃  H…  ┃┃      Welcome to Dooit!       ┃
-┃      ┃┃                              ┃
-┃      ┃┃If you're stuck, press '?' for┃
+┃  Wo  ┃┃                              ┃
+┃  rk  ┃┃      Welcome to Dooit!       ┃
+┃  Ho  ┃┃                              ┃
+┃  me  ┃┃If you're stuck, press '?' for┃
 ┃      ┃┃help.                         ┃
 ┃      ┃┃                              ┃
 ┃      ┃┃                              ┃

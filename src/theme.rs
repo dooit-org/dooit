@@ -1,51 +1,51 @@
 //! Theme colours and the built-in themes
 //!
 //! Everything on screen takes its colour from `App::theme`, so switching the
-//! theme recolours everything. The only exceptions are Textual's own
-//! constants below (`TEXTUAL_FOREGROUND`, `DIM_FACTOR`), which the Python
-//! version shows the same whatever the dooit theme.
+//! theme recolours everything.
 
 use ratatui::style::Color;
 
-/// Every colour name a theme defines, in the order users see them
-pub const COLOR_NAMES: [&str; 16] = [
-    "background1",
-    "background2",
-    "background3",
-    "foreground1",
-    "foreground2",
-    "foreground3",
-    "red",
-    "orange",
-    "yellow",
-    "green",
-    "blue",
-    "purple",
-    "magenta",
-    "cyan",
-    "primary",
-    "secondary",
-];
+/// The theme struct, `COLOR_NAMES` and colour lookup by name, from one list
+macro_rules! colors {
+    ($($name:ident),*) => {
+        /// Every colour name a theme defines, in the order users see them
+        pub const COLOR_NAMES: [&str; 16] = [$(stringify!($name)),*];
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct Theme {
-    pub name: String,
-    pub background1: Color,
-    pub background2: Color,
-    pub background3: Color,
-    pub foreground1: Color,
-    pub foreground2: Color,
-    pub foreground3: Color,
-    pub red: Color,
-    pub orange: Color,
-    pub yellow: Color,
-    pub green: Color,
-    pub blue: Color,
-    pub purple: Color,
-    pub magenta: Color,
-    pub cyan: Color,
-    pub primary: Color,
-    pub secondary: Color,
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct Theme {
+            pub name: String,
+            $(pub $name: Color,)*
+        }
+
+        impl Theme {
+            /// A theme with every colour unset
+            fn blank(name: &str) -> Self {
+                Theme { name: name.into(), $($name: Color::Reset,)* }
+            }
+
+            /// Looks a colour up by its name (`"primary"`, `"red"`, ...)
+            pub fn get(&self, name: &str) -> Option<Color> {
+                match name {
+                    $(stringify!($name) => Some(self.$name),)*
+                    _ => None,
+                }
+            }
+
+            /// Sets a colour by name; returns false for an unknown name
+            pub fn set(&mut self, name: &str, color: Color) -> bool {
+                match name {
+                    $(stringify!($name) => self.$name = color,)*
+                    _ => return false,
+                }
+                true
+            }
+        }
+    };
+}
+
+colors! {
+    background1, background2, background3, foreground1, foreground2, foreground3,
+    red, orange, yellow, green, blue, purple, magenta, cyan, primary, secondary
 }
 
 impl Default for Theme {
@@ -152,27 +152,7 @@ impl Theme {
     /// A built-in theme by name
     pub fn builtin(name: &str) -> Option<Self> {
         let builtin = BUILTINS.iter().find(|b| b.name == name)?;
-        // every slot is set from the table below
-        let black = Color::Rgb(0, 0, 0);
-        let mut theme = Theme {
-            name: builtin.name.into(),
-            background1: black,
-            background2: black,
-            background3: black,
-            foreground1: black,
-            foreground2: black,
-            foreground3: black,
-            red: black,
-            orange: black,
-            yellow: black,
-            green: black,
-            blue: black,
-            purple: black,
-            magenta: black,
-            cyan: black,
-            primary: black,
-            secondary: black,
-        };
+        let mut theme = Theme::blank(builtin.name);
         for (name, value) in COLOR_NAMES.iter().zip(builtin.colors) {
             theme.set(name, hex(value));
         }
@@ -197,54 +177,6 @@ impl Theme {
     pub fn resolve(&self, value: &str) -> Option<Color> {
         self.get(value).or_else(|| parse_hex(value))
     }
-
-    /// Looks a colour up by its name (`"primary"`, `"red"`, ...)
-    pub fn get(&self, name: &str) -> Option<Color> {
-        Some(match name {
-            "background1" => self.background1,
-            "background2" => self.background2,
-            "background3" => self.background3,
-            "foreground1" => self.foreground1,
-            "foreground2" => self.foreground2,
-            "foreground3" => self.foreground3,
-            "red" => self.red,
-            "orange" => self.orange,
-            "yellow" => self.yellow,
-            "green" => self.green,
-            "blue" => self.blue,
-            "purple" => self.purple,
-            "magenta" => self.magenta,
-            "cyan" => self.cyan,
-            "primary" => self.primary,
-            "secondary" => self.secondary,
-            _ => return None,
-        })
-    }
-
-    /// Sets a colour by name; returns false for an unknown name
-    pub fn set(&mut self, name: &str, color: Color) -> bool {
-        let slot = match name {
-            "background1" => &mut self.background1,
-            "background2" => &mut self.background2,
-            "background3" => &mut self.background3,
-            "foreground1" => &mut self.foreground1,
-            "foreground2" => &mut self.foreground2,
-            "foreground3" => &mut self.foreground3,
-            "red" => &mut self.red,
-            "orange" => &mut self.orange,
-            "yellow" => &mut self.yellow,
-            "green" => &mut self.green,
-            "blue" => &mut self.blue,
-            "purple" => &mut self.purple,
-            "magenta" => &mut self.magenta,
-            "cyan" => &mut self.cyan,
-            "primary" => &mut self.primary,
-            "secondary" => &mut self.secondary,
-            _ => return false,
-        };
-        *slot = color;
-        true
-    }
 }
 
 /// Parses `#RRGGBB` or `#RGB`
@@ -263,27 +195,13 @@ fn hex(value: &str) -> Color {
     parse_hex(value).expect("built-in colours are valid")
 }
 
-/// How far Textual blends dim text towards the background (its `DIM_FACTOR`)
-///
-/// Textual draws Rich's `dim` style as the text colour at 66% over
-/// `background1` rather than sending the terminal's dim attribute.
-pub const DIM_FACTOR: f32 = 0.66;
-
-/// Textual's own default foreground, `#e0e0e0`
-///
-/// The Python version shows this, whatever the dooit theme, where its CSS sets
-/// no colour of its own: the dashboard text and an unfocused pane's highlighted
-/// row.
-pub const TEXTUAL_FOREGROUND: Color = Color::Rgb(0xE0, 0xE0, 0xE0);
-
 /// Mixes `color` over `background`; `alpha` 1.0 is all `color`
 ///
-/// Textual shows "colour at N%" this way, and dooit uses it for dim text and
-/// for the faded unfocused pane.
+/// Textual shows "colour at N%" this way, and dooit uses it for the
+/// highlight, filtered-out rows and the faded unfocused pane.
 pub fn blend(color: Color, background: Color, alpha: f32) -> Color {
     match (color, background) {
         (Color::Rgb(r1, g1, b1), Color::Rgb(r2, g2, b2)) => {
-            // Truncated like Textual's `Color.blend`, so colours match exactly
             let mix = |a: u8, b: u8| (b as f64 + (a as f64 - b as f64) * alpha as f64) as u8;
             Color::Rgb(mix(r1, r2), mix(g1, g2), mix(b1, b2))
         }
@@ -310,16 +228,6 @@ mod tests {
         assert_eq!(blend(white, black, 0.5), Color::Rgb(127, 127, 127));
         assert_eq!(blend(white, black, 1.0), white);
         assert_eq!(blend(black, white, 0.5), Color::Rgb(127, 127, 127));
-        // nord's focused highlight, as Textual draws it
-        let theme = Theme::nord();
-        assert_eq!(
-            blend(theme.secondary, theme.background1, 0.4),
-            Color::Rgb(0x4F, 0x5F, 0x73)
-        );
-        assert_eq!(
-            blend(theme.foreground3, theme.background1, DIM_FACTOR),
-            Color::Rgb(0xAB, 0xAF, 0xB6)
-        );
     }
 
     #[test]

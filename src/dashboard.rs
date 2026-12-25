@@ -11,7 +11,7 @@
 //! Python version.
 
 use chrono::NaiveDateTime;
-
+use ratatui::layout::Alignment;
 use serde::Deserialize;
 use strum::VariantNames;
 
@@ -42,16 +42,12 @@ pub enum Align {
     Right,
 }
 
-impl Align {
-    /// The column a block `width` wide starts at in a pane `room` wide;
-    /// negative when the block is wider and gets cut on the left
-    pub fn offset(self, room: usize, width: usize) -> i32 {
-        let spare = room as i32 - width as i32;
-        match self {
-            Align::Left => 0,
-            // the odd spare column goes on the right, as Textual centres
-            Align::Center => spare.div_euclid(2),
-            Align::Right => spare,
+impl From<Align> for Alignment {
+    fn from(align: Align) -> Self {
+        match align {
+            Align::Left => Alignment::Left,
+            Align::Center => Alignment::Center,
+            Align::Right => Alignment::Right,
         }
     }
 }
@@ -79,7 +75,7 @@ impl Dashboard {
             for message in Markup::problems(text) {
                 problems.add(&path, message);
             }
-            for name in crate::markup::escaped_placeholders(text) {
+            for name in crate::markup::placeholders(text) {
                 if !PLACEHOLDERS.contains(&name) {
                     let written = written.iter().map(String::as_str);
                     let message = unknown_message("placeholder", &format!("{{{name}}}"), written);
@@ -130,7 +126,7 @@ impl Dashboard {
         };
         self.lines
             .iter()
-            .map(|line| Entry::new(&Markup::parse(line).fill_escaped(value)))
+            .map(|line| Entry::new(&Markup::parse(line).fill(value)))
             .collect()
     }
 }
@@ -275,17 +271,5 @@ mod tests {
         assert!(entries[1].keep_shape);
         let lines: Vec<String> = entries[1].lines.iter().map(Markup::text).collect();
         assert_eq!(lines, [" /\\", "/__\\", ""]);
-    }
-
-    #[test]
-    fn blocks_are_placed_by_align() {
-        assert_eq!(Align::Left.offset(10, 4), 0);
-        assert_eq!(Align::Center.offset(10, 4), 3);
-        assert_eq!(Align::Center.offset(10, 5), 2);
-        assert_eq!(Align::Right.offset(10, 4), 6);
-        // wider than the pane: cut on the left by as much as the alignment says
-        assert_eq!(Align::Left.offset(10, 15), 0);
-        assert_eq!(Align::Center.offset(10, 15), -3);
-        assert_eq!(Align::Right.offset(10, 15), -5);
     }
 }

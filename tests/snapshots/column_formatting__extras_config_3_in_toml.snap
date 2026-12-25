@@ -4,11 +4,11 @@ expression: style_dump(&buffer)
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃  Work (2)        ┃┃  󱓼  Plan the trip 󰌪 travel  1/2                          󱢗 Dec 25 (18:00)   ┃
+┃  Work (2)        ┃┃  󱓼  Plan the trip 󰌪 travel  1/2                           󱢗 Dec 25 (18:00)  ┃
 ┃     Meetings     ┃┃     󱓻  Book flights                                               -          ┃
-┃     Reports      ┃┃     󱓼  Pack 󰌪 bags                                        󱢗 Jan 02 '27       ┃
-┃  Home            ┃┃  󱓼  Fix [x] in the [b]report[/b]                          󱐚 Dec 20           ┃
-┃  Empty           ┃┃  󱓻  Send the 󰌪 weekly notes                               󰐅 Dec 01 (09:00)   ┃
+┃     Reports      ┃┃     󱓼  Pack 󰌪 bags                                         󱢗 Jan 02 '27      ┃
+┃  Home            ┃┃  󱓼  Fix [x] in the [b]report[/b]                           󱐚 Dec 20          ┃
+┃  Empty           ┃┃  󱓻  Send the 󰌪 weekly notes                                󰐅 Dec 01 (09:00)  ┃
 ┃                  ┃┃  󱓼  Someday                                                       -          ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
@@ -16,25 +16,25 @@ expression: style_dump(&buffer)
 ┗━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  󰌪 NOR                                                                      󱎫 No Timers  󰥔 10:30 
 
-a #30393F on #2B3339
+a #343D43 on #2B3339
 b #8F8B7C on #343D43
 c #83C092 on #2B3339
 d #2B3339 on #83C092
 e #A9A89F on #2B3339
 f #FDF6E3 on #2B3339
-g #979A9D on #30393F
-h #5F876E on #30393F
+g #A9A89F on #343D43
+h #5F876E on #343D43
 i #FDF6E3 on #5C6B55 bold
 j #DBBC7F on #5C6B55
 k #83C092 on #5C6B55 bold
 l #A7C080 on #5C6B55 bold
 m #DBBC7F on #5C6B55 bold
 n #A7C080 on #2B3339
-o #B5B3A9 on #2B3339 strike
-p #B5B3A9 on #2B3339
+o #FDF6E3 on #2B3339 strike dim
+p #FDF6E3 on #2B3339 dim
 q #DBBC7F on #2B3339
 r #E67E80 on #2B3339
-s #659073 on #2B3339 strike
+s #83C092 on #2B3339 strike dim
 t #2B3339 on #83C092 bold
 u #83C092 on #323D43
 v #FDF6E3 on #323D43
@@ -43,11 +43,11 @@ x #2B3339 on #DBBC7F
 
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
-aeggggghhhhhggggggeacfijjiiiiiiiiiiiiiiikkkkkkkklllllliiiiiiiiiiiiiiiiiiiiiiiiiimmiiiiiiiiiiiiiiiifc
+aeggggghhhhhggggggeacfijjiiiiiiiiiiiiiiikkkkkkkklllllliiiiiiiiiiiiiiiiiiiiiiiiiiimmiiiiiiiiiiiiiiifc
 aeeeeeeeeeeeeeeeeeeacfffffnnfoooooooooooofffffffffffffffffffffffffffffffffffffffffffffffpffffffffffc
-aeeeeeeeeeeeeeeeeeeacfffffqqffffffccccccffffffffffffffffffffffffffffffffffffffffqqfffffffffffffffffc
-aeeeeeeeeeeeeeeeeeeacffrrfffffffffffffffffffffffffffffffffffffffffffffffffffffffrrfffffffffffffffffc
-aeeeeeeeeeeeeeeeeeeacffnnfooooooooossssssssoooooofffffffffffffffffffffffffffffffnnfffffffffffffffffc
+aeeeeeeeeeeeeeeeeeeacfffffqqffffffccccccfffffffffffffffffffffffffffffffffffffffffqqffffffffffffffffc
+aeeeeeeeeeeeeeeeeeeacffrrffffffffffffffffffffffffffffffffffffffffffffffffffffffffrrffffffffffffffffc
+aeeeeeeeeeeeeeeeeeeacffnnfooooooooossssssssooooooffffffffffffffffffffffffffffffffnnffffffffffffffffc
 aeeeeeeeeeeeeeeeeeeacffqqfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffpffffffffffc
 aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
 aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc

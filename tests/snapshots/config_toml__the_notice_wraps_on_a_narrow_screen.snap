@@ -1,11 +1,10 @@
 ---
 source: tests/config_toml.rs
-assertion_line: 61
 expression: text(&buffer)
 ---
 ┏━ Wor… ━┓┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃        ┃┃                                      ┃
-┃  Alp…  ┃┃                                      ┃
+┃  Alph  ┃┃                                      ┃
 ┃ ┏━ Problems in config.toml ━━━━━━━━━━━━━━━━━━┓ ┃
 ┃ ┃                                            ┃ ┃
 ┃ ┃ • theme (line 1): unknown value            ┃ ┃

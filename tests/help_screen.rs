@@ -3,7 +3,7 @@ mod common;
 use common::{app, press, render, text};
 use dooit::keys::{Binding, KeyMap};
 use dooit::store::Store;
-use dooit::theme::{TEXTUAL_FOREGROUND, Theme, blend};
+use dooit::theme::{Theme, blend};
 use ratatui::buffer::Buffer;
 use ratatui::style::Modifier;
 
@@ -39,35 +39,25 @@ fn the_help_screen_lists_every_key() {
 }
 
 #[test]
-fn help_colours_match_python() {
-    // compared cell by cell with Python dooit at 100x50
+fn help_colours() {
     let theme = Theme::default();
     let mut app = app(one_workspace());
     press(&mut app, &["?"]);
     let buffer = render(&mut app, 100, 50);
 
-    // the header's tall border
-    let (x, y) = find(&buffer, "▊▔▔");
-    assert_eq!((x, y), (11, 1));
-    assert_eq!(buffer[(x, y)].fg, theme.background1);
-    assert_eq!(buffer[(x, y)].bg, theme.background3);
-    assert_eq!(buffer[(x + 1, y)].fg, theme.background3);
+    // the header's border
     let (x, y) = find(&buffer, "Welcome to Dooit!");
-    assert_eq!(x, 41);
-    assert_eq!(buffer[(x, y)].fg, TEXTUAL_FOREGROUND);
+    assert_eq!(buffer[(x, y)].fg, theme.foreground3);
     assert_eq!(buffer[(x, y)].bg, theme.background1);
+    assert_eq!(buffer[(x, y - 1)].fg, theme.background3);
 
     // the key table and its title
     let (x, y) = find(&buffer, " Key Bindings ");
-    assert_eq!((x, y), (43, 5));
     assert_eq!(buffer[(x, y)].bg, theme.primary);
     assert_eq!(buffer[(x + 1, y)].fg, theme.background1);
-    assert_eq!(buffer[(11, y)].bg, theme.background2);
-    assert_eq!(buffer[(88, y)].bg, theme.background2);
-    assert_eq!(buffer[(89, y)].bg, theme.background1);
+    assert_eq!(buffer[(x - 1, y)].bg, theme.background2);
 
     let (x, y) = find(&buffer, "<tab>    -> Switch");
-    assert_eq!((x, y), (14, 8));
     assert_eq!(buffer[(x, y)].fg, theme.primary);
     assert_eq!(buffer[(x, y)].bg, theme.background2);
     let arrow = &buffer[(x + 9, y)];
@@ -97,9 +87,9 @@ fn a_short_terminal_scrolls_the_help_and_shows_how_far() {
     let buffer = render(&mut app, 100, 20);
     insta::assert_snapshot!(text(&buffer));
 
-    // 3 of 28 lines down; the page keeps its full width
+    // 3 of 26 lines down; the page keeps its full width
     let last = text(&buffer).lines().last().unwrap().to_string();
-    assert!(last.ends_with(" 10%   "), "{last:?}");
+    assert!(last.ends_with(" 11%   "), "{last:?}");
     assert_eq!(find(&buffer, "Key Bindings").0, 44);
 }
 
@@ -108,7 +98,7 @@ fn scrolling_stops_at_the_ends() {
     let mut app = app(one_workspace());
     press_drawn(&mut app, &["?"], 100, 20);
     let max = app.help.unwrap().max_scroll;
-    assert_eq!(max, 28);
+    assert_eq!(max, 26);
     press_drawn(&mut app, &["k"], 100, 20);
     assert_eq!(app.help.unwrap().scroll, 0);
     for _ in 0..40 {
@@ -120,17 +110,18 @@ fn scrolling_stops_at_the_ends() {
 }
 
 #[test]
-fn a_narrow_help_wraps_and_cuts_like_python() {
-    // matches Python dooit at 30 columns
+fn a_narrow_help_wraps_descriptions_under_themselves() {
     let mut app = app(one_workspace());
     press(&mut app, &["?"]);
-    let buffer = render(&mut app, 30, 200);
-    let lines: Vec<String> = text(&buffer).lines().map(|l| l.trim_end().into()).collect();
-    assert_eq!(lines[2], "    ▊ Welcome to Dooit!  ▎");
-    assert!(
-        lines.iter().any(|l| l == "       <ctrl… -> Start"),
-        "{lines:#?}"
-    );
+    let buffer = render(&mut app, 40, 200);
+    let lines: Vec<String> = text(&buffer).lines().map(|l| l.trim().into()).collect();
+    let at = lines
+        .iter()
+        .position(|l| l == "<tab>    -> Switch focus")
+        .unwrap();
+    assert_eq!(lines[at + 1], "between the");
+    let (x, y) = find(&buffer, "between the");
+    assert_eq!((x, y), (find(&buffer, "Switch focus").0, at as u16 + 1));
 }
 
 #[test]

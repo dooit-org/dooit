@@ -126,8 +126,7 @@ fn placeholders_refresh_every_time_the_dashboard_shows() {
 }
 
 #[test]
-fn lines_wrap_and_centre_like_python_in_a_narrow_pane() {
-    // checked cell by cell against the Python version at these widths
+fn lines_wrap_and_centre_in_a_narrow_pane() {
     let mut app = started("");
     insta::assert_snapshot!(text(&render(&mut app, 40, 12)));
     insta::assert_snapshot!("dashboard_25_columns", text(&render(&mut app, 25, 12)));
@@ -193,7 +192,6 @@ fn dashboard_mistakes_are_reported_and_the_lines_kept() {
 
 #[test]
 fn the_unfocused_pane_fades() {
-    // checked cell by cell against the Python version (opacity 50 and 60)
     let mut app = started("[appearance]\nunfocused_opacity = 50\n");
     press(&mut app, &["j"]);
     insta::assert_snapshot!("faded_todos", style_dump(&render(&mut app, 60, 10)));

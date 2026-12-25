@@ -178,34 +178,11 @@ impl Markup {
         Line::from(self.spans(theme))
     }
 
-    /// Fills the `{name}` placeholders: each piece's text is split around
-    /// them, and `value(name)` (drawn over the piece's style) replaces each
-    /// one it knows. Unknown names stay as written.
+    /// Fills the `{name}` placeholders (`{}` is the empty name):
+    /// `value(name)`, drawn over the piece's style, replaces each one it
+    /// knows; unknown names stay as written. `{{` and `}}` write literal
+    /// braces (the dashboard's ASCII art may need them).
     pub fn fill(&self, value: impl Fn(&str) -> Option<Markup>) -> Markup {
-        let mut result = Markup::default();
-        for piece in &self.pieces {
-            let mut rest = piece.text.as_str();
-            while let Some((before, name, after)) = next_placeholder(rest) {
-                match value(name) {
-                    Some(filled) => {
-                        result.push(before, piece.style.clone());
-                        result.append(filled.over(&piece.style));
-                    }
-                    None => {
-                        let written = &rest[..rest.len() - after.len()];
-                        result.push(written, piece.style.clone());
-                    }
-                }
-                rest = after;
-            }
-            result.push(rest, piece.style.clone());
-        }
-        result
-    }
-
-    /// `fill` for text where `{{` and `}}` write literal braces (the
-    /// dashboard's lines, whose ASCII art may need braces)
-    pub fn fill_escaped(&self, value: impl Fn(&str) -> Option<Markup>) -> Markup {
         let mut result = Markup::default();
         for piece in &self.pieces {
             for token in template_tokens(&piece.text) {
@@ -269,7 +246,7 @@ fn template_tokens(text: &str) -> Vec<Token<'_>> {
             let end = inner
                 .find(|c: char| !(c.is_alphanumeric() || c == '_'))
                 .unwrap_or(inner.len());
-            if end > 0 && inner[end..].starts_with('}') {
+            if inner[end..].starts_with('}') {
                 tokens.push(Token::Text(&text[start..i]));
                 tokens.push(Token::Name(&inner[..end]));
                 i += end + 2;
@@ -284,8 +261,9 @@ fn template_tokens(text: &str) -> Vec<Token<'_>> {
     tokens
 }
 
-/// The `{name}` placeholders in a line where `{{` and `}}` are literal braces
-pub fn escaped_placeholders(text: &str) -> Vec<&str> {
+/// The `{name}` placeholders in a template (`{}` gives an empty name;
+/// `{{` and `}}` are literal braces)
+pub fn placeholders(text: &str) -> Vec<&str> {
     template_tokens(text)
         .into_iter()
         .filter_map(|t| match t {
@@ -293,22 +271,6 @@ pub fn escaped_placeholders(text: &str) -> Vec<&str> {
             Token::Text(_) => None,
         })
         .collect()
-}
-
-/// The first `{name}` in `text`: what's before it, the name, what's after
-fn next_placeholder(text: &str) -> Option<(&str, &str, &str)> {
-    let mut from = 0;
-    while let Some(start) = text[from..].find('{').map(|i| i + from) {
-        let inner = &text[start + 1..];
-        let end = inner
-            .find(|c: char| !(c.is_alphanumeric() || c == '_'))
-            .unwrap_or(inner.len());
-        if inner[end..].starts_with('}') {
-            return Some((&text[..start], &inner[..end], &inner[end + 1..]));
-        }
-        from = start + 1;
-    }
-    None
 }
 
 const ATTRIBUTES: &[(&str, Modifier)] = &[
@@ -646,12 +608,12 @@ mod tests {
     #[test]
     fn escaped_braces_are_literal_when_filling() {
         let template = Markup::parse("{{x}} [red]{n}[/] {nope} {{{n}}} }} {");
-        let filled = template.fill_escaped(|name| (name == "n").then(|| Markup::plain("3")));
+        let filled = template.fill(|name| (name == "n").then(|| Markup::plain("3")));
         assert_eq!(filled.text(), "{x} 3 {nope} {3} } {");
         assert_eq!(filled.pieces[1].style.fg.as_deref(), Some("red"));
         assert_eq!(
-            escaped_placeholders("{{x}} {a} é{b}{} {{{c}}}"),
-            ["a", "b", "c"]
+            placeholders("{{x}} {a} é{b}{} {{{c}}}"),
+            ["a", "b", "", "c"]
         );
     }
 

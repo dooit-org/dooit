@@ -4,9 +4,9 @@ expression: colour_dump(&buffer)
 ---
 ┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃          ┃┃                                              ┃
-┃  Work    ┃┃  !  Overdue           2026-12-21 (10:30) !4  ┃
-┃  Home    ┃┃  x  Done              2026-12-23 (10:30) !2  ┃
-┃          ┃┃  !  Later             2026-12-22 (10:30) !3  ┃
+┃  Work    ┃┃  ! Overdue            2026-12-21 (10:30) !4  ┃
+┃  Home    ┃┃  x Done               2026-12-23 (10:30) !2  ┃
+┃          ┃┃  ! Later              2026-12-22 (10:30) !3  ┃
 ┃          ┃┃                                              ┃
 ┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  NORMAL                                   10:30:00   tester 
@@ -16,7 +16,7 @@ b #D5C4A1 on #504945
 c #FABD2F on #282828
 d #282828 on #FABD2F
 e #FBF1C7 on #282828
-f #E0E0E0 on #504945
+f #FBF1C7 on #504945
 g #FBF1C7 on #4C5A54 bold
 h #FB4934 on #4C5A54 bold
 i #B8BB26 on #282828 bold

@@ -8,7 +8,7 @@ use std::ops::Deref;
 
 use serde::Deserialize;
 
-use crate::markup::{Markup, TextStyle, is_color};
+use crate::markup::{Markup, TextStyle, is_color, placeholders};
 
 /// A theme colour name, `#RRGGBB` or `#RGB`
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -113,22 +113,6 @@ impl<const SET: usize> Deref for Template<SET> {
     fn deref(&self) -> &Markup {
         &self.0
     }
-}
-
-/// The names inside `{...}` in a template (`{}` gives an empty name)
-fn placeholders(format: &str) -> Vec<&str> {
-    let mut names = Vec::new();
-    let mut rest = format;
-    while let Some(start) = rest.find('{') {
-        rest = &rest[start + 1..];
-        let end = rest
-            .find(|c: char| !(c.is_alphanumeric() || c == '_'))
-            .unwrap_or(rest.len());
-        if rest[end..].starts_with('}') {
-            names.push(&rest[..end]);
-        }
-    }
-    names
 }
 
 /// The style of a setting's `color`, `bg` and `bold`

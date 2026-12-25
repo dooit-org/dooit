@@ -9,7 +9,7 @@ use dooit::app::App;
 use dooit::config;
 use dooit::notify::Level;
 use dooit::store::{Store, TodoParent};
-use dooit::theme::{BUILTIN_THEMES, TEXTUAL_FOREGROUND, Theme};
+use dooit::theme::{BUILTIN_THEMES, Theme};
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 
@@ -224,14 +224,14 @@ fn screens(theme: &str) -> Vec<Buffer> {
 #[test]
 fn every_colour_comes_from_the_theme() {
     // drawn in two themes that share no colour, a cell may only keep its
-    // colour if it's Textual's own constant (or none)
+    // colour if it has none
     let nord = screens("dooit-nord");
     let odd = screens("odd");
     for (shot, (a, b)) in nord.iter().zip(&odd).enumerate() {
         assert_eq!(text(a), text(b), "screen {shot}");
         for (index, (x, y)) in a.content.iter().zip(&b.content).enumerate() {
             for (first, second) in [(x.fg, y.fg), (x.bg, y.bg)] {
-                let allowed = matches!(first, Color::Reset) || first == TEXTUAL_FOREGROUND;
+                let allowed = matches!(first, Color::Reset);
                 assert!(
                     first != second || allowed,
                     "screen {shot}, cell {index} ({:?}): {first:?} in both themes",

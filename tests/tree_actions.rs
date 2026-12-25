@@ -354,8 +354,8 @@ fn c_toggles_completion_with_propagation() {
 
     // the status shows in the pane
     let screen = text(&render(&mut app, 100, 10));
-    assert!(screen.contains("x  Alpha 0"), "{screen}");
-    assert!(screen.contains("o  Alpha 1"), "{screen}");
+    assert!(screen.contains("x Alpha 0"), "{screen}");
+    assert!(screen.contains("o Alpha 1"), "{screen}");
 }
 
 #[test]

@@ -4,9 +4,9 @@ expression: text(&buffer)
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃  Alpha           ┃┃  o  Buy milk                                                           - !1  ┃
-┃  Beta            ┃┃  o  buy Bread                                                          - !1  ┃
-┃                  ┃┃  o  Call mom                                                           - !1  ┃
+┃  Alpha           ┃┃  o Buy milk                                                            - !1  ┃
+┃  Beta            ┃┃  o buy Bread                                                           - !1  ┃
+┃                  ┃┃  o Call mom                                                            - !1  ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
