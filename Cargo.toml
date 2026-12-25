@@ -13,6 +13,8 @@ categories = ["command-line-utilities"]
 [dependencies]
 chrono = "0.4"
 clap = { version = "4", features = ["derive"] }
+# OSC 52 clipboard writes; the same crossterm ratatui uses
+crossterm = { version = "0.29", default-features = false, features = ["osc52"] }
 dirs = "6"
 indexmap = { version = "2", features = ["serde"] }
 jiff = "1"
@@ -22,6 +24,8 @@ ratatui = "0.30"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_path_to_error = "0.1"
+# "did you mean"; already in the tree through clap
+strsim = "0.11"
 strum = { version = "0.28", features = ["derive"] }
 toml = { version = "0.9", features = ["preserve_order"] }
 unicode-width = "0.2"

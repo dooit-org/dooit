@@ -1,9 +1,10 @@
 //! The terminal event loop
 
-use std::io::{self, Write};
+use std::io;
 use std::time::{Duration, Instant};
 
 use chrono::{Local, Timelike};
+use crossterm::clipboard::CopyToClipboard;
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{
     self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind,
@@ -11,7 +12,6 @@ use ratatui::crossterm::event::{
 use ratatui::crossterm::execute;
 
 use crate::app::App;
-use crate::clipboard;
 use crate::keys::key_name;
 use crate::ui;
 
@@ -51,10 +51,13 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> io::Result<()> {
                 _ => {}
             }
         }
+        // the system clipboard, through the terminal's OSC 52 sequence: works
+        // over SSH and without a clipboard tool, like Textual's
         if let Some(text) = app.take_clipboard_text() {
-            let backend = terminal.backend_mut();
-            backend.write_all(clipboard::osc52(&text).as_bytes())?;
-            backend.flush()?;
+            execute!(
+                terminal.backend_mut(),
+                CopyToClipboard::to_clipboard_from(text)
+            )?;
         }
         app.tick();
         if last_check.elapsed() >= RELOAD_CHECK {

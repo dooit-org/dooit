@@ -4,7 +4,6 @@ pub mod app;
 pub mod appearance;
 pub mod bar;
 pub mod cli;
-pub mod clipboard;
 pub mod config;
 pub mod dashboard;
 pub mod dateparse;
