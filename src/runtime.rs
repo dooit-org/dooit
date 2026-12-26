@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use chrono::{Local, Timelike};
 use crossterm::clipboard::CopyToClipboard;
 use ratatui::DefaultTerminal;
+use ratatui::crossterm::cursor::SetCursorStyle;
 use ratatui::crossterm::event::{
     self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind,
 };
@@ -18,13 +19,22 @@ use crate::ui;
 /// Runs dooit in the terminal until the user quits
 pub fn run(app: &mut App) -> io::Result<()> {
     let mut terminal = ratatui::init();
-    // Pasted text arrives in one piece, for the editor
-    let _ = execute!(io::stdout(), EnableBracketedPaste);
+    // Pasted text arrives in one piece, for the editor; the cursor (shown
+    // only while editing or searching) is a thin bar, like a text field's
+    let _ = execute!(
+        io::stdout(),
+        EnableBracketedPaste,
+        SetCursorStyle::SteadyBar
+    );
     let result = event_loop(&mut terminal, app);
     app.shutdown();
     // commands never outlive dooit
     app.stop_commands();
-    let _ = execute!(io::stdout(), DisableBracketedPaste);
+    let _ = execute!(
+        io::stdout(),
+        DisableBracketedPaste,
+        SetCursorStyle::DefaultUserShape
+    );
     ratatui::restore();
     result
 }
