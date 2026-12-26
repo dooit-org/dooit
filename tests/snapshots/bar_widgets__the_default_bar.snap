@@ -6,7 +6,7 @@ expression: "style_dump(&bar(&mut app, 60))"
 
 a #2E3440 on #8FBCBB
 b #ECEFF4 on #3B4252
-c #ECEFF4 on #3B4252 dim
+c #9398A3 on #3B4252
 d #2E3440 on #81A1C1
 
 aaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbccccccbddddddddddbdddddddd

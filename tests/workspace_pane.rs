@@ -98,7 +98,7 @@ fn workspaces_count_their_open_todos_dimly() {
     assert!(lines[2].contains("Work   "), "{}", lines[2]);
     assert!(lines[3].contains("Home (1)"), "{}", lines[3]);
     let x = lines[3].chars().position(|c| c == '(').unwrap() as u16;
-    let dim = ratatui::style::Modifier::DIM;
-    assert!(buffer[(x, 3)].modifier.contains(dim));
-    assert!(!buffer[(x - 2, 3)].modifier.contains(dim));
+    // dim: a colour halfway to the background
+    let (count, name) = (&buffer[(x, 3)], &buffer[(x - 2, 3)]);
+    assert_eq!(count.fg, dooit::theme::blend(name.fg, count.bg, 0.5));
 }

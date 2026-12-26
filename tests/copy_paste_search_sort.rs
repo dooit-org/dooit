@@ -118,7 +118,10 @@ fn search_dims_rows_that_dont_match_and_expands_everything() {
     assert_eq!(fg_of(&buffer, row, 20, "o"), theme.yellow);
     assert_eq!(fg_of(&buffer, row, 20, "!"), theme.green);
     // the placeholder is dim on top of that
-    assert_eq!(fg_of(&buffer, row, 30, "-"), dimmed);
+    assert_eq!(
+        fg_of(&buffer, row, 30, "-"),
+        blend(dimmed, theme.background1, 0.5)
+    );
     // a matching row keeps the normal colours
     assert_eq!(fg_of(&buffer, 4, 20, "C"), theme.foreground3);
 

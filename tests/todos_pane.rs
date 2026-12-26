@@ -114,7 +114,7 @@ fn nested_todos_with_every_status_and_empty_values() {
     assert!(buffer[(x, y)].modifier.is_empty());
 
     // an empty value is a dim "-", here on the bold highlighted row
-    let (_, y) = find(&buffer, "No urgency");
+    let (dx, y) = find(&buffer, "No urgency");
     let highlight = blend(theme.secondary, theme.background1, 0.4);
     let dashes: Vec<u16> = (0..100)
         .filter(|&x| buffer[(x, y)].symbol() == "-")
@@ -123,7 +123,9 @@ fn nested_todos_with_every_status_and_empty_values() {
     for x in dashes {
         let cell = &buffer[(x, y)];
         assert_eq!(cell.bg, highlight);
-        assert!(cell.modifier.contains(Modifier::BOLD | Modifier::DIM));
+        // dim as a colour halfway to the background
+        assert!(cell.modifier.contains(Modifier::BOLD));
+        assert_eq!(cell.fg, blend(buffer[(dx, y)].fg, highlight, 0.5));
     }
 }
 
@@ -145,7 +147,9 @@ fn empty_cells_show_the_empty_text_and_the_lowest_urgency_can_hide() {
     assert_eq!(row("Lowest").matches('?').count(), 2, "{}", row("Lowest"));
     assert!(!row("Lowest").contains("!1"));
     let (x, y) = find(&buffer, "?");
-    assert!(buffer[(x, y)].modifier.contains(Modifier::DIM));
+    let (lx, ly) = find(&buffer, "Lowest");
+    let faded = blend(buffer[(lx, ly)].fg, buffer[(x, y)].bg, 0.5);
+    assert_eq!(buffer[(x, y)].fg, faded);
     assert_eq!(row("No urgency").matches('?').count(), 2);
 
     // "" leaves them blank
@@ -340,4 +344,19 @@ fn nested_rows_move_right_as_a_whole_like_python() {
     };
     assert_eq!(due(rows[0]), due(rows[1]));
     assert_eq!(due(rows[1]), due(rows[2]));
+}
+
+#[test]
+fn dim_text_is_drawn_as_a_faded_colour_not_the_faint_attribute() {
+    // many terminals ignore faint on true colours, so `[dim]` (here the
+    // workspace count and the bar's `? help`) blends toward the background
+    let mut app = app(sample());
+    let buffer = render(&mut app, 100, 14);
+    let (x, y) = find(&buffer, "Work (");
+    let (name, count) = (&buffer[(x, y)], &buffer[(x + 5, y)]);
+    assert!(!count.modifier.contains(Modifier::DIM));
+    assert_eq!(count.fg, blend(name.fg, count.bg, 0.5));
+    let (x, y) = find(&buffer, "? help");
+    assert!(!buffer[(x, y)].modifier.contains(Modifier::DIM));
+    assert_ne!(buffer[(x, y)].fg, buffer[(x - 3, y)].fg);
 }

@@ -8,8 +8,9 @@ pub mod pane;
 pub mod wrap;
 
 use ratatui::Frame;
+use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 use ratatui::widgets::Block;
 
 use crate::app::{App, Focus};
@@ -25,6 +26,18 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     }
     if let Some(notice) = &app.notice {
         notice::draw(frame, frame.area(), &app.theme, notice);
+    }
+    undim(frame.buffer_mut());
+}
+
+/// `dim` as a colour halfway to the background, like Textual: many
+/// terminals ignore the faint attribute on true colours
+fn undim(buffer: &mut Buffer) {
+    for cell in &mut buffer.content {
+        if cell.modifier.contains(Modifier::DIM) {
+            cell.modifier.remove(Modifier::DIM);
+            cell.fg = crate::theme::blend(cell.fg, cell.bg, 0.5);
+        }
     }
 }
 
