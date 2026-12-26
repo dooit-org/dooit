@@ -1,0 +1,48 @@
+---
+source: tests/dashboard_appearance.rs
+expression: "style_dump(&render(&mut app, 60, 10))"
+---
+┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃          ┃┃                                              ┃
+┃  Work    ┃┃  o  Write the report       Today (18:00) !1  ┃
+┃  (3)     ┃┃  !  Call Bob               Today (08:00) !1  ┃
+┃  Home    ┃┃  x  Done already           Today (09:00) !1  ┃
+┃  (1)     ┃┃  o  Someday                      -       !1  ┃
+┃          ┃┃                                              ┃
+┃          ┃┃                                              ┃
+┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ NORMAL  x 1 o 3 ! 1              ? help  10:30:00   tester 
+
+a #38404F on #2E3440
+b #838994 on #38404F
+c #8FBCBB on #2E3440
+d #2E3440 on #8FBCBB
+e #8D919A on #2E3440
+f #ECEFF4 on #2E3440
+g #8D919A on #38404F
+h #ECEFF4 on #4F5F73 bold
+i #EBCB8B on #4F5F73 bold
+j #A3BE8C on #4F5F73 bold
+k #626874 on #38404F
+l #BF616A on #2E3440 bold
+m #A3BE8C on #2E3440 bold
+n #5D626D on #2E3440
+o #EBCB8B on #2E3440 bold
+p #2E3440 on #434C5E
+q #A3BE8C on #434C5E
+r #EBCB8B on #434C5E
+s #BF616A on #434C5E
+t #ECEFF4 on #3B4252
+u #9398A3 on #3B4252
+v #2E3440 on #81A1C1
+
+aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
+aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
+aeggggggggeacfhihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhjjhfc
+aegkkkggggeacfflfffffffffffffffffffffffffffffffffffffffmmffc
+aeeeeeeeeeeacffmfffffffffffffffffffffffffffffffffffffffmmffc
+aeennneeeeeacffofffffffffffffffffffffffffffffffefffffffmmffc
+aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
+aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
+aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc
+ddddddddpqqqprrrpsssptttttttttttttuuuuuutvvvvvvvvvvtvvvvvvvv

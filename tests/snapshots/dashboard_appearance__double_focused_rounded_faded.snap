@@ -1,0 +1,42 @@
+---
+source: tests/dashboard_appearance.rs
+expression: "style_dump(&render(&mut app, 60, 8))"
+---
+╔═ Works… ═╗╭─ Todos ──────────────────────────────────────╮
+║          ║│                                              │
+║  Work    ║│  o  Write the report       Today (18:00) !1  │
+║  (3)     ║│  !  Call Bob               Today (08:00) !1  │
+║  Home    ║│  x  Done already           Today (09:00) !1  │
+║          ║│                                              │
+╚════ 1/2 ═╝╰──────────────────────────────────────── -/4 ─╯
+ NORMAL  x 1 o 3 ! 1              ? help  10:30:00   tester 
+
+a #8FBCBB on #2E3440
+b #2E3440 on #8FBCBB
+c #363D4C on #2E3440
+d #727883 on #363D4C
+e #ECEFF4 on #2E3440
+f #7A7E88 on #2E3440
+g #ECEFF4 on #4F5F73 bold
+h #79705E on #2E3440 bold
+i #5C6B5E on #2E3440 bold
+j #9DA7B3 on #4F5F73 bold
+k #684650 on #2E3440 bold
+l #8FBCBB on #2E3440 bold
+m #727883 on #2E3440 bold
+n #2E3440 on #434C5E
+o #A3BE8C on #434C5E
+p #EBCB8B on #434C5E
+q #BF616A on #434C5E
+r #ECEFF4 on #3B4252
+s #9398A3 on #3B4252
+t #2E3440 on #81A1C1
+
+aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
+aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
+aeggggggggeacffhfffffffffffffffffffffffffffffffffffffffiiffc
+aegjjjggggeacffkfffffffffffffffffffffffffffffffffffffffiiffc
+aeeeeeeeeeeacffifffffffffffffffffffffffffffffffffffffffiiffc
+aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
+aaaaalllllaacccccccccccccccccccccccccccccccccccccccccmmmmmcc
+bbbbbbbbnooonpppnqqqnrrrrrrrrrrrrrssssssrttttttttttrtttttttt

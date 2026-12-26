@@ -1,0 +1,108 @@
+# dooit-extras "config 1" (site/docs/configs/code/config1.py), its column
+# formatting, bar and dashboard in TOML.
+# Icons are written as escapes; they're Nerd Font glyphs.
+
+# description_children_count(" ({}) " in primary): sub-workspaces, none when 0
+[workspace.description]
+children = "workspaces"
+format_with_children = "{description}[primary] ({workspaces}) [/]"
+
+# status_icons(...)
+[todo.status]
+completed = { text = "\uf14a ", color = "green", bold = false }
+pending = { text = "\U000f078b ", color = "yellow", bold = false }
+overdue = { text = "\U000f0157 ", color = "red", bold = false }
+
+# urgency_icons(icons=...), with its default colours
+[todo.urgency]
+icons = ["  \U000f03a4", "  \U000f03a7", "  \U000f03aa", "  \U000f03ad"]
+
+# due_casual_format() and due_icon(...)
+[todo.due]
+casual = true
+
+[todo.due.icons]
+completed = { text = "\uf274 " }
+pending = { text = "\uf272 " }
+overdue = { text = "\uf273 " }
+
+# todo_description_progress(" \uf05d {completed_count}/{total_count}" in green)
+# and description_highlight_tags(fmt="\uf02b {}")
+[todo.description]
+format_with_children = "{description}[green] \uf05d {done}/{total}[/]"
+highlight_tags = "primary"
+tag_format = "\uf02b {}"
+
+# ---------------- bar ----------------
+
+# Mode(api); extras' Mode used primary in INSERT too
+[[bar]]
+type = "mode"
+modes = { insert = { bg = "primary" } }
+
+# Spacer(api, width=0)
+[[bar]]
+type = "spacer"
+
+# StatusIcons(api, bg=theme.background2)
+[[bar]]
+type = "status_icons"
+bg = "background2"
+
+# TextBox(api, text=" \uf2dc ", bg=theme.primary); extras' text was
+# background1, and format "{}"
+[[bar]]
+type = "text"
+text = " \uf2dc "
+format = "{}"
+color = "background1"
+bg = "primary"
+
+# TextBox(api, text=" -4°C ", fg=theme.foreground3, bg=theme.background3):
+# a weather report, really `curl -s 'wttr.in/?format=%t'`; the tests can't
+# reach the network, so they `echo` one
+[[bar]]
+type = "command"
+run = "echo -4°C"
+every = 600
+color = "foreground3"
+bg = "background3"
+
+# TextBox(api, text=" \U000f0954 ", bg=theme.primary)
+[[bar]]
+type = "text"
+text = " \U000f0954 "
+format = "{}"
+color = "background1"
+bg = "primary"
+
+# Clock(api, format="%I:%M %p", fg=theme.foreground3, bg=theme.background3)
+[[bar]]
+type = "clock"
+time_format = "%I:%M %p"
+color = "foreground3"
+bg = "background3"
+
+# setup_dashboard: a header, the wolf in primary, today's date (the date
+# format is [dashboard] date_format's default, "%A, %d %b")
+[dashboard]
+lines = [
+    "[bold italic primary]I alone shall stand against the darkness of my overdue tasks[/]",
+    "",
+'''
+[primary]
+                     .
+                    / V\
+                  / `  /
+                 <<   |
+                 /    |
+               /      |
+             /        |
+           /    \  \ /
+          (      ) | |
+  ________|   _/_  | |
+<__________\______)\__)
+    [/]''',
+    "",
+    "[bold italic secondary] \U000f0e18 {date} [/]",
+]

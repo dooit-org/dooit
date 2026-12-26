@@ -1,0 +1,287 @@
+## Dooit configuration
+##
+## Everything here is optional: uncomment (remove the leading "# ") only what you
+## want to change. Lines starting with "##" are explanations. A mistake never
+## stops dooit: the setting keeps its default and dooit says what's wrong.
+##
+## Colors are theme names (background1-3, foreground1-3, red, orange, yellow,
+## green, blue, purple, magenta, cyan, primary, secondary) or values like
+## "#88C0D0". Styled entries ({ text = ..., color = ... }) take `text`,
+## `color`, `bg` and `bold`.
+##
+## Events, timers, your own bar widgets, formatters and actions go in
+## config.lua, next to this file. Every option is explained at
+## https://dooit-org.github.io/dooit/configuration/toml
+
+## Built in: dooit-nord, dooit-gruvbox, dooit-catppuccin, dooit-dracula,
+## dooit-material, dooit-nymph, dooit-everforest
+# theme = "dooit-nord"
+
+## Your own theme: start from one (dooit-nord if no `extends`) and list only
+## the colors to change. A color name means that color in this theme.
+# [themes.my-gruvbox]
+# extends = "dooit-gruvbox"
+# primary = "#FE8019"
+# secondary = "orange"
+
+## `confirm_delete` asks before removing an item. The `expand_` settings show
+## every workspace or todo expanded.
+# [general]
+# confirm_delete = true
+# expand_workspaces = false
+# expand_todos = false
+
+## Columns, in order. Also available for todos: "effort", "recurrence". A
+## column has to be shown to be edited. `empty` is what a cell with no value
+## shows (dim); "" leaves it blank.
+# [layout]
+# workspaces = ["description"]
+# todos = ["status", "description", "due", "urgency"]
+# empty = "-"
+
+## Only list the keys you want to change. Keys longer than one character are
+## written in <>: "<tab>", "<ctrl+s>", "<enter>". Sequences like "gg" work.
+## "none" removes a default binding.
+## Actions: switch_focus, toggle_workspaces, move_down, move_up, go_to_top,
+## go_to_bottom, add_sibling, add_child_node, remove_node, shift_up, shift_down,
+## edit_description, edit_due, edit_effort, edit_recurrence, edit,
+## toggle_complete, increase_urgency, decrease_urgency, toggle_expand,
+## toggle_expand_parent, copy_model, paste_model_above, paste_model_below,
+## copy_description_to_clipboard, start_search, start_sort, show_help,
+## set_theme, notify, ticker_resume, ticker_stop, no_op, quit
+## `edit` takes a column: args = ["due"]. `set_theme` takes a theme name.
+## `notify` takes a message and optionally a level (info, warning, error):
+## args = ["Hi", "warning"]. Actions defined in config.lua work here too.
+## `help` and `group` set how a key shows in the help screen (`?`).
+# [keys]
+# "D" = "remove_node"
+# "xx" = "none"
+# "<ctrl+n>" = { action = "move_down", help = "Down", group = "Move" }
+# "<ctrl+e>" = { action = "edit", args = ["effort"] }
+# "<ctrl+g>" = { action = "set_theme", args = ["dooit-gruvbox"] }
+# "<ctrl+w>" = { action = "notify", args = ["Saved!", "info"] }
+## Hide the workspace list (the todos take the full width); again to show it
+# "<ctrl+b>" = "toggle_workspaces"
+## A shell command (`sh -c`; `cmd /C` on Windows), run in the background and
+## stopped after 10 seconds; a failure shows in the bar. It reads what's
+## highlighted from environment variables (always quote them):
+##   $DOOIT_WORKSPACE, $DOOIT_WORKSPACE_ID: the highlighted workspace
+##   $DOOIT_DESCRIPTION, $DOOIT_ID: the highlighted todo while the todo list
+##     has focus, otherwise the workspace
+##   $DOOIT_STATUS, $DOOIT_DUE, $DOOIT_URGENCY, $DOOIT_EFFORT: that todo's
+## On Windows, don't write %DOOIT_...% in the command: cmd pastes it into the
+## command text, so a description could run as code; read them from a script.
+# "o" = { run = 'notify-send "$DOOIT_DESCRIPTION"', help = "Notify" }
+
+## The status column
+# [todo.status]
+# pending = { text = "o", color = "yellow", bold = true }
+# completed = { text = "x", color = "green", bold = true }
+# overdue = { text = "!", color = "red", bold = true }
+
+## Date formats follow strftime; the time shows only when one is set.
+## `casual` shows "Dec 25" (plus " '27" when it isn't this year) instead of
+## date_format. `relative` writes dates within a week as "Tomorrow", "in 3 days"
+## or "5 days ago". `today` replaces a date that's today (and styles it).
+## `color`, `bg` and `bold` style the date.
+# [todo.due]
+# date_format = "%b %d"
+# time_format = "%H:%M"
+# casual = true
+# relative = true
+# today = { text = "Today", color = "red", bold = true }
+# color = "foreground2"
+# bg = "background2"
+# bold = false
+
+## An icon before the date, by the todo's status
+# [todo.due.icons]
+# pending = { text = "~ ", color = "yellow" }
+# completed = { text = "v ", color = "green" }
+# overdue = { text = "! ", color = "red" }
+
+## One icon and one color per urgency level, 1 to 4. `hide_lowest` leaves
+## urgency 1 (every new todo's) as an empty cell.
+# [todo.urgency]
+# icons = ["!1", "!2", "!3", "!4"]
+# colors = ["green", "yellow", "orange", "red"]
+# hide_lowest = true
+# bold = true
+# bg = "background2"
+
+## `style_icon_only` styles the icon and leaves the value plain. `show_zero`
+## shows an effort of 0 (otherwise the cell is empty).
+# [todo.effort]
+# icon = "+"
+# color = "orange"
+# bg = "background2"
+# bold = false
+# style_icon_only = true
+# show_zero = false
+
+# [todo.recurrence]
+# icon = "~"
+# color = "blue"
+# bg = "background2"
+# bold = false
+# style_icon_only = true
+
+## `format` is for items with nothing nested, and only has {description}.
+## `format_with_children` replaces it for todos with sub-todos and workspaces
+## with todos or sub-workspaces, adding {done} {total} {remaining} {percent},
+## and for workspaces {workspaces} (the number of sub-workspaces).
+## Templates take color markup: `[green]...[/]`, `[bold primary]...[/]`,
+## `[on red]...[/]`; text typed into dooit is never read as markup.
+## `highlight_tags` colors each @tag; `tag_format` shows it, with {} the tag
+## without its @. `highlight_links` colors web links. `strike_completed` and
+## `dim_completed` style the description of completed todos.
+# [todo.description]
+# format = "{description}"
+# format_with_children = "{description} [green]({done}/{total})[/]"
+# highlight_tags = "blue"
+# tag_format = "#{}"
+# highlight_links = "primary"
+# strike_completed = true
+# dim_completed = true
+
+## The same, for workspaces. `children` picks what makes a workspace use
+## format_with_children: "any" (todos or sub-workspaces), "todos" or
+## "workspaces". The default shows the todos left, dimly ("{description}
+## [dim]({remaining})[/]", children = "todos"). This one shows how many
+## sub-workspaces there are, and nothing when there are none:
+# [workspace.description]
+# format = "{description}"
+# children = "workspaces"
+# format_with_children = "{description}[primary] ({workspaces})[/]"
+# highlight_tags = "blue"
+# tag_format = "#{}"
+# highlight_links = "primary"
+
+## The dashboard shows while no workspace is highlighted. Each entry of `lines`
+## is a block. `[color]text[/]` colors part of it; write `\\[` for a literal
+## bracket, or use a '...' string with `\[`. These fill in with live counts
+## every time it shows: {due_today} (pending, due today), {overdue}, {pending},
+## {completed}, {total}, and {date} (written with `date_format`). Write `{{`
+## for a literal `{`. A multi-line entry (between ''' marks) keeps its shape,
+## for ASCII art; a long single line wraps. `align` places each block: "left",
+## "center" or "right". A dooit.dashboard function in config.lua replaces
+## these lines.
+# [dashboard]
+# align = "center"
+# date_format = "%A, %d %b"
+# lines = [
+#     "[bold italic secondary]Another day, another chance to get things done[/]",
+#     '''
+# [primary] /\_/\
+# ( o.o )  [red]TODOS[/red]
+#  > ^ <[/]''',
+#     "",
+#     "[green]Due today: {due_today}[/]",
+#     "[red]Overdue: {overdue}[/]",
+#     "{date}",
+# ]
+
+## `unfocused_opacity` (1-100) fades the list you're not in toward the
+## background; 100 is off. Borders: "plain", "rounded", "double", "thick" (or
+## "heavy", the default), "dashed", "quadrant_inside", "quadrant_outside",
+## "blank" (space, no lines) or "none" (or "hidden"). `border` is for the
+## unfocused list and the dashboard, `focused_border` for the focused list.
+# [appearance]
+# unfocused_opacity = 50
+# border = "rounded"
+# focused_border = "double"
+
+## The bar, left to right. Listing any [[bar]] replaces the whole default bar.
+## Types: mode, spacer, clock, date, user, workspace, text, platform, ticker,
+## status_icons, workspace_progress, powerline, command, and any type
+## config.lua defines with dooit.widget (its other settings go to the function)
+## Every widget takes `color`, `bg`, `bold`, `width` (none: as wide as its text,
+## and hidden when empty) and `format`, the text around its value (`{}`), with
+## [color]markup[/]. `time_format` and `date_format` are strftime patterns.
+
+## The mode (NORMAL, INSERT, ...). `modes` gives each mode its own `label`
+## (shown instead of the name), `color`, `bg` and `bold`.
+# [[bar]]
+# type = "mode"
+# bold = true
+# [bar.modes]
+# normal = { label = "NOR", bg = "primary" }
+# insert = { label = "INS", bg = "green" }
+# search = { label = "SEARCH" }
+# sort = { label = "SORT" }
+# confirm = { label = "SURE?", bg = "red" }
+
+## A spacer with no width (or width 0) fills the free space
+# [[bar]]
+# type = "spacer"
+
+## The highlighted workspace, as parent/child when nested
+# [[bar]]
+# type = "workspace"
+# format = " in {} "
+# no_workspace_text = "no workspace"
+
+# [[bar]]
+# type = "text"
+# text = "[bold]dooit[/]"
+# color = "primary"
+
+## Completed, pending and overdue counts of the workspace's todos
+# [[bar]]
+# type = "status_icons"
+# completed_icon = "done "
+# pending_icon = "todo "
+# overdue_icon = "late "
+
+## The share of the workspace's todos that are done
+# [[bar]]
+# type = "workspace_progress"
+# format = " {}% done "
+
+## A stopwatch: resume_key starts or resumes it, stop_key pauses it, and
+## pauses again to reset. "" binds no key (bind ticker_resume and
+## ticker_stop in [keys] instead).
+# [[bar]]
+# type = "ticker"
+# resume_key = "s"
+# stop_key = "S"
+# default_text = "No Timers"
+# paused_text = "Paused"
+
+## Powerline separators: lower_left_triangle, lower_right_triangle,
+## upper_left_triangle, upper_right_triangle, right_arrow, left_arrow,
+## right_rounded, left_rounded, left_ice, right_ice, left_flame, right_flame
+# [[bar]]
+# type = "powerline"
+# glyph = "left_rounded"
+# color = "secondary"
+
+## The operating system's name with its icon
+# [[bar]]
+# type = "platform"
+# icon = true
+
+## The first line a shell command prints, run every `every` seconds (a whole
+## number, default 5) with the same variables as `run` keys
+# [[bar]]
+# type = "command"
+# run = "git -C ~ branch --show-current"
+# every = 10
+
+# [[bar]]
+# type = "date"
+# date_format = "%b %d"
+
+# [[bar]]
+# type = "clock"
+# time_format = "%H:%M"
+# bg = "secondary"
+
+## A fixed-width spacer, then your user name
+# [[bar]]
+# type = "spacer"
+# width = 1
+
+# [[bar]]
+# type = "user"
+# width = 12

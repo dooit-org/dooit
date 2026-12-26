@@ -1,0 +1,16 @@
+---
+source: tests/dashboard_appearance.rs
+expression: "text(&render(&mut app, 25, 12))"
+---
+┏━━━┓┏━━━━━━━━━━━━━━━━━━┓
+┃   ┃┃                  ┃
+┃   ┃┃                  ┃
+┃   ┃┃Welcome to Dooit! ┃
+┃   ┃┃                  ┃
+┃   ┃┃ If you're stuck, ┃
+┃   ┃┃ press '?' for    ┃
+┃   ┃┃ help.            ┃
+┃   ┃┃                  ┃
+┃   ┃┃                  ┃
+┗━━━┛┗━━━━━━━━━━━━━━━━━━┛
+ NORMAL  ? help  10:30:00

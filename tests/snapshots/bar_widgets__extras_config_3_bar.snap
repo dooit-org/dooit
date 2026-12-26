@@ -1,0 +1,14 @@
+---
+source: tests/bar_widgets.rs
+expression: "style_dump(&bar(&mut app, 80))"
+---
+ 󰌪 NOR                                                  󱎫 No Timers  󰥔 10:30 
+
+a #2B3339 on #83C092 bold
+b #83C092 on #323D43
+c #FDF6E3 on #323D43
+d #2B3339 on #83C092
+e #DBBC7F on #83C092
+f #2B3339 on #DBBC7F
+
+aaaaaabcccccccccccccccccccccccccccccccccccccccccccccccccbdddddddddddddefffffffff

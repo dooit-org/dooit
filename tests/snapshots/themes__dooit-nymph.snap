@@ -1,0 +1,42 @@
+---
+source: tests/themes.rs
+expression: colour_dump(&buffer)
+---
+┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃          ┃┃                                              ┃
+┃  Work    ┃┃  !  Overdue           4 days ago (10:30) !4  ┃
+┃  (2)     ┃┃  x  Done              2 days ago (10:30) !2  ┃
+┃  Home    ┃┃  !  Later             3 days ago (10:30) !3  ┃
+┃          ┃┃                                              ┃
+┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ NORMAL  x 1 o 2 ! 2              ? help  10:30:00   tester 
+
+a #373D40 on #1A2023
+b #5B6265 on #373D40
+c #89B7B0 on #1A2023
+d #1A2023 on #89B7B0
+e #ECEFF4 on #1A2023
+f #ECEFF4 on #373D40
+g #ECEFF4 on #41515D bold
+h #BC7171 on #41515D bold
+i #91969A on #373D40
+j #9FBC85 on #1A2023 bold
+k #D5BE82 on #1A2023 bold
+l #BC7171 on #1A2023 bold
+m #C99577 on #1A2023 bold
+n #1A2023 on #373D40
+o #9FBC85 on #373D40
+p #D5BE82 on #373D40
+q #BC7171 on #373D40
+r #ECEFF4 on #252B2E
+s #888D91 on #252B2E
+t #1A2023 on #7C9BB4
+
+aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
+aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+aeffffffffeaceghggggggggggggggggggggggggggggggggggggggghhgec
+aefiiiffffeaceejeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeekkeec
+aeeeeeeeeeeaceeleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeemmeec
+aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc
+ddddddddnooonpppnqqqnrrrrrrrrrrrrrssssssrttttttttttrtttttttt

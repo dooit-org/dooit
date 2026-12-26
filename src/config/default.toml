@@ -1,0 +1,125 @@
+# Dooit's built-in defaults. A user's config.toml only needs what differs.
+
+theme = "dooit-nord"
+
+[general]
+confirm_delete = true
+expand_workspaces = false
+expand_todos = false
+
+[layout]
+workspaces = ["description"]
+todos = ["status", "description", "due", "urgency"]
+empty = "-"
+
+[keys]
+"<tab>" = "switch_focus"
+"j" = "move_down"
+"k" = "move_up"
+"i" = "edit_description"
+"d" = "edit_due"
+"r" = "edit_recurrence"
+"e" = "edit_effort"
+"a" = "add_sibling"
+"z" = "toggle_expand"
+"Z" = "toggle_expand_parent"
+"gg" = "go_to_top"
+"G" = "go_to_bottom"
+"A" = "add_child_node"
+"J" = "shift_down"
+"K" = "shift_up"
+"xx" = "remove_node"
+"y" = "copy_description_to_clipboard"
+"Y" = "copy_model"
+"p" = "paste_model_below"
+"P" = "paste_model_above"
+"c" = "toggle_complete"
+"=" = "increase_urgency"
+"+" = "increase_urgency"
+"-" = "decrease_urgency"
+"_" = "decrease_urgency"
+"/" = "start_search"
+"<ctrl+s>" = "start_sort"
+"<ctrl+q>" = "quit"
+"?" = "show_help"
+
+[todo.status]
+pending = { text = "o", color = "yellow", bold = true }
+completed = { text = "x", color = "green", bold = true }
+overdue = { text = "!", color = "red", bold = true }
+
+[todo.due]
+date_format = "%Y-%m-%d"
+time_format = "(%H:%M)"
+casual = true
+relative = true
+today = { text = "Today" }
+
+[todo.due.icons]
+pending = { text = "", color = "yellow" }
+completed = { text = "", color = "green" }
+overdue = { text = "", color = "red" }
+
+[todo.urgency]
+icons = ["!1", "!2", "!3", "!4"]
+colors = ["green", "yellow", "orange", "red"]
+hide_lowest = false
+bold = true
+
+[todo.effort]
+icon = ""
+show_zero = true
+style_icon_only = false
+
+[todo.recurrence]
+icon = ""
+style_icon_only = false
+
+[todo.description]
+format = "{description}"
+tag_format = "@{}"
+strike_completed = false
+dim_completed = false
+
+[workspace.description]
+format = "{description}"
+format_with_children = "{description} [dim]({remaining})[/]"
+tag_format = "@{}"
+children = "todos"
+
+[dashboard]
+align = "center"
+lines = ["Welcome to Dooit!", "", "If you're stuck, press '?' for help."]
+date_format = "%A, %d %b"
+
+[appearance]
+unfocused_opacity = 100
+border = "thick"
+focused_border = "thick"
+
+[[bar]]
+type = "mode"
+
+[[bar]]
+type = "status_icons"
+# plain letters, like the panes' statuses: no Nerd Font needed
+completed_icon = "x "
+pending_icon = "o "
+overdue_icon = "! "
+
+[[bar]]
+type = "spacer"
+
+[[bar]]
+type = "text"
+text = "[dim]? help[/]"
+
+[[bar]]
+type = "clock"
+
+[[bar]]
+type = "spacer"
+width = 1
+
+[[bar]]
+type = "user"

@@ -1,0 +1,196 @@
+//! The structural actions on both trees: adding, removing, shifting and
+//! expanding items, and a todo's status and urgency
+//!
+//! Each action works on the focused tree's highlighted item and, like Python,
+//! reports "No item selected" when there isn't one. The data changes are
+//! `Store` methods; this file decides which item and moves the cursors.
+
+use super::{App, BarOverlay, Focus, Mode};
+use crate::notify::Level;
+use crate::store::{Removed, TodoField, TodoParent};
+use crate::tree::Node;
+
+/// Python's `NoNodeError` message
+pub const NO_ITEM: &str = "No item selected";
+
+fn db(error: rusqlite::Error) -> String {
+    error.to_string()
+}
+
+impl App {
+    /// The focused tree's highlighted item
+    pub fn focused_node(&self) -> Option<Node> {
+        match self.focus {
+            Focus::Workspaces => self.current_workspace().map(Node::Workspace),
+            Focus::Todos => self.current_todo().map(Node::Todo),
+        }
+    }
+
+    fn require_node(&self) -> Result<Node, String> {
+        self.focused_node().ok_or_else(|| NO_ITEM.to_string())
+    }
+
+    /// Puts the cursor of the tree that shows `node` on it
+    pub fn highlight(&mut self, node: Node) {
+        match node {
+            Node::Workspace(_) => self.workspace_tree.cursor = Some(node),
+            Node::Todo(id) => {
+                if let Some(ws) = self.store.todo_workspace(id) {
+                    self.todo_trees.entry(ws).or_default().cursor = Some(node);
+                }
+            }
+        }
+    }
+
+    /// `a`: a new item below the highlighted one (or the first item of an
+    /// empty tree), going straight into editing its description
+    ///
+    /// An item left with an empty description stays, like Python.
+    pub(super) fn add_sibling(&mut self) -> Result<(), String> {
+        if self.editing.is_some() {
+            return Ok(());
+        }
+        let node = match self.focus {
+            Focus::Workspaces if self.workspace_rows().is_empty() => {
+                Node::Workspace(self.add_workspace(None)?)
+            }
+            Focus::Todos => match self.current_workspace() {
+                None => return Ok(()),
+                Some(ws) if self.todo_rows().is_empty() => {
+                    Node::Todo(self.add_todo(TodoParent::Workspace(ws))?)
+                }
+                Some(_) => self.insert_after(self.require_node()?)?,
+            },
+            Focus::Workspaces => self.insert_after(self.require_node()?)?,
+        };
+        self.highlight(node);
+        self.start_edit("description");
+        Ok(())
+    }
+
+    /// `A`: a new last child of the highlighted item, which expands
+    pub(super) fn add_child(&mut self) -> Result<(), String> {
+        let parent = self.require_node()?;
+        let child = match parent {
+            Node::Workspace(id) => Node::Workspace(self.add_workspace(Some(id))?),
+            Node::Todo(id) => Node::Todo(self.add_todo(TodoParent::Todo(id))?),
+        };
+        self.expanded.set(parent, true);
+        self.highlight(child);
+        self.start_edit("description");
+        Ok(())
+    }
+
+    /// `xx`: removes the highlighted item, after asking unless
+    /// `confirm_delete` is off
+    pub(super) fn remove_node(&mut self) -> Result<(), String> {
+        let node = self.require_node()?;
+        if self.settings.confirm_delete {
+            self.overlay = Some(BarOverlay::Confirm(node));
+            self.mode = Mode::Confirm;
+            Ok(())
+        } else {
+            self.remove(node).map(|_| ())
+        }
+    }
+
+    /// Any key answers the confirm bar; only `y` (either case) removes
+    pub(super) fn answer_confirm(&mut self, key: &str) {
+        self.mode = Mode::Normal;
+        let Some(BarOverlay::Confirm(node)) = self.overlay.take() else {
+            return;
+        };
+        if key.to_lowercase() == "y" {
+            match self.remove(node) {
+                Ok(_) => self.notify(Level::Error, "The items were deleted"),
+                Err(message) => self.notify(Level::Error, message),
+            }
+        } else {
+            self.notify(Level::Info, "The items were retained");
+        }
+    }
+
+    /// Removes an item with everything under it, and their expand state
+    ///
+    /// A cursor left on a removed row stays at the same row number (the next
+    /// item, or the last), like Python. With no workspace left highlighted,
+    /// the right pane goes back to the dashboard.
+    pub fn remove(&mut self, node: Node) -> Result<Removed, String> {
+        let todo_workspace = match node {
+            Node::Todo(id) => self.store.todo_workspace(id),
+            Node::Workspace(_) => None,
+        };
+        let rows_before = self.tree_rows(todo_workspace);
+        let cursor_index = self.tree_state(todo_workspace).index(&rows_before);
+
+        let removed = self.store.remove(node).map_err(db)?;
+        self.fire_removed(&removed);
+
+        for workspace in &removed.workspaces {
+            self.expanded.forget(Node::Workspace(workspace.id));
+            self.todo_trees.remove(&workspace.id);
+        }
+        for todo in &removed.todos {
+            self.expanded.forget(Node::Todo(todo.id));
+        }
+
+        let rows = self.tree_rows(todo_workspace);
+        let state = self.tree_state(todo_workspace);
+        if let Some(index) = cursor_index
+            && state.index(&rows).is_none()
+        {
+            state.cursor = rows
+                .get(index.min(rows.len().saturating_sub(1)))
+                .map(|r| r.node);
+        }
+
+        if self.focus == Focus::Todos && self.current_workspace().is_none() {
+            self.focus = Focus::Workspaces;
+        }
+        Ok(removed)
+    }
+
+    /// `K`/`J`: swaps the highlighted item with its sibling above/below
+    pub(super) fn shift(&mut self, up: bool) -> Result<(), String> {
+        let node = self.require_node()?;
+        self.store.shift(node, up).map(|_| ()).map_err(db)
+    }
+
+    /// `z`: expands or collapses the highlighted item
+    pub(super) fn toggle_expand(&mut self) -> Result<(), String> {
+        let node = self.require_node()?;
+        self.expanded.toggle(node);
+        Ok(())
+    }
+
+    /// `Z`: jumps to the highlighted item's parent and expands or collapses it
+    pub(super) fn toggle_expand_parent(&mut self) -> Result<(), String> {
+        if let Some(parent) = self.store.parent(self.require_node()?) {
+            self.highlight(parent);
+            self.expanded.toggle(parent);
+        }
+        Ok(())
+    }
+
+    /// `c`: completes or reopens the highlighted todo (decision B)
+    pub(super) fn toggle_complete(&mut self) -> Result<(), String> {
+        if self.focus != Focus::Todos {
+            return Ok(());
+        }
+        let id = self.current_todo().ok_or(NO_ITEM)?;
+        let pending = self.store.todo(id).is_some_and(|t| t.pending);
+        self.set_todo_field(id, TodoField::Pending(!pending))
+            .map(|_| ())
+    }
+
+    /// `=`/`-`: raises or lowers the highlighted todo's urgency, within 1–4
+    pub(super) fn change_urgency(&mut self, delta: i64) -> Result<(), String> {
+        if self.focus != Focus::Todos {
+            return Ok(());
+        }
+        let id = self.current_todo().ok_or(NO_ITEM)?;
+        let urgency = self.store.todo(id).map_or(1, |t| t.urgency);
+        self.set_todo_field(id, TodoField::Urgency(urgency + delta))
+            .map(|_| ())
+    }
+}

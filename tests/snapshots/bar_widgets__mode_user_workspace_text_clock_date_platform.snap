@@ -1,0 +1,15 @@
+---
+source: tests/bar_widgets.rs
+expression: "style_dump(&bar(&mut app, 70))"
+---
+ NOR tester Home ab                        Arch Linux  25 Dec  10:30 
+
+a #2E3440 on #8FBCBB
+b #A3BE8C on #81A1C1 bold
+c #2E3440 on #81A1C1
+d #BF616A on #3B4252
+e #ECEFF4 on #3B4252
+f #81A1C1 on #8FBCBB
+g #2E3440 on #81A1C1 bold
+
+aaaaabbbbbbccccccdeeeeeeeeeeeeeeeeeeeeeeeafaaaaaaaaaaaaccccccccggggggg

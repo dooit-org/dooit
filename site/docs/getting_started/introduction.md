@@ -1,22 +1,39 @@
-# Welcome to Dooit's Documentation <3
+# Welcome to dooit's documentation
 
-Dooit is a TUI todo manager aimed to be highly customizable! \
-It's built with [`Textual`](https://textual.textualize.io/)
+dooit is a todo manager for the terminal: workspaces on the left, their todos on the right, Vim-like keys, and a look you can make your own.
 
-Thank you for trying out dooit! I hope you enjoy it. \
-Feel free to open any feature requests if you have great ideas
+These docs are for **dooit v4**, a rewrite of dooit in Rust. It looks and works like dooit v3, starts faster, and uses the same database, so your todos carry over.
 
-## Rich
+## What's in v4
 
-You'd come across various places where you can render customized texts \
-which are provided by the [`rich`](https://rich.readthedocs.io/) library
+- **Workspaces and todos**, nested as deep as you like, with due dates, recurrence, urgency, effort and `@tags`.
+- **A settings file, [`config.toml`](../configuration/toml.md):** themes, keys, columns, the dashboard, the bar and more. Run `dooit config init` for a commented one to start from.
+- **Lua for the rest, [`config.lua`](../configuration/lua.md):** react to events, run code on a timer, write your own bar widgets, column formatters, dashboards and key actions. It's optional.
+- **dooit-extras, built in:** its themes, bar widgets, formatters and scripts are part of dooit now, as settings.
+- **Shell commands** from keys and in the bar, with the highlighted todo passed in environment variables.
+- **Mistakes never stop dooit:** a bad setting keeps its default, and dooit tells you what's wrong and where.
 
-It'd be great if you famaliarize yourself with specifally rich's [`Text`](https://rich.readthedocs.io/en/stable/text.html) and [`Style`](https://rich.readthedocs.io/en/stable/style.html)
+Coming from v3 and its `config.py`? See [Migrating to v4](../extra/migrating_to_v4.md).
 
-## Config File
+## Files
 
-The config file is present in the same place as before
+| File | |
+|---|---|
+| `config.toml` | settings; `dooit config init` writes a commented one |
+| `config.lua` | optional Lua code, next to `config.toml` |
+| `dooit.db` | your workspaces and todos (SQLite), in your data folder |
 
 :::tip :bulb: TIP
-To know the location of the config file, run `dooit config-loc`
+Run `dooit config-loc` to see where the config files go.
 :::
+
+## Command line
+
+```sh
+dooit                   # start dooit
+dooit config init       # write a commented config.toml (never overwrites one)
+dooit config-loc        # print where config.toml and config.lua go
+dooit -c ~/other.toml   # use another config.toml (or another config.lua: -c ~/other.lua)
+dooit --db ~/work.db    # use another database
+dooit -v                # print the version
+```

@@ -12,13 +12,13 @@ hero:
       text: View on Github
       link: https://www.github.com/dooit-org/dooit
 features:
-  - icon: <img width="35" height="35" src="https://img.icons8.com/external-flaticons-lineal-color-flat-icons/64/external-python-mobile-app-development-flaticons-lineal-color-flat-icons.png" alt="Python"/>
+  - icon: ⚙️
     title: Customizable
-    details: Dooit is configured via a Python config file, which makes it highly configurable.
+    details: Themes, keys, columns, the bar and the dashboard, all in one config.toml. Mistakes never stop it from starting.
   - icon: <img width="40" height="40" src="https://img.icons8.com/color/48/electrical.png" alt="Plugin"/>
     title: Extensible
-    details: The config can be expanded even further by using public plugins. Check out dooit-extras!
+    details: An optional config.lua reacts to events and adds your own widgets, formatters and actions. Everything dooit-extras did is built in.
   - icon: <img width="40" height="40" src="https://img.icons8.com/external-flaticons-lineal-color-flat-icons/64/external-palette-creativity-flaticons-lineal-color-flat-icons-2.png" alt="Palette"/>
-    title: Beautiful
-    details: Built with Textual, it has a beautiful UI and supports custom theming and css
+    title: Beautiful and fast
+    details: Seven built-in themes and your own, Vim-like keys, and a single fast binary for Linux, macOS and Windows.
 ---

@@ -1,0 +1,123 @@
+# dooit-extras "config 2" (site/docs/configs/code/config2.py): its theme,
+# layout, column formatting, bar and dashboard in TOML.
+# Icons are written as escapes; they're Nerd Font glyphs.
+
+# its catppuccin differs from the built-in one in three colours
+theme = "catppuccin-extras"
+
+[themes.catppuccin-extras]
+extends = "dooit-catppuccin"
+purple = "#b4befe"
+magenta = "#f5c2e7"
+cyan = "#89dceb"
+primary = "purple"
+secondary = "blue"
+
+[layout]
+todos = ["status", "effort", "description", "due"]
+
+# description_children_count(" ({}) " in primary): sub-workspaces, none when 0
+[workspace.description]
+children = "workspaces"
+format_with_children = "{description}[primary] ({workspaces}) [/]"
+
+# status_icons(...)
+[todo.status]
+completed = { text = "\uf058 ", color = "green", bold = false }
+pending = { text = "\uf059 ", color = "yellow", bold = false }
+overdue = { text = "\uf06a ", color = "red", bold = false }
+
+# urgency_icons(icons=...), with its default colours
+[todo.urgency]
+icons = ["  \U000f0bec", "  \U000f0bef", "  \U000f0bf2", "  \U000f0bf5"]
+
+# due_casual_format() and due_icon(...)
+[todo.due]
+casual = true
+
+[todo.due.icons]
+completed = { text = "\U000f1ad0 " }
+pending = { text = "\U000f1ada " }
+overdue = { text = "\U000f1ae6 " }
+
+# effort_icon(icon=...): the icon in orange, the value plain
+[todo.effort]
+icon = "\U000f1807 "
+color = "orange"
+style_icon_only = true
+
+# todo_description_progress(...), description_highlight_tags(...) and
+# description_strike_completed() (struck and dimmed)
+[todo.description]
+format_with_children = "{description}[green] \uf058 {done}/{total}[/]"
+highlight_tags = "primary"
+tag_format = "\uf02b {}"
+strike_completed = true
+dim_completed = true
+
+# ---------------- bar ----------------
+
+# TextBox(api, " \U000f011b ", bg=theme.magenta)
+[[bar]]
+type = "text"
+text = " \U000f011b "
+format = "{}"
+color = "background1"
+bg = "magenta"
+
+# Spacer(api, width=1)
+[[bar]]
+type = "spacer"
+width = 1
+
+# Mode(api, format_normal=" \U000f0df8 NORMAL ", format_insert=" \U000f06ff INSERT ")
+[[bar]]
+type = "mode"
+format = "{}"
+modes = { normal = { label = " \U000f0df8 NORMAL " }, insert = { label = " \U000f06ff INSERT ", bg = "primary" } }
+
+# Spacer(api, width=0)
+[[bar]]
+type = "spacer"
+
+# WorkspaceProgress(api, fmt=" \U000f07af {}% ", bg=theme.secondary)
+[[bar]]
+type = "workspace_progress"
+format = " \U000f07af {}% "
+bg = "secondary"
+
+# Spacer(api, width=1)
+[[bar]]
+type = "spacer"
+width = 1
+
+# Date(api, fmt=" \U000f00f0 {} "), in extras' primary
+[[bar]]
+type = "date"
+format = " \U000f00f0 {} "
+bg = "primary"
+
+# setup_dashboard: a header, the cat in primary with TODOS in red, then the
+# todos due today that are still pending, and the overdue ones
+[dashboard]
+lines = [
+    "[bold italic secondary]Another day, another opportunity to organize my todos and then procrastinate[/]",
+'''
+[primary]
+   ,-.       _,---._ __  / \
+ /  )    .-'       `./ /   \
+(  (   ,'            `/    /|
+ \  `-"             \'\   / |
+  `.              ,  \ \ /  |
+   /`.          ,'-`----Y   |
+  (            ;        |   '
+  |  ,-.    ,-'         |  /
+  |  | (   |      [red]TODOS[/red] | /
+  )  |  \  `.___________|/
+  `--'   `--'
+    [/]''',
+    "",
+    "",
+    "[green]\U000f0820 Tasks pending today: {due_today}[/]",
+    "[red]\U000f0047 Tasks still overdue: {overdue}[/]",
+]

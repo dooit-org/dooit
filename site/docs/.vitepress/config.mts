@@ -6,7 +6,7 @@ export default defineConfig({
   base: "/dooit/",
   lastUpdated: true,
   themeConfig: {
-    repo: "dooit-org/dooit-extras",
+    repo: "dooit-org/dooit",
     docsDir: "site/docs",
     editLink: {
       pattern: "https://github.com/dooit-org/dooit/edit/main/site/docs/:path",
@@ -26,29 +26,12 @@ export default defineConfig({
         ],
       },
       {
-        text: "Backend API",
-        collapsible: true,
-        collapsed: false,
-        items: [
-          { text: "Introduction", link: "/backend/introduction" },
-          { text: "Workspace", link: "/backend/workspace" },
-          { text: "Todo", link: "/backend/todo" },
-        ],
-      },
-      {
         text: "Configuration",
         collapsible: true,
         collapsed: false,
         items: [
-          { text: "Dooit API", link: "/configuration/dooit_api" },
-          { text: "Vars", link: "/configuration/vars" },
-          { text: "Events", link: "/configuration/events" },
-          { text: "Themes", link: "/configuration/theme" },
-          { text: "Keys", link: "/configuration/keys" },
-          { text: "Layout", link: "/configuration/layout" },
-          { text: "Bar", link: "/configuration/bar" },
-          { text: "Dashboard", link: "/configuration/dashboard" },
-          { text: "Formatter", link: "/configuration/formatter" },
+          { text: "config.toml", link: "/configuration/toml" },
+          { text: "config.lua", link: "/configuration/lua" },
         ],
       },
       {
@@ -56,8 +39,8 @@ export default defineConfig({
         collapsible: true,
         collapsed: false,
         items: [
+          { text: "Migrating to v4", link: "/extra/migrating_to_v4" },
           { text: "Dooit Extras", link: "/extra/dooit_extras" },
-          { text: "Moving from v2", link: "/extra/moving_from_v2" },
         ],
       },
     ],

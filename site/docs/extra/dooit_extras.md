@@ -1,16 +1,13 @@
-# Dooit Extras
+# dooit-extras
 
-Dooit extras is another extension project which contains all different kinds of utilities to make it easy for you to rice your dooit setup!
+[dooit-extras](https://dooit-org.github.io/dooit-extras/) was a companion package for dooit v3 with themes, bar widgets, formatters and scripts for `config.py`.
 
-[See Docs](https://dooit-org.github.io/dooit-extras/)
+**In dooit v4 it's built in**, so you don't need to install it:
 
-## Why a different package?
+- its themes are built-in themes (`theme = "dooit-everforest"`);
+- its bar widgets are [bar widget types](../configuration/toml.md#bar) (`type = "ticker"`);
+- its formatters are [column settings](../configuration/toml.md#todo-columns) (`[todo.due] casual = true`);
+- its scripts are settings and actions (`[appearance] unfocused_opacity`, `toggle_workspaces`);
+- its `Custom` widget is a [Lua widget](../configuration/lua.md#bar-widgets).
 
-Unlike dooit, I think utilities will continously be changed and added which will have a more often release cycle. \
-I would like to help all the users with their config if possible so it'll be better to have a separate repo for all those sorts of stuff
-
-I'll also be making other unique plugins and hopefully others will too!
-
-If you have any requests/ideas, feel free to open an issue.
-
-Thanks <3
+The [migration guide](./migrating_to_v4.md) shows each one next to its v4 version, and dooit-extras' three example configs written as `config.toml`.

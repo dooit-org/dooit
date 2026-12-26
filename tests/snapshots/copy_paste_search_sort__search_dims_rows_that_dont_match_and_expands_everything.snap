@@ -1,0 +1,14 @@
+---
+source: tests/copy_paste_search_sort.rs
+expression: text(&buffer)
+---
+┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                  ┃┃                                                                              ┃
+┃  Alpha (3)       ┃┃  o  Buy milk                                                      -      !1  ┃
+┃  Beta            ┃┃  o  buy Bread                                                     -      !1  ┃
+┃                  ┃┃  o  Call mom                                                      -      !1  ┃
+┃                  ┃┃  └─ !  milk the cow                                           Jan 01 '20 !1  ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ SEARCH  m                                                                                3 matches

@@ -1,0 +1,18 @@
+---
+source: tests/bar_widgets.rs
+expression: "style_dump(&bar(&mut app, 60))"
+---
+  1  2  1                            No Timers  33%  
+
+a #2E3440 on #434C5E
+b #A3BE8C on #434C5E
+c #EBCB8B on #434C5E
+d #BF616A on #434C5E
+e #434C5E on #3B4252
+f #ECEFF4 on #3B4252
+g #8FBCBB on #3B4252
+h #2E3440 on #8FBCBB
+i #2E3440 on #81A1C1
+j #2E3440 on #3B4252
+
+abbbacccadddaeffffffffffffffffffffffffffghhhhhhhhhhhiiiiijjj

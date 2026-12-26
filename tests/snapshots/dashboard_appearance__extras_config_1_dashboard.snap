@@ -1,0 +1,66 @@
+---
+source: tests/dashboard_appearance.rs
+expression: "style_dump(&render(&mut app, 100, 26))"
+---
+┏━ Workspaces ━━━━━┓┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                  ┃┃                                                                              ┃
+┃  Work            ┃┃                                                                              ┃
+┃  Home            ┃┃                                                                              ┃
+┃                  ┃┃         I alone shall stand against the darkness of my overdue tasks         ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                .                             ┃
+┃                  ┃┃                                               / V\                           ┃
+┃                  ┃┃                                             / `  /                           ┃
+┃                  ┃┃                                            <<   |                            ┃
+┃                  ┃┃                                            /    |                            ┃
+┃                  ┃┃                                          /      |                            ┃
+┃                  ┃┃                                        /        |                            ┃
+┃                  ┃┃                                      /    \  \ /                             ┃
+┃                  ┃┃                                     (      ) | |                             ┃
+┃                  ┃┃                             ________|   _/_  | |                             ┃
+┃                  ┃┃                           <__________\______)\__)                            ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                               󰸘 Friday, 25 Dec                               ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ NORMAL                                                                                󰥔  10:30 AM 
+
+a #8FBCBB on #2E3440
+b #2E3440 on #8FBCBB
+c #434C5E on #2E3440
+d #ECEFF4 on #2E3440
+e #8FBCBB on #2E3440 bold italic
+f #81A1C1 on #2E3440 bold italic
+g #ECEFF4 on #3B4252
+h #ECEFF4 on #434C5E
+
+aabbbbbbbbbbbbaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddaaaadddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddffffffffffffffffffddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+aaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+bbbbbbbbggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggbbbbbbhhhhhhhhhh

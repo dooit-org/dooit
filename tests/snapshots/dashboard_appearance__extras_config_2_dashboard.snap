@@ -1,0 +1,71 @@
+---
+source: tests/dashboard_appearance.rs
+expression: style_dump(&buffer)
+---
+┏━ Workspaces ━━━━━┓┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                  ┃┃                                                                              ┃
+┃  Work            ┃┃                                                                              ┃
+┃  Home            ┃┃                                                                              ┃
+┃                  ┃┃ Another day, another opportunity to organize my todos and then procrastinate ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                           ,-.       _,---._ __  / \                          ┃
+┃                  ┃┃                         /  )    .-'       `./ /   \                          ┃
+┃                  ┃┃                        (  (   ,'            `/    /|                         ┃
+┃                  ┃┃                         \  `-"             \'\   / |                         ┃
+┃                  ┃┃                          `.              ,  \ \ /  |                         ┃
+┃                  ┃┃                           /`.          ,'-`----Y   |                         ┃
+┃                  ┃┃                          (            ;        |   '                         ┃
+┃                  ┃┃                          |  ,-.    ,-'         |  /                          ┃
+┃                  ┃┃                          |  | (   |      TODOS | /                           ┃
+┃                  ┃┃                          )  |  \  `.___________|/                            ┃
+┃                  ┃┃                          `--'   `--'                                         ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                           󰠠 Tasks pending today: 2                           ┃
+┃                  ┃┃                           󰁇 Tasks still overdue: 2                           ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┃                  ┃┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ 󰄛   󰷸 NORMAL                                                                              󰃰 Dec 25 
+
+a #B4BEFE on #1E1E2E
+b #1E1E2E on #B4BEFE
+c #45475A on #1E1E2E
+d #CDD6F4 on #1E1E2E
+e #89B4FA on #1E1E2E bold italic
+f #F38BA8 on #1E1E2E
+g #A6E3A1 on #1E1E2E
+h #1E1E2E on #F5C2E7
+i #CDD6F4 on #313244
+
+aabbbbbbbbbbbbaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacdeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaaaaaaaaaaaaaaafffffaaaadddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaaaaaaaaaadddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddaaaaddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddggggggggggggggggggggggggdddddddddddddddddddddddddddc
+addddddddddddddddddacdddddddddddddddddddddddddddffffffffffffffffffffffffdddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+addddddddddddddddddacddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+aaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+hhhibbbbbbbbbbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibbbbbbbbbb

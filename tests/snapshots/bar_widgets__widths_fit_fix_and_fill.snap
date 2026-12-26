@@ -1,0 +1,12 @@
+---
+source: tests/bar_widgets.rs
+expression: "style_dump(&bar(&mut app, 24))"
+---
+ ab               tes   
+
+a #ECEFF4 on #BF616A
+b #ECEFF4 on #3B4252
+c #ECEFF4 on #A3BE8C
+d #2E3440 on #81A1C1
+
+aaaabbcccccccccccddddbbb

@@ -5,6 +5,51 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+# 4.0.0 (unreleased)
+
+dooit is rewritten in Rust: one fast binary for Linux, macOS and Windows, with the same look, the same keys and the same database as v3, so your todos carry over (and v3 can still open them). The config is new: see [Migrating to v4](https://dooit-org.github.io/dooit/extra/migrating_to_v4).
+
+### Added
+
+- `config.toml` for settings: themes, keys, layout, every column's look, the dashboard, the appearance and the bar. `dooit config init` writes a commented one with every setting
+- `config.lua` (Lua 5.4) for the rest: events (`dooit.on`), timers (`dooit.every`), key actions (`dooit.action`), background commands (`dooit.run`), bar widgets (`dooit.widget`), column formatters (`dooit.formatter`), the dashboard (`dooit.dashboard`), and live handles to workspaces and todos with methods to change them
+- Everything dooit-extras offered, built in:
+  - themes: `dooit-dracula`, `dooit-material`, `dooit-nymph` and `dooit-everforest`, next to `dooit-nord`, `dooit-gruvbox` and `dooit-catppuccin`
+  - bar widgets: `platform`, `ticker`, `status_icons`, `workspace_progress`, `powerline` and `workspace`, next to `mode`, `spacer`, `clock`, `date`, `user` and `text`
+  - formatters as settings: status and urgency icons, casual due dates, a style for today's due dates, due icons, effort and recurrence icons, tag and link highlighting, striking and dimming completed todos, progress counts in descriptions
+  - scripts as settings: `[appearance] unfocused_opacity`, `border` and `focused_border`, and the `toggle_workspaces` action
+- Shell commands: keys with `run`, and the `command` bar widget, with the highlighted item in `DOOIT_*` environment variables
+- Dashboard placeholders filled with live counts (`{due_today}`, `{overdue}`, `{pending}`, `{completed}`, `{total}`, `{date}`) and `align`
+- Actions `edit` (any column), `notify`, `set_theme`, `ticker_resume` and `ticker_stop`
+- Your own themes in `config.toml`, extending a built-in one or each other
+- Mistakes in the config never stop dooit: the setting keeps its default, and a box at startup lists each problem with its line and the closest valid value
+
+### Changed
+
+- `config.py` isn't read any more; dooit says so at startup (press `y` to never see that again) and otherwise ignores it. dooit-extras isn't needed
+- No support for older versions: dooit v2's `todo.yaml` is no longer detected (v2 data needs dooit v3's `dooit migrate`)
+- No CSS, and no mouse support
+- `y` (copy the description) says "Copied to clipboard" in the bar
+- Due dates within a week read `Today`, `Tomorrow`, `in 3 days` or `5 days ago` (`[todo.due] relative`, on by default); further away they're short (`Dec 25`, `Jan 02 '27`)
+- No scrollbars: a pane whose items don't fit shows where the cursor is on its bottom border (`11/100`), and a help screen that doesn't fit shows how far down you are (`40%`)
+- Due dates take relative English: `tomorrow at 5pm`, `next fri 9am`, `in 3 days`, `+3d`, `2w`, `noon`, as well as written dates like `31 jan` and `2026-01-31 14:30`. Slashed dates are month first unless the first number can only be a day (`31/01/2026`)
+- Completing works through every level: completing a todo completes everything inside it, completing the last pending todo inside a todo completes that todo, and a pending todo inside reopens every todo above it (v3 went one level). Completing a recurring todo only moves its due date
+- Pasting puts the copied item next to the highlighted one at any depth, in any workspace. A copy is taken when you press `Y`, so later changes to the original don't affect it
+- Search uses smart case (an all-lowercase search ignores case), and dims what doesn't match instead of hiding it. The search bar's `/` can no longer be deleted
+- Sorting keeps the current order of items that compare equal
+- Square brackets in descriptions are shown as typed instead of being read as markup
+- Editing a todo's urgency works, and is kept between 1 and 4; editing its status takes `x` (or `completed`) to complete it
+- Clearer messages for a bad effort, urgency or recurrence, and a recurrence too long to store is refused
+- Pasted text with newlines becomes one line
+- A due time between 00:01 and 00:59 is shown
+- `dooit config-loc` prints the paths of both config files
+- Commands started by keys are stopped after 10 seconds, a failure shows the first error line, `DOOIT_ID` and the todo variables follow the focused list, and `DOOIT_WORKSPACE_ID` is new
+- The platform widget names Windows and macOS (dooit-extras showed "Unknown"), and the `workspace` widget shows nested workspaces as `parent/child`
+- Bar labels, texts and `format` templates take color markup; a spacer's background covers its whole width; all ticker widgets share one stopwatch
+- Multi-line dashboard entries (ASCII art) keep their shape on a narrow pane: they are cut at the edges instead of wrapped
+- Theme colors are theme color names or hex values (`#RRGGBB`, `#RGB`); Rich color names like `bright_red` aren't accepted
+- There's no `dooit migrate`: to move from v2, run v3 once first
+
 # 3.3.4
 
 - Fixed a but where keybind where freezing the ui (#246)

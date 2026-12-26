@@ -1,0 +1,27 @@
+---
+source: tests/help_screen.rs
+expression: text(&buffer)
+---
+                                                                                
+        ▕▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▏        
+        ▕                       Welcome to Dooit!                      ▏        
+        ▕▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▏        
+                                                                                
+                                  Key Bindings                                  
+                                                                                
+            Moving around                                                       
+           j        -> Move the cursor down in the focused list                 
+                                                                                
+            Other                                                               
+           ?        -> Show the help screen                                     
+                                                                                
+            Looks                                                               
+           <ctrl+t> -> Cycle themes                                             
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                            Thanks for using Dooit <3                           
+                    You can find this project on  github ->                     
+                                                                                
+                             Use  escape  to go back

@@ -1,0 +1,28 @@
+---
+source: tests/config_toml.rs
+expression: text(&buffer)
+---
+┏━ Wor… ━┓┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃        ┃┃                                      ┃
+┃  Alph  ┃┃                                      ┃
+┃  a     ┃┃                                      ┃
+┃ ┏━ Problems in config.toml ━━━━━━━━━━━━━━━━━━┓ ┃
+┃ ┃                                            ┃ ┃
+┃ ┃ • theme (line 1): unknown value            ┃ ┃
+┃ ┃   'dooit-gruvbx', did you mean             ┃ ┃
+┃ ┃   'dooit-gruvbox'?                         ┃ ┃
+┃ ┃ • general.confirm_delete (line 3): invalid ┃ ┃
+┃ ┃   type: string "yes", expected a boolean   ┃ ┃
+┃ ┃ • layout.todos[2] (line 5): unknown        ┃ ┃
+┃ ┃   variant `descripton`, expected one of    ┃ ┃
+┃ ┃   `status`, `description`, `due`,          ┃ ┃
+┃ ┃   `urgency`, `effort`, `recurrence`        ┃ ┃
+┃ ┃ • keys.D (line 7): unknown value           ┃ ┃
+┃ ┃   'remove_nod', did you mean               ┃ ┃
+┃ ┃   'remove_node'?                           ┃ ┃
+┃ ┃                                            ┃ ┃
+┃ ┗━━━━━━━━━━━━━━━━ Press any key to continue ━┛ ┃
+┃        ┃┃                                      ┃
+┃        ┃┃                                      ┃
+┗━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ NORMAL                 ? help  10:30:00   tester
