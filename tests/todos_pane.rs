@@ -207,7 +207,7 @@ fn fixed_columns_are_as_wide_as_their_widest_value() {
     // status 1 wide plus a space, due 10, urgency 2
     assert_eq!(
         rows[0],
-        "┃ ▌Work    ┃┃  o  a                         2030-01-02 !1  ┃"
+        "┃  Work    ┃┃  o  a                         2030-01-02 !1  ┃"
     );
     assert_eq!(
         rows[1],
@@ -302,7 +302,7 @@ fn tree_guides_go_on_past_wrapped_descriptions() {
     assert_eq!(
         rows,
         [
-            "┃ ▌Ho  ┃┃  o  A parent whose     - !1  ┃",
+            "┃  Ho  ┃┃  o  A parent whose     - !1  ┃",
             "┃  me  ┃┃  │  words wrap               ┃",
             "┃      ┃┃  ├─ o  A first child   - !1  ┃",
             "┃      ┃┃  │ │   that wraps too        ┃",
@@ -340,21 +340,4 @@ fn nested_rows_move_right_as_a_whole_like_python() {
     };
     assert_eq!(due(rows[0]), due(rows[1]));
     assert_eq!(due(rows[1]), due(rows[2]));
-}
-
-#[test]
-fn the_cursor_row_has_an_accent_bar_in_both_panes() {
-    let mut app = app(sample());
-    press(&mut app, &["j", "tab", "j"]);
-    let buffer = render(&mut app, 100, 14);
-    let theme = Theme::nord();
-    // todos (focused) and workspaces (unfocused): `▌` at the row's left edge
-    let (x, y) = find(&buffer, "Pending with time");
-    assert_eq!(buffer[(x - 4, y)].symbol(), "▌");
-    assert_eq!(buffer[(x - 4, y)].fg, theme.primary);
-    let (x, y) = find(&buffer, "Work ");
-    assert_eq!(buffer[(x - 1, y)].symbol(), "▌");
-    // other rows keep a blank there
-    let (x, y) = find(&buffer, "Home");
-    assert_eq!(buffer[(x - 1, y)].symbol(), " ");
 }

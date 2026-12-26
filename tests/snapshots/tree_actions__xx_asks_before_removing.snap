@@ -5,7 +5,7 @@ expression: text(&buffer)
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
 ┃  Alpha (2)       ┃┃  o  Beta 0                                                             - !1  ┃
-┃ ▌Beta (2)        ┃┃  o  Beta 1                                                             - !1  ┃
+┃  Beta (2)        ┃┃  o  Beta 1                                                             - !1  ┃
 ┃  Gamma (2)       ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃

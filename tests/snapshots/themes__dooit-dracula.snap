@@ -4,7 +4,7 @@ expression: colour_dump(&buffer)
 ---
 ┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃          ┃┃                                              ┃
-┃ ▌Work    ┃┃ ▌!  Overdue           4 days ago (10:30) !4  ┃
+┃  Work    ┃┃  !  Overdue           4 days ago (10:30) !4  ┃
 ┃  (2)     ┃┃  x  Done              2 days ago (10:30) !2  ┃
 ┃  Home    ┃┃  !  Later             3 days ago (10:30) !3  ┃
 ┃          ┃┃                                              ┃
@@ -16,27 +16,25 @@ b #CCCCCC on #5F637E
 c #BD93F9 on #282A36
 d #282A36 on #BD93F9
 e #F8F8F2 on #282A36
-f #BD93F9 on #5F637E
-g #F8F8F2 on #5F637E
-h #BD93F9 on #4F7685 bold
-i #FF5555 on #4F7685 bold
-j #F8F8F2 on #4F7685 bold
-k #50FA7B on #282A36 bold
-l #F1FA8C on #282A36 bold
-m #FF5555 on #282A36 bold
-n #FFB86C on #282A36 bold
-o #282A36 on #5F637E
-p #50FA7B on #5F637E
-q #F1FA8C on #5F637E
-r #FF5555 on #5F637E
-s #F8F8F2 on #44475A
-t #282A36 on #8BE9FD
+f #F8F8F2 on #5F637E
+g #F8F8F2 on #4F7685 bold
+h #FF5555 on #4F7685 bold
+i #50FA7B on #282A36 bold
+j #F1FA8C on #282A36 bold
+k #FF5555 on #282A36 bold
+l #FFB86C on #282A36 bold
+m #282A36 on #5F637E
+n #50FA7B on #5F637E
+o #F1FA8C on #5F637E
+p #FF5555 on #5F637E
+q #F8F8F2 on #44475A
+r #282A36 on #8BE9FD
 
 aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-aefgggggggeacehijjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjiijec
-aeggggggggeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeelleec
-aeeeeeeeeeeaceemeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeenneec
+aeffffffffeaceghggggggggggggggggggggggggggggggggggggggghhgec
+aeffffffffeaceeieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejjeec
+aeeeeeeeeeeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeelleec
 aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc
-ddddddddopppoqqqorrrossssssssssssssssssssttttttttttstttttttt
+ddddddddmnnnmooompppmqqqqqqqqqqqqqqqqqqqqrrrrrrrrrrqrrrrrrrr

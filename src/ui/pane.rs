@@ -249,10 +249,8 @@ fn draw_tree(
         let widths = std::iter::once(lead_width + widths[d])
             .chain(widths[d + 1..].iter().copied())
             .map(|w| Constraint::Length(w as u16));
-        // the left edge is the (always kept) highlight column: an accent bar
-        // on the cursor row, in either pane
-        let accent = Span::styled("▌", Style::new().fg(theme.primary));
-        let table = (Table::new(table_rows, widths).highlight_symbol(accent))
+        // the left edge's space is the (always shown) highlight column
+        let table = (Table::new(table_rows, widths).highlight_symbol(" "))
             .highlight_spacing(HighlightSpacing::Always);
         // selected only to scroll to the cursor
         let mut table_state = TableState::new().with_offset(offset).with_selected(cursor);

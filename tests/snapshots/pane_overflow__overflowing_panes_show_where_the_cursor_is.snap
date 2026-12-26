@@ -4,7 +4,7 @@ expression: text(&buffer)
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃ ▌Alpha (20)      ┃┃  o  Todo 1                                                             - !1  ┃
+┃  Alpha (20)      ┃┃  o  Todo 1                                                             - !1  ┃
 ┃  Space 1         ┃┃  o  Todo 2                                                             - !1  ┃
 ┃  Space 2         ┃┃  o  Todo 3                                                             - !1  ┃
 ┃  Space 3         ┃┃  o  Todo 4                                                             - !1  ┃

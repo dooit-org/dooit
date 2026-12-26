@@ -4,7 +4,7 @@ expression: style_dump(&buffer)
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃ ▌Work (2)        ┃┃ ▌󱓼   Plan the trip 󰌪 travel  1/2                          󱢗 Today (18:00)   ┃
+┃  Work (2)        ┃┃  󱓼   Plan the trip 󰌪 travel  1/2                          󱢗 Today (18:00)   ┃
 ┃  ├─ Meetings     ┃┃  ├─ 󱓻   Book flights                                              -          ┃
 ┃  └─ Reports      ┃┃  └─ 󱓼   Pack 󰌪 bags                                        󱢗 Jan 02 '27      ┃
 ┃  Home            ┃┃  󱓼   Fix [x] in the [b]report[/b]                          󱐚 5 days ago      ┃
@@ -22,11 +22,11 @@ c #83C092 on #2B3339
 d #2B3339 on #83C092
 e #A9A89F on #2B3339
 f #FDF6E3 on #2B3339
-g #5F876E on #343D43
-h #A9A89F on #343D43
-i #83C092 on #5C6B55 bold
+g #A9A89F on #343D43
+h #5F876E on #343D43
+i #FDF6E3 on #5C6B55 bold
 j #DBBC7F on #5C6B55
-k #FDF6E3 on #5C6B55 bold
+k #83C092 on #5C6B55 bold
 l #A7C080 on #5C6B55 bold
 m #DBBC7F on #5C6B55 bold
 n #3A454A on #2B3339
@@ -44,7 +44,7 @@ y #2B3339 on #DBBC7F
 
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
-aeghhhhggggghhhhhheacfijjkkkkkkkkkkkkkkkkiiiiiiiillllllkkkkkkkkkkkkkkkkkkkkkkkkkkmmkkkkkkkkkkkkkkkfc
+aeggggghhhhhggggggeacfijjiiiiiiiiiiiiiiiikkkkkkkklllllliiiiiiiiiiiiiiiiiiiiiiiiiimmiiiiiiiiiiiiiiifc
 aeeaaaeeeeeeeeeeeeeacffnnnooffppppppppppppffffffffffffffffffffffffffffffffffffffffffffffqffffffffffc
 aeeaaaeeeeeeeeeeeeeacffnnnrrfffffffccccccffffffffffffffffffffffffffffffffffffffffrrffffffffffffffffc
 aeeeeeeeeeeeeeeeeeeacffssffffffffffffffffffffffffffffffffffffffffffffffffffffffffssffffffffffffffffc

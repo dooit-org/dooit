@@ -4,7 +4,7 @@ expression: colour_dump(&buffer)
 ---
 ┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃          ┃┃                                              ┃
-┃ ▌Work    ┃┃ ▌!  Overdue           4 days ago (10:30) !4  ┃
+┃  Work    ┃┃  !  Overdue           4 days ago (10:30) !4  ┃
 ┃  (2)     ┃┃  x  Done              2 days ago (10:30) !2  ┃
 ┃  Home    ┃┃  !  Later             3 days ago (10:30) !3  ┃
 ┃          ┃┃                                              ┃
@@ -16,27 +16,25 @@ b #D8DEE9 on #434C5E
 c #8FBCBB on #2E3440
 d #2E3440 on #8FBCBB
 e #ECEFF4 on #2E3440
-f #8FBCBB on #434C5E
-g #ECEFF4 on #434C5E
-h #8FBCBB on #4F5F73 bold
-i #BF616A on #4F5F73 bold
-j #ECEFF4 on #4F5F73 bold
-k #A3BE8C on #2E3440 bold
-l #EBCB8B on #2E3440 bold
-m #BF616A on #2E3440 bold
-n #D08770 on #2E3440 bold
-o #2E3440 on #434C5E
-p #A3BE8C on #434C5E
-q #EBCB8B on #434C5E
-r #BF616A on #434C5E
-s #ECEFF4 on #3B4252
-t #2E3440 on #81A1C1
+f #ECEFF4 on #434C5E
+g #ECEFF4 on #4F5F73 bold
+h #BF616A on #4F5F73 bold
+i #A3BE8C on #2E3440 bold
+j #EBCB8B on #2E3440 bold
+k #BF616A on #2E3440 bold
+l #D08770 on #2E3440 bold
+m #2E3440 on #434C5E
+n #A3BE8C on #434C5E
+o #EBCB8B on #434C5E
+p #BF616A on #434C5E
+q #ECEFF4 on #3B4252
+r #2E3440 on #81A1C1
 
 aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-aefgggggggeacehijjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjiijec
-aeggggggggeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeelleec
-aeeeeeeeeeeaceemeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeenneec
+aeffffffffeaceghggggggggggggggggggggggggggggggggggggggghhgec
+aeffffffffeaceeieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejjeec
+aeeeeeeeeeeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeelleec
 aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc
-ddddddddopppoqqqorrrossssssssssssssssssssttttttttttstttttttt
+ddddddddmnnnmooompppmqqqqqqqqqqqqqqqqqqqqrrrrrrrrrrqrrrrrrrr
