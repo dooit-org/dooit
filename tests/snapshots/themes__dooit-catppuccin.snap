@@ -9,7 +9,7 @@ expression: colour_dump(&buffer)
 ┃  Home    ┃┃  !  Later                 Dec 22 (10:30) !3  ┃
 ┃          ┃┃                                              ┃
 ┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- NORMAL   1  2  2              ? help  10:30:00   tester 
+ NORMAL  x 1 o 2 ! 2              ? help  10:30:00   tester 
 
 a #45475A on #1E1E2E
 b #A6ADC8 on #45475A

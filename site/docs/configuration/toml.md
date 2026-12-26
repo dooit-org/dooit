@@ -422,6 +422,9 @@ type = "mode"
 
 [[bar]]
 type = "status_icons"
+completed_icon = "x "
+pending_icon = "o "
+overdue_icon = "! "
 
 [[bar]]
 type = "spacer"

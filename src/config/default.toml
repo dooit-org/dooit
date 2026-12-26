@@ -101,6 +101,10 @@ type = "mode"
 
 [[bar]]
 type = "status_icons"
+# plain letters, like the panes' statuses: no Nerd Font needed
+completed_icon = "x "
+pending_icon = "o "
+overdue_icon = "! "
 
 [[bar]]
 type = "spacer"
