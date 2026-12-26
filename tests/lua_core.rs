@@ -578,6 +578,10 @@ fn lua_actions_are_bound_from_toml_with_args_and_shown_in_help() {
     );
     // no help text: the name, like built-in actions without one
     assert!(rows.contains(&("H".into(), "plain".into())), "{rows:?}");
+    // Lua actions get a section of their own
+    let groups = app.help_groups();
+    let yours = groups.iter().find(|g| g.name == "Your actions").unwrap();
+    assert!(yours.rows.iter().any(|r| r.keys == "H"), "{yours:?}");
 }
 
 #[test]

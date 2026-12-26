@@ -2,7 +2,8 @@
 //!
 //! Like Python's `HelpScreen`: a "Welcome to Dooit!" header in a tall
 //! border, the key tables on `background2` under a "Key Bindings" title, and
-//! the outro, each 80% of the width and centred, a line apart. The page is
+//! the outro, each 80% of the width and centred, a line apart. The keys are
+//! in sections (`HelpGroup`), in two columns from `TWO_COLUMNS` wide. The page is
 //! drawn onto a canvas as tall as it needs and the screen shows a window of
 //! it; when it doesn't fit, how far down you are shows in the bottom-right
 //! corner (`40%`). The bar doesn't show beneath it.
@@ -22,6 +23,12 @@ use crate::ui::pane::draw_counter;
 use crate::ui::wrap::{hanging, wrap};
 
 pub const HEADER: &str = "Welcome to Dooit!";
+
+/// From this screen width the sections go in two columns
+const TWO_COLUMNS: u16 = 120;
+
+/// Between the two columns
+const GAP: usize = 4;
 
 /// Draws the help screen over the whole `area`, and records how far it can
 /// scroll
@@ -57,7 +64,7 @@ fn render_page(theme: &Theme, groups: &[HelpGroup], width: u16) -> Buffer {
     let column = Layout::horizontal([Constraint::Percentage(80)]).flex(Flex::Center);
     let [area] = column.areas(Rect::new(0, 0, width, 0));
     let header = wrap(&Line::from(HEADER), area.width.saturating_sub(2).into());
-    let keys = table_lines(theme, groups, area.width.saturating_sub(6).into());
+    let keys = key_lines(theme, groups, area.width.saturating_sub(6).into(), width);
     let outro: Vec<Line> = outro_lines(theme)
         .iter()
         .flat_map(|line| wrap(line, area.width.into()))
@@ -100,9 +107,46 @@ fn render_page(theme: &Theme, groups: &[HelpGroup], width: u16) -> Buffer {
     page
 }
 
+/// The sections `width` wide, in two columns on a screen `screen` wide or
+/// wider: the first sections on the left until about half the lines are.
+/// The arrows line up in each column.
+fn key_lines(theme: &Theme, groups: &[HelpGroup], width: usize, screen: u16) -> Vec<Line<'static>> {
+    let table = |groups: &[HelpGroup], width| {
+        let rows = groups.iter().flat_map(|g| &g.rows);
+        let widest = rows.map(|r| r.keys.width()).max().unwrap_or(0);
+        table_lines(theme, groups, width, widest)
+    };
+    if screen < TWO_COLUMNS {
+        return table(groups, width);
+    }
+    let half = width.saturating_sub(GAP) / 2;
+    let heights: Vec<usize> = (groups.chunks(1)).map(|g| table(g, half).len()).collect();
+    let total: usize = heights.iter().sum();
+    let (mut split, mut above) = (0, 0);
+    while split < heights.len() && 2 * above + heights[split] <= total {
+        (above, split) = (above + heights[split], split + 1);
+    }
+    let (left, right) = (table(&groups[..split], half), table(&groups[split..], half));
+    (0..left.len().max(right.len()))
+        .map(|i| {
+            let mut line = left.get(i).cloned().unwrap_or_default();
+            line.push_span(" ".repeat((half + GAP).saturating_sub(line.width())));
+            line.spans
+                .extend(right.get(i).cloned().unwrap_or_default().spans);
+            line
+        })
+        .collect()
+}
+
 /// Each group's title (blank for the unnamed group), its `key -> description`
-/// rows, descriptions wrapping under themselves, and an empty line
-fn table_lines(theme: &Theme, groups: &[HelpGroup], width: usize) -> Vec<Line<'static>> {
+/// rows (keys padded to `widest`), descriptions wrapping under themselves,
+/// and an empty line
+fn table_lines(
+    theme: &Theme,
+    groups: &[HelpGroup],
+    width: usize,
+    widest: usize,
+) -> Vec<Line<'static>> {
     let title = Style::new().fg(theme.background3).bg(theme.primary);
     let arrow = Style::new().fg(blend(theme.foreground1, theme.background2, 0.6));
     let description = Style::new().fg(theme.secondary).bold();
@@ -110,9 +154,9 @@ fn table_lines(theme: &Theme, groups: &[HelpGroup], width: usize) -> Vec<Line<'s
     for group in groups {
         lines.push(match group.name.as_str() {
             "" => Line::default(),
-            name => Line::styled(format!(" {name} "), title),
+            // on the span, so it stays the title's width beside another column
+            name => Line::from(Span::styled(format!(" {name} "), title)),
         });
-        let widest = group.rows.iter().map(|r| r.keys.width()).max().unwrap_or(0);
         for row in &group.rows {
             let pad = " ".repeat(widest - row.keys.width());
             let lead = Line::from(vec![

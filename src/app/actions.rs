@@ -96,6 +96,34 @@ pub enum Action {
     NoOp,
 }
 
+/// The help screen's sections for built-in actions, in order
+pub const GROUPS: [&str; 7] = [
+    "Moving around",
+    "Editing",
+    "Tree",
+    "Completing and urgency",
+    "Copy and paste",
+    "Search and sort",
+    "Other",
+];
+
+impl Action {
+    /// Its section of the help screen (`GROUPS`)
+    pub fn group(self) -> &'static str {
+        use Action::*;
+        GROUPS[match self {
+            SwitchFocus | ToggleWorkspaces | MoveDown | MoveUp | GoToTop | GoToBottom => 0,
+            EditDescription | EditDue | EditRecurrence | EditEffort | Edit => 1,
+            AddSibling | AddChildNode | RemoveNode | ShiftUp | ShiftDown | ToggleExpand
+            | ToggleExpandParent => 2,
+            ToggleComplete | IncreaseUrgency | DecreaseUrgency => 3,
+            CopyDescriptionToClipboard | CopyModel | PasteModelBelow | PasteModelAbove => 4,
+            StartSearch | StartSort => 5,
+            ShowHelp | Notify | SetTheme | TickerResume | TickerStop | Quit | NoOp => 6,
+        }]
+    }
+}
+
 /// The help text of a built-in action
 pub fn action_help(name: &str) -> Option<&'static str> {
     name.parse::<Action>().ok()?.get_message()

@@ -1,12 +1,15 @@
 //! The help screen's state and contents
 //!
 //! The rows come from the live key map, so they show whatever the user bound:
-//! one group per binding `group` (sorted, the unnamed group first, as in
-//! Python), each listing its bindings in key map order with the binding's
-//! `help` or else the action's help text. `no_op` bindings without their own
-//! help are left out, like Python's `<NOP>` ones.
+//! one group per binding `group`, or else the action's section (`GROUPS`),
+//! or "Your actions" for Lua actions and shell commands. The built-in
+//! sections come first, in order, then the others sorted. Each lists its
+//! bindings in key map order with the binding's `help` or else the action's
+//! help text. `no_op` bindings without their own help are left out, like
+//! Python's `<NOP>` ones.
 
-use super::{App, action_help};
+use super::actions::GROUPS;
+use super::{Action, App, action_help};
 
 /// One titled table of the help screen
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,9 +66,17 @@ impl App {
 
     /// What the help screen lists, from the current key map
     pub fn help_groups(&self) -> Vec<HelpGroup> {
-        let group_of = |b: &crate::keys::Binding| b.group.clone().unwrap_or_default();
+        let group_of = |b: &crate::keys::Binding| match &b.group {
+            Some(group) => group.clone(),
+            None => b
+                .action
+                .parse()
+                .map_or("Your actions", Action::group)
+                .into(),
+        };
         let mut names: Vec<String> = self.keys.bindings().map(|(_, b)| group_of(b)).collect();
-        names.sort();
+        let built_in = |n: &String| GROUPS.iter().position(|g| g == n).unwrap_or(GROUPS.len());
+        names.sort_by_key(|n| (built_in(n), n.clone()));
         names.dedup();
 
         names
@@ -114,18 +125,27 @@ mod tests {
     }
 
     #[test]
-    fn default_keys_are_one_unnamed_group_in_default_order() {
+    fn default_keys_are_grouped_by_what_they_do() {
         let groups = app().help_groups();
-        assert_eq!(groups.len(), 1);
-        assert_eq!(groups[0].name, "");
+        let names: Vec<&str> = groups.iter().map(|g| g.name.as_str()).collect();
+        assert_eq!(names, crate::app::actions::GROUPS);
         let first = &groups[0].rows[0];
         assert_eq!(first.keys, "<tab>");
         assert_eq!(
             first.description,
             "Switch focus between the workspace and the todo list"
         );
-        assert_eq!(groups[0].rows.last().unwrap().keys, "?");
-        assert_eq!(groups[0].rows.len(), crate::config::defaults().keys.len());
+        let keys = |i: usize| {
+            groups[i]
+                .rows
+                .iter()
+                .map(|r| r.keys.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(keys(1), ["i", "d", "r", "e"]);
+        assert_eq!(keys(6), ["<ctrl+q>", "?"]);
+        let rows: usize = groups.iter().map(|g| g.rows.len()).sum();
+        assert_eq!(rows, crate::config::defaults().keys.len());
     }
 
     #[test]
@@ -152,13 +172,14 @@ mod tests {
 
         let groups = app.help_groups();
         let names: Vec<&str> = groups.iter().map(|g| g.name.as_str()).collect();
-        // a group of only bare no_op bindings still gets its (empty) table
-        assert_eq!(names, ["", "Alpha", "Looks"]);
-        let keys: Vec<&str> = groups[0].rows.iter().map(|r| r.keys.as_str()).collect();
-        assert_eq!(keys, ["j", "q"]);
-        assert!(groups[1].rows.is_empty());
+        // the built-in sections first, then the user's, sorted; a group of
+        // only bare no_op bindings still gets its (empty) table
+        assert_eq!(names, ["Moving around", "Other", "Alpha", "Looks"]);
+        assert_eq!(groups[0].rows[0].keys, "j");
+        assert_eq!(groups[1].rows[0].keys, "q");
+        assert!(groups[2].rows.is_empty());
         assert_eq!(
-            groups[2].rows,
+            groups[3].rows,
             [HelpRow {
                 keys: "<ctrl+t>".into(),
                 description: "Next theme".into()

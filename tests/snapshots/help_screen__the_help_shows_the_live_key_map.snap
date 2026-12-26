@@ -9,9 +9,11 @@ expression: text(&buffer)
                                                                                 
                                   Key Bindings                                  
                                                                                 
+            Moving around                                                       
+           j        -> Move the cursor down in the focused list                 
                                                                                 
-           j -> Move the cursor down in the focused list                        
-           ? -> Show the help screen                                            
+            Other                                                               
+           ?        -> Show the help screen                                     
                                                                                 
             Looks                                                               
            <ctrl+t> -> Cycle themes                                             

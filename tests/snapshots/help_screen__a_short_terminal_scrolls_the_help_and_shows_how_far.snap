@@ -6,19 +6,19 @@ expression: text(&buffer)
                                                                                                     
                                             Key Bindings                                            
                                                                                                     
-                                                                                                    
+              Moving around                                                                         
              <tab>    -> Switch focus between the workspace and the todo list                       
              j        -> Move the cursor down in the focused list                                   
              k        -> Move the cursor up in the focused list                                     
+             gg       -> Move the cursor to the top of the list                                     
+             G        -> Move the cursor to the bottom of the list                                  
+                                                                                                    
+              Editing                                                                               
              i        -> Start editing the description of the focused item                          
              d        -> Start editing the due date of the todo                                     
              r        -> Start editing the recurrence of the todo                                   
              e        -> Start editing the effort of the todo                                       
+                                                                                                    
+              Tree                                                                                  
              a        -> Add a sibling to highlighted item                                          
-             z        -> Toggle the expansion of the highlighted item                               
-             Z        -> Toggle the expansion of the parent of the highlighted item                 
-             gg       -> Move the cursor to the top of the list                                     
-             G        -> Move the cursor to the bottom of the list                                  
-             A        -> Add a child to the highlighted item                                        
-             J        -> Shift the highlighted item down                                            
-             K        -> Shift the highlighted item up                                        11%
+             z        -> Toggle the expansion of the highlighted item                          7%

@@ -34,8 +34,23 @@ fn find(buffer: &Buffer, needle: &str) -> (u16, u16) {
 fn the_help_screen_lists_every_key() {
     let mut app = app(one_workspace());
     press(&mut app, &["?"]);
-    let buffer = render(&mut app, 100, 50);
+    let buffer = render(&mut app, 100, 60);
     insta::assert_snapshot!(text(&buffer));
+}
+
+#[test]
+fn a_wide_help_shows_two_columns_of_sections() {
+    let mut app = app(one_workspace());
+    press(&mut app, &["?"]);
+    let buffer = render(&mut app, 140, 40);
+    insta::assert_snapshot!(text(&buffer));
+    // sections side by side, the headings on primary
+    let (left, y) = find(&buffer, " Moving around ");
+    let (right, _) = find(&buffer, " Copy and paste ");
+    assert!(right > left + 40, "{left} {right}");
+    assert_eq!(buffer[(left + 1, y)].bg, Theme::default().primary);
+    let (x, y) = find(&buffer, "Toggle the completion");
+    assert_eq!(buffer[(x, y)].fg, Theme::default().secondary);
 }
 
 #[test]
@@ -43,7 +58,7 @@ fn help_colours() {
     let theme = Theme::default();
     let mut app = app(one_workspace());
     press(&mut app, &["?"]);
-    let buffer = render(&mut app, 100, 50);
+    let buffer = render(&mut app, 100, 60);
 
     // the header's border
     let (x, y) = find(&buffer, "Welcome to Dooit!");
@@ -87,9 +102,9 @@ fn a_short_terminal_scrolls_the_help_and_shows_how_far() {
     let buffer = render(&mut app, 100, 20);
     insta::assert_snapshot!(text(&buffer));
 
-    // 3 of 26 lines down; the page keeps its full width
+    // 3 of 38 lines down; the page keeps its full width
     let last = text(&buffer).lines().last().unwrap().to_string();
-    assert!(last.ends_with(" 11%   "), "{last:?}");
+    assert!(last.ends_with(" 7%   "), "{last:?}");
     assert_eq!(find(&buffer, "Key Bindings").0, 44);
 }
 
@@ -98,7 +113,7 @@ fn scrolling_stops_at_the_ends() {
     let mut app = app(one_workspace());
     press_drawn(&mut app, &["?"], 100, 20);
     let max = app.help.unwrap().max_scroll;
-    assert_eq!(max, 26);
+    assert_eq!(max, 38);
     press_drawn(&mut app, &["k"], 100, 20);
     assert_eq!(app.help.unwrap().scroll, 0);
     for _ in 0..40 {

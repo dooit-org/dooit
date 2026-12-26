@@ -138,7 +138,7 @@ List only the keys you want to change; the rest keep their defaults.
 
 - **Key names:** single characters are written as typed (`"j"`, `"G"`, `"+"`, `" "` for space). Other keys go in `<>`: `<tab>`, `<shift+tab>`, `<enter>`, `<escape>`, `<backspace>`, `<delete>`, `<insert>`, `<up>`, `<down>`, `<left>`, `<right>`, `<home>`, `<end>`, `<pageup>`, `<pagedown>`, `<f1>` to `<f12>`, and modifiers like `<ctrl+s>`, `<alt+j>` or `<ctrl+alt+j>`.
 - **Sequences:** `"gg"` or `"<ctrl+x>d"` run after the keys are pressed in turn. There's no timeout; `escape` clears a half-typed sequence.
-- **Binding fields:** `action` (or `run`, below), `args` (a list of texts), `help` (the help screen's description; defaults to the action's own) and `group` (the help screen's heading for it).
+- **Binding fields:** `action` (or `run`, below), `args` (a list of texts), `help` (the help screen's description; defaults to the action's own) and `group` (the help screen's heading for it; defaults to the action's section, like "Moving around" or "Tree", and "Your actions" for Lua actions and `run` keys).
 - `"none"` removes a binding, including from the help screen.
 - Keys work in NORMAL mode. While editing, the editor's own keys apply. `ctrl+c` always quits.
 - Actions you define in [`config.lua`](./lua.md#actions) can be bound the same way, with any `args`.

@@ -83,7 +83,7 @@ fn run_keys_show_in_help_with_their_help_or_command() {
         .map(|(group, r)| (group, r.keys.as_str(), r.description.as_str()))
         .collect();
     assert!(rows.contains(&("Shell", "o", "Say a")), "{rows:?}");
-    assert!(rows.contains(&("", "O", "echo b")), "{rows:?}");
+    assert!(rows.contains(&("Your actions", "O", "echo b")), "{rows:?}");
 }
 
 #[test]
