@@ -4,9 +4,9 @@ expression: colour_dump(&buffer)
 ---
 ┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃          ┃┃                                              ┃
-┃  Work    ┃┃  !  Overdue               Dec 21 (10:30) !4  ┃
-┃  (2)     ┃┃  x  Done                  Dec 23 (10:30) !2  ┃
-┃  Home    ┃┃  !  Later                 Dec 22 (10:30) !3  ┃
+┃  Work    ┃┃  !  Overdue           4 days ago (10:30) !4  ┃
+┃  (2)     ┃┃  x  Done              2 days ago (10:30) !2  ┃
+┃  Home    ┃┃  !  Later             3 days ago (10:30) !3  ┃
 ┃          ┃┃                                              ┃
 ┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  NORMAL  x 1 o 2 ! 2              ? help  10:30:00   tester 

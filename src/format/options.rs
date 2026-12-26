@@ -46,6 +46,8 @@ pub struct DueFormat {
     pub time_format: Strftime,
     /// `%b %d`, plus ` '%y` when it isn't this year, instead of `date_format`
     pub casual: bool,
+    /// `Today`, `Tomorrow`, `in 3 days`, `5 days ago` within a week of now
+    pub relative: bool,
     /// What a date that's today shows instead (its text, if given), over
     /// the column's style
     pub today: Option<StyledText>,

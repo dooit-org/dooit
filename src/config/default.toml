@@ -52,6 +52,7 @@ overdue = { text = "!", color = "red", bold = true }
 date_format = "%Y-%m-%d"
 time_format = "(%H:%M)"
 casual = true
+relative = true
 today = { text = "Today" }
 
 [todo.due.icons]

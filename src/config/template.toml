@@ -81,12 +81,14 @@
 
 ## Date formats follow strftime; the time shows only when one is set.
 ## `casual` shows "Dec 25" (plus " '27" when it isn't this year) instead of
-## date_format. `today` replaces a date that's today (and styles it).
+## date_format. `relative` writes dates within a week as "Tomorrow", "in 3 days"
+## or "5 days ago". `today` replaces a date that's today (and styles it).
 ## `color`, `bg` and `bold` style the date.
 # [todo.due]
 # date_format = "%b %d"
 # time_format = "%H:%M"
 # casual = true
+# relative = true
 # today = { text = "Today", color = "red", bold = true }
 # color = "foreground2"
 # bg = "background2"

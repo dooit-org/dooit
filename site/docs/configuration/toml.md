@@ -47,7 +47,7 @@ dooit starts with its defaults for those settings and shows:
 ```txt
 Problems in config.toml
 • theme (line 1): unknown value 'dooit-gruvbx', did you mean 'dooit-gruvbox'?
-• todo.due.format (line 4): unknown field `format`, expected one of `date_format`, `time_format`, `casual`, `today`, `icons`, `color`, `bg`, `bold`
+• todo.due.format (line 4): unknown field `format`, expected one of `date_format`, `time_format`, `casual`, `relative`, `today`, `icons`, `color`, `bg`, `bold`
 • todo.due.color (line 5): expected a theme color name or a color like '#88C0D0', got 'cyna'
 • keys.<ctrl+g> (line 8): unknown value 'move_dwn', did you mean 'move_down'?
 • bar[1].type (line 11): unknown value 'clok', did you mean 'clock'?
@@ -246,6 +246,7 @@ A todo is overdue when it's pending and its due date has passed. Each status is 
 date_format = "%Y-%m-%d"   # strftime
 time_format = "(%H:%M)"    # added after the date when the due has a time
 casual = true              # "Dec 25", plus " '27" when it isn't this year
+relative = true            # "Tomorrow", "in 3 days", "5 days ago" within a week
 today = { text = "Today", color = "red", bold = true }
 color = "foreground2"
 bg = "background2"
@@ -262,6 +263,7 @@ overdue = { text = "! ", color = "red" }
 | `date_format` | `"%Y-%m-%d"` | how the date is written ([strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html)) |
 | `time_format` | `"(%H:%M)"` | how the time is written, after the date, when the due has one (hour or minute not zero); `""` hides it |
 | `casual` | `true` | write the date as `Dec 25`, or `Dec 25 '27` in another year, instead of `date_format`; `false` uses `date_format` |
+| `relative` | `true` | within a week of today, write the date as `Today`, `Tomorrow`, `Yesterday`, `in 3 days` or `5 days ago`; further away, `casual` or `date_format` applies |
 | `today` | `{ text = "Today" }` | a styled entry for a due date that's today: `text` replaces the date, and its style goes over the date's |
 | `color`, `bg`, `bold` | none | the date's style |
 | `[todo.due.icons]` | empty | an icon before the date, by status: `pending`, `completed`, `overdue` (styled entries) |

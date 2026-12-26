@@ -184,10 +184,10 @@ impl Formatter<'_> {
         };
         let format = &self.formats.todo.due;
         let mut style = style(&format.color, &format.bg, format.bold);
-        let mut text = if format.casual {
-            casual_date(due, self.now)
-        } else {
-            strftime(due, &format.date_format)
+        let mut text = match relative_date(due, self.now).filter(|_| format.relative) {
+            Some(text) => text,
+            None if format.casual => casual_date(due, self.now),
+            None => strftime(due, &format.date_format),
         };
         if let Some(today) = &format.today
             && due.date() == self.now.date()
@@ -219,6 +219,18 @@ fn styled(text: &StyledText) -> Markup {
 }
 
 /// `%b %d`, plus ` '%y` when it isn't this year, like dooit-extras'
+/// `Today`, `Tomorrow`, `in 3 days`, `5 days ago`: within a week of now
+fn relative_date(due: NaiveDateTime, now: NaiveDateTime) -> Option<String> {
+    Some(match (due.date() - now.date()).num_days() {
+        0 => "Today".into(),
+        1 => "Tomorrow".into(),
+        -1 => "Yesterday".into(),
+        days @ 2..=7 => format!("in {days} days"),
+        days @ -7..=-2 => format!("{} days ago", -days),
+        _ => return None,
+    })
+}
+
 /// `due_casual_format` (its time part is `time_format`)
 fn casual_date(due: NaiveDateTime, now: NaiveDateTime) -> String {
     let pattern = if due.year() == now.year() {
@@ -393,7 +405,7 @@ mod tests {
 
     #[test]
     fn due_shows_the_time_only_when_it_isnt_midnight() {
-        let formats = formats("[todo.due]\ncasual = false");
+        let formats = formats("[todo.due]\nrelative = false\ncasual = false");
         let mut t = todo();
         let cell = |t: &Todo| text(&cell_with(&formats, t, TodoColumn::Due));
 
@@ -487,7 +499,7 @@ mod tests {
 
     #[test]
     fn casual_dates_drop_the_year_when_its_this_year() {
-        let formats = formats("[todo.due]\ncasual = true");
+        let formats = formats("[todo.due]\nrelative = false\ncasual = true");
         let mut t = todo();
         let cell = |t: &Todo| text(&cell_with(&formats, t, TodoColumn::Due));
         t.due = Some(at("2026-12-27 00:00:00"));
@@ -499,9 +511,31 @@ mod tests {
     }
 
     #[test]
+    fn relative_dates_within_a_week() {
+        // now is 2026-12-25 10:30 in these tests
+        let formats = formats("[todo.due]\nrelative = true\ncasual = true");
+        let mut t = todo();
+        let cell = |t: &Todo| text(&cell_with(&formats, t, TodoColumn::Due));
+        for (due, want) in [
+            ("2026-12-25 00:00:00", "Today"),
+            ("2026-12-26 18:00:00", "Tomorrow (18:00)"),
+            ("2026-12-24 00:00:00", "Yesterday"),
+            ("2026-12-28 00:00:00", "in 3 days"),
+            ("2026-12-20 00:00:00", "5 days ago"),
+            ("2027-01-01 00:00:00", "in 7 days"),
+            // further away: the casual (or date_format) date
+            ("2027-01-02 00:00:00", "Jan 02 '27"),
+        ] {
+            t.due = Some(at(due));
+            assert_eq!(cell(&t), want, "{due}");
+        }
+    }
+
+    #[test]
     fn date_and_time_formats_are_strftime() {
-        let mut formats =
-            formats("[todo.due]\ncasual = false\ndate_format = '%d/%m'\ntime_format = '@%H'");
+        let mut formats = formats(
+            "[todo.due]\nrelative = false\ncasual = false\ndate_format = '%d/%m'\ntime_format = '@%H'",
+        );
         let mut t = todo();
         t.due = Some(at("2027-01-02 14:05:00"));
         assert_eq!(text(&cell_with(&formats, &t, TodoColumn::Due)), "02/01 @14");
@@ -516,7 +550,7 @@ mod tests {
     fn today_replaces_the_date_and_styles_over_the_due_style() {
         let theme = Theme::nord();
         let formats = formats(
-            "[todo.due]\ncasual = false\ncolor = 'blue'\ntoday = { text = 'Today', color = 'red', bold = true }",
+            "[todo.due]\nrelative = false\ncasual = false\ncolor = 'blue'\ntoday = { text = 'Today', color = 'red', bold = true }",
         );
         let mut t = todo();
         t.due = Some(at("2026-12-25 18:00:00"));
@@ -535,7 +569,7 @@ mod tests {
     fn due_icons_follow_the_status() {
         let theme = Theme::nord();
         let formats = formats(
-            "[todo.due]\ncasual = false\n[todo.due.icons]\npending = { text = 'P ' }\ncompleted = { text = 'C ' }\n\
+            "[todo.due]\nrelative = false\ncasual = false\n[todo.due.icons]\npending = { text = 'P ' }\ncompleted = { text = 'C ' }\n\
              overdue = { text = 'O ' }",
         );
         let mut t = todo();

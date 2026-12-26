@@ -30,6 +30,7 @@ dooit is rewritten in Rust: one fast binary for Linux, macOS and Windows, with t
 - No support for older versions: dooit v2's `todo.yaml` is no longer detected (v2 data needs dooit v3's `dooit migrate`)
 - No CSS, and no mouse support
 - `y` (copy the description) says "Copied to clipboard" in the bar
+- Due dates within a week read `Today`, `Tomorrow`, `in 3 days` or `5 days ago` (`[todo.due] relative`, on by default); further away they're short (`Dec 25`, `Jan 02 '27`)
 - No scrollbars: a pane whose items don't fit shows where the cursor is on its bottom border (`11/100`), and a help screen that doesn't fit shows how far down you are (`40%`)
 - Due dates take relative English: `tomorrow at 5pm`, `next fri 9am`, `in 3 days`, `+3d`, `2w`, `noon`, as well as written dates like `31 jan` and `2026-01-31 14:30`. Slashed dates are month first unless the first number can only be a day (`31/01/2026`)
 - Completing works through every level: completing a todo completes everything inside it, completing the last pending todo inside a todo completes that todo, and a pending todo inside reopens every todo above it (v3 went one level). Completing a recurring todo only moves its due date

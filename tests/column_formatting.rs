@@ -127,10 +127,16 @@ fn the_default_look_is_unchanged() {
 }
 
 #[test]
-fn due_dates_are_casual_by_default_but_edit_in_full() {
+fn due_dates_are_relative_or_casual_by_default_but_edit_in_full() {
     let mut app = started("");
     let screen = text(&scene(&mut app));
-    for due in ["Today (18:00)", "Jan 02 '27", "Dec 20", "Dec 01 (09:00)"] {
+    // within a week relative, further away casual
+    for due in [
+        "Today (18:00)",
+        "5 days ago",
+        "Jan 02 '27",
+        "Dec 01 (09:00)",
+    ] {
         assert!(screen.contains(due), "{due} in\n{screen}");
     }
     press(&mut app, &["d"]);

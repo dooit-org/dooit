@@ -604,7 +604,7 @@ format_with_children = "{description}[/]"
         problems,
         [
             "todo.due.casul (line 2): unknown field `casul`, expected one of `date_format`, \
-             `time_format`, `casual`, `today`, `icons`, `color`, `bg`, `bold`",
+             `time_format`, `casual`, `relative`, `today`, `icons`, `color`, `bg`, `bold`",
             "todo.due.date_format (line 3): expected a strftime pattern like '%Y-%m-%d', got '%Q'",
             "todo.due.icons.done (line 5): unknown field `done`, expected one of `pending`, \
              `completed`, `overdue`",

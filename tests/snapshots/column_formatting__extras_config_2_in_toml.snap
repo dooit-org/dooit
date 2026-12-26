@@ -7,7 +7,7 @@ expression: style_dump(&buffer)
 ┃  Work (2)        ┃┃     󱠇 3 Plan the trip  travel  1/2                      󱫚 Today (18:00)   ┃
 ┃  ├─ Meetings     ┃┃  ├─    󱠇 0 Book flights                                          -          ┃
 ┃  └─ Reports      ┃┃  └─    󱠇 0 Pack  bags                                    󱫚 Jan 02 '27      ┃
-┃  Home            ┃┃     󱠇 0 Fix [x] in the [b]report[/b]                      󱫦 Dec 20          ┃
+┃  Home            ┃┃     󱠇 0 Fix [x] in the [b]report[/b]                      󱫦 5 days ago      ┃
 ┃  Empty           ┃┃     󱠇 1 Send the  weekly notes                           󱫐 Dec 01 (09:00)  ┃
 ┃                  ┃┃     󱠇 0 Someday                                                  -          ┃
 ┃                  ┃┃                                                                              ┃
