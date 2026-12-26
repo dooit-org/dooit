@@ -201,6 +201,7 @@ fn due_editing_reads_dates_and_keeps_the_old_one_on_nonsense() {
 fn the_due_column_grows_while_typing() {
     let (store, _, _) = sample();
     let mut app = on_first_todo(store);
+    app.formats.todo.due.casual = false;
     press(&mut app, &["j", "d"]);
     type_text(&mut app, "2027-03-04 10:15 am");
     let (buffer, cursor) = render_cursor(&mut app, 100, 8);

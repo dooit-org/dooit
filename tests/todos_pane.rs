@@ -75,6 +75,7 @@ fn find(buffer: &Buffer, needle: &str) -> (u16, u16) {
 fn nested_todos_with_every_status_and_empty_values() {
     let mut app = app(sample());
     app.settings.expand_todos = true;
+    app.formats.todo.due.casual = false;
     // highlight Work, focus the todos, highlight "No urgency"
     press(&mut app, &["j", "tab", "j", "j", "j", "j", "j"]);
     let buffer = render(&mut app, 100, 14);
@@ -198,6 +199,7 @@ fn fixed_columns_are_as_wide_as_their_widest_value() {
     let mut app = app(store);
     // the workspace counts would wrap in this narrow pane
     app.formats.workspace.description.format_with_children = None;
+    app.formats.todo.due.casual = false;
     press(&mut app, &["j"]);
     let buffer = render(&mut app, 60, 8);
     let screen = text(&buffer);

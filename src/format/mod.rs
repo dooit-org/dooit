@@ -393,9 +393,9 @@ mod tests {
 
     #[test]
     fn due_shows_the_time_only_when_it_isnt_midnight() {
-        let theme = Theme::nord();
+        let formats = formats("[todo.due]\ncasual = false");
         let mut t = todo();
-        let cell = |t: &Todo| text(&todo_cell(&theme, t, TodoColumn::Due, now()));
+        let cell = |t: &Todo| text(&cell_with(&formats, t, TodoColumn::Due));
 
         assert_eq!(cell(&t), "");
         t.due = Some(at("2027-01-02 00:00:00"));
@@ -500,7 +500,8 @@ mod tests {
 
     #[test]
     fn date_and_time_formats_are_strftime() {
-        let mut formats = formats("[todo.due]\ndate_format = '%d/%m'\ntime_format = '@%H'");
+        let mut formats =
+            formats("[todo.due]\ncasual = false\ndate_format = '%d/%m'\ntime_format = '@%H'");
         let mut t = todo();
         t.due = Some(at("2027-01-02 14:05:00"));
         assert_eq!(text(&cell_with(&formats, &t, TodoColumn::Due)), "02/01 @14");
@@ -515,7 +516,7 @@ mod tests {
     fn today_replaces_the_date_and_styles_over_the_due_style() {
         let theme = Theme::nord();
         let formats = formats(
-            "[todo.due]\ncolor = 'blue'\ntoday = { text = 'Today', color = 'red', bold = true }",
+            "[todo.due]\ncasual = false\ncolor = 'blue'\ntoday = { text = 'Today', color = 'red', bold = true }",
         );
         let mut t = todo();
         t.due = Some(at("2026-12-25 18:00:00"));
@@ -534,7 +535,7 @@ mod tests {
     fn due_icons_follow_the_status() {
         let theme = Theme::nord();
         let formats = formats(
-            "[todo.due.icons]\npending = { text = 'P ' }\ncompleted = { text = 'C ' }\n\
+            "[todo.due]\ncasual = false\n[todo.due.icons]\npending = { text = 'P ' }\ncompleted = { text = 'C ' }\n\
              overdue = { text = 'O ' }",
         );
         let mut t = todo();

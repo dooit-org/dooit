@@ -4,10 +4,10 @@ expression: "style_dump(&render(&mut app, 60, 9))"
 ---
 ┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                                                          ┃
-┃  o  Write the report              2026-12-25 (18:00) !1  ┃
-┃  !  Call Bob                      2026-12-25 (08:00) !1  ┃
-┃  x  Done already                  2026-12-25 (09:00) !1  ┃
-┃  o  Someday                               -          !1  ┃
+┃  o  Write the report                   Today (18:00) !1  ┃
+┃  !  Call Bob                           Today (08:00) !1  ┃
+┃  x  Done already                       Today (09:00) !1  ┃
+┃  o  Someday                                  -       !1  ┃
 ┃                                                          ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  NORMAL   1  3  1              ? help  10:30:00   tester 
@@ -34,7 +34,7 @@ acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
 accdccccccccccccccccccccccccccccccccccccccccccccccccccceecca
 acfgfffffffffffffffffffffffffffffffffffffffffffffffffffhhfca
 acceccccccccccccccccccccccccccccccccccccccccccccccccccceecca
-accdccccccccccccccccccccccccccccccccccccccccicccccccccceecca
+accdccccccccccccccccccccccccccccccccccccccccccciccccccceecca
 acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 bbbbbbbbjkkkjllljmmmjnnnnnnnnnnnnnoooooonppppppppppnpppppppp

@@ -4,10 +4,10 @@ expression: "style_dump(&render(&mut app, 60, 10))"
 ---
 ┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃          ┃┃                                              ┃
-┃  Work    ┃┃  o  Write the report  2026-12-25 (18:00) !1  ┃
-┃  (3)     ┃┃  !  Call Bob          2026-12-25 (08:00) !1  ┃
-┃  Home    ┃┃  x  Done already      2026-12-25 (09:00) !1  ┃
-┃  (1)     ┃┃  o  Someday                   -          !1  ┃
+┃  Work    ┃┃  o  Write the report       Today (18:00) !1  ┃
+┃  (3)     ┃┃  !  Call Bob               Today (08:00) !1  ┃
+┃  Home    ┃┃  x  Done already           Today (09:00) !1  ┃
+┃  (1)     ┃┃  o  Someday                      -       !1  ┃
 ┃          ┃┃                                              ┃
 ┃          ┃┃                                              ┃
 ┗━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -42,7 +42,7 @@ aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
 aeggggggggeacfhihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhjjhfc
 aegkkkggggeacfflfffffffffffffffffffffffffffffffffffffffmmffc
 aeeeeeeeeeeacffmfffffffffffffffffffffffffffffffffffffffmmffc
-aeennneeeeeacffoffffffffffffffffffffffffffffpffffffffffmmffc
+aeennneeeeeacffofffffffffffffffffffffffffffffffpfffffffmmffc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
 aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc

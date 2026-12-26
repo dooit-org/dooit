@@ -51,7 +51,8 @@ overdue = { text = "!", color = "red", bold = true }
 [todo.due]
 date_format = "%Y-%m-%d"
 time_format = "(%H:%M)"
-casual = false
+casual = true
+today = { text = "Today" }
 
 [todo.due.icons]
 pending = { text = "", color = "yellow" }

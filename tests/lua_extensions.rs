@@ -426,7 +426,7 @@ fn formatter_keys_are_checked() {
 #[test]
 fn a_failing_formatter_falls_back_and_is_notified_once() {
     let lua = "dooit.formatter('todo.due', function(due) error('boom') end)";
-    let mut app = started("", lua);
+    let mut app = started("[todo.due]\ncasual = false", lua);
     select_a(&mut app);
     let buffer = screen(&mut app);
     // the TOML due date
@@ -466,7 +466,7 @@ fn formatters_and_the_dashboard_cant_change_items() {
 fn a_formatter_that_takes_too_long_is_stopped_and_dropped() {
     let lua = "calls = 0
                dooit.formatter('todo.due', function() calls = calls + 1; while true do end end)";
-    let mut app = started("", lua);
+    let mut app = started("[todo.due]\ncasual = false", lua);
     dooit::lua::set_time_limit(app.lua.as_ref().unwrap(), Duration::from_millis(50));
     select_a(&mut app);
     let buffer = screen(&mut app);

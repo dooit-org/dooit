@@ -96,7 +96,7 @@ Type a date the way you'd say it:
 | `in 3 days`, `3 days`, `+3d`, `2w`, `next month` | that far from today |
 | `31/01/2025`, `01/31/2025` | 31 January 2025 (month first unless the first number can only be a day) |
 
-What you leave out is taken from today (and 00:00 for the time). An empty value removes the due date, and text dooit can't read keeps the old date. The time is shown only when it isn't midnight.
+What you leave out is taken from today (and 00:00 for the time). An empty value removes the due date, and text dooit can't read keeps the old date. The list shows dates the short way: `Today (18:00)`, `Dec 27`, or `Jan 02 '27` in another year; the time only when it isn't midnight. `d` still starts from the full date (`2026-12-25 18:00`). See [`[todo.due]`](../configuration/toml.md#due) to change this.
 
 ### Urgency
 

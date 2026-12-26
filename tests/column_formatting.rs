@@ -127,6 +127,18 @@ fn the_default_look_is_unchanged() {
 }
 
 #[test]
+fn due_dates_are_casual_by_default_but_edit_in_full() {
+    let mut app = started("");
+    let screen = text(&scene(&mut app));
+    for due in ["Today (18:00)", "Jan 02 '27", "Dec 20", "Dec 01 (09:00)"] {
+        assert!(screen.contains(due), "{due} in\n{screen}");
+    }
+    press(&mut app, &["d"]);
+    let input = app.editing.as_ref().unwrap().input.value();
+    assert_eq!(input, "2026-12-25 18:00");
+}
+
+#[test]
 fn typed_brackets_stay_literal_with_markup_templates() {
     let mut app = started(
         "[todo.description]\nformat = \"[bold]{description}[/]\"\nhighlight_tags = \"red\"\n",

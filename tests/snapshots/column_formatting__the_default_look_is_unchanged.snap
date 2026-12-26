@@ -4,12 +4,12 @@ expression: "style_dump(&scene(&mut started(\"\")))"
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃  Work (3)        ┃┃  o  Plan the trip @travel                             2026-12-25 (18:00) !2  ┃
-┃  ├─ Meetings     ┃┃  ├─ x  Book flights                                           -          !1  ┃
-┃  └─ Reports      ┃┃  └─ o  Pack @bags                                     2027-01-02         !1  ┃
-┃  Home (1)        ┃┃  !  Fix [x] in the [b]report[/b]                      2026-12-20         !4  ┃
-┃  Empty           ┃┃  x  Send the @weekly notes                            2026-12-01 (09:00) !1  ┃
-┃                  ┃┃  o  Someday                                                   -          -   ┃
+┃  Work (3)        ┃┃  o  Plan the trip @travel                                 Today (18:00)  !2  ┃
+┃  ├─ Meetings     ┃┃  ├─ x  Book flights                                             -        !1  ┃
+┃  └─ Reports      ┃┃  └─ o  Pack @bags                                         Jan 02 '27     !1  ┃
+┃  Home (1)        ┃┃  !  Fix [x] in the [b]report[/b]                          Dec 20         !4  ┃
+┃  Empty           ┃┃  x  Send the @weekly notes                                Dec 01 (09:00) !1  ┃
+┃                  ┃┃  o  Someday                                                     -        -   ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
@@ -40,11 +40,11 @@ t #2E3440 on #81A1C1
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeffffffgggfffffffeacehihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhiihec
-aeeaaaeeeeeeeeeeeeeaceeaaajeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeekeeeeeeeeeejjeec
+aeeaaaeeeeeeeeeeeeeaceeaaajeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeekeeeeeeeejjeec
 aeeaaaeeeeeeeeeeeeeaceeaaaleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejjeec
 aeeeeeeekkkeeeeeeeeaceemeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeemmeec
 aeeeeeeeeeeeeeeeeeeaceejeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejjeec
-aeeeeeeeeeeeeeeeeeeaceeleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeekeeeeeeeeeekeeec
+aeeeeeeeeeeeeeeeeeeaceeleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeekeeeeeeeekeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec

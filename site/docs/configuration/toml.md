@@ -245,7 +245,7 @@ A todo is overdue when it's pending and its due date has passed. Each status is 
 [todo.due]
 date_format = "%Y-%m-%d"   # strftime
 time_format = "(%H:%M)"    # added after the date when the due has a time
-casual = false             # "Dec 25", plus " '27" when it isn't this year
+casual = true              # "Dec 25", plus " '27" when it isn't this year
 today = { text = "Today", color = "red", bold = true }
 color = "foreground2"
 bg = "background2"
@@ -261,8 +261,8 @@ overdue = { text = "! ", color = "red" }
 |---|---|---|
 | `date_format` | `"%Y-%m-%d"` | how the date is written ([strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html)) |
 | `time_format` | `"(%H:%M)"` | how the time is written, after the date, when the due has one (hour or minute not zero); `""` hides it |
-| `casual` | `false` | write the date as `Dec 25`, or `Dec 25 '27` in another year, instead of `date_format` |
-| `today` | none | a styled entry for a due date that's today: `text` replaces the date, and its style goes over the date's |
+| `casual` | `true` | write the date as `Dec 25`, or `Dec 25 '27` in another year, instead of `date_format`; `false` uses `date_format` |
+| `today` | `{ text = "Today" }` | a styled entry for a due date that's today: `text` replaces the date, and its style goes over the date's |
 | `color`, `bg`, `bold` | none | the date's style |
 | `[todo.due.icons]` | empty | an icon before the date, by status: `pending`, `completed`, `overdue` (styled entries) |
 
