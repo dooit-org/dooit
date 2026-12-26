@@ -54,8 +54,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         }
     }
     if let Some(percent) = (help.scroll * 100).checked_div(help.max_scroll) {
-        let style = Style::new().fg(theme.background1).bg(theme.primary);
-        draw_counter(buffer, area, &format!("{percent}%"), style);
+        draw_counter(buffer, area, &format!("{percent}%"), theme.primary);
     }
 }
 

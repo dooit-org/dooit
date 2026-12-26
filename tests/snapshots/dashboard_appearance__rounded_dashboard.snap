@@ -16,9 +16,10 @@ b #2E3440 on #8FBCBB
 c #434C5E on #2E3440
 d #ECEFF4 on #2E3440
 e #8D919A on #2E3440
-f #ECEFF4 on #3B4252
-g #9398A3 on #3B4252
-h #2E3440 on #81A1C1
+f #8FBCBB on #2E3440 bold
+g #ECEFF4 on #3B4252
+h #9398A3 on #3B4252
+i #2E3440 on #81A1C1
 
 aabbbbbbbbaacccccccccccccccccccccccccccccccccccccccccccccccc
 addddddddddacddddddddddddddddddddddddddddddddddddddddddddddc
@@ -26,5 +27,5 @@ addddddddddacddddddddddddddddddddddddddddddddddddddddddddddc
 addeeedddddacddddddddddddddddddddddddddddddddddddddddddddddc
 addddddddddacddddddddddddddddddddddddddddddddddddddddddddddc
 addddddddddacddddddddddddddddddddddddddddddddddddddddddddddc
-aaaaabbbbbaacccccccccccccccccccccccccccccccccccccccccccccccc
-bbbbbbbbffffffffffffffffffffffffffggggggfhhhhhhhhhhfhhhhhhhh
+aaaaafffffaacccccccccccccccccccccccccccccccccccccccccccccccc
+bbbbbbbbgggggggggggggggggggggggggghhhhhhgiiiiiiiiiigiiiiiiii

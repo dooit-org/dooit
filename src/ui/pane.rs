@@ -29,12 +29,13 @@ fn label_style(theme: &Theme, focused: bool) -> Style {
     }
 }
 
-/// `text` near the bottom-right corner of `area`, like a title on the bottom
-/// border: there's no scrollbar, so this says where you are in a long list
-pub fn draw_counter(buffer: &mut Buffer, area: Rect, text: &str, style: Style) {
+/// `text` near the bottom-right corner of `area`, in bold `color` on the
+/// bottom border: there's no scrollbar, so this says where you are in a list
+pub fn draw_counter(buffer: &mut Buffer, area: Rect, text: &str, color: Color) {
     let text = format!(" {text} ");
     let width = text.width() as u16;
     if area.width >= width + 4 && area.height > 0 {
+        let style = Style::new().fg(color).add_modifier(Modifier::BOLD);
         buffer.set_string(area.right() - 2 - width, area.bottom() - 1, text, style);
     }
 }
@@ -261,12 +262,12 @@ fn draw_tree(
         if heights.iter().sum::<usize>() > usize::from(inner.height) {
             let position = cursor.map_or("-".into(), |i| (i + 1).to_string());
             let counter = format!("{position}/{}", rows.len());
-            draw_counter(
-                frame.buffer_mut(),
-                area,
-                &counter,
-                label_style(theme, focused),
-            );
+            let color = if focused {
+                theme.primary
+            } else {
+                theme.foreground1
+            };
+            draw_counter(frame.buffer_mut(), area, &counter, color);
         }
     }
 

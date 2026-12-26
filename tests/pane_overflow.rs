@@ -6,6 +6,7 @@ mod common;
 use common::{app, press, render, text};
 use dooit::store::{Store, TodoParent};
 use dooit::theme::Theme;
+use ratatui::style::Modifier;
 
 /// "Alpha" with 20 todos, then 15 more workspaces
 fn crowded() -> Store {
@@ -34,11 +35,14 @@ fn overflowing_panes_show_where_the_cursor_is() {
     assert!(bottom.contains("━ 1/16 ━┛"), "{bottom}");
     assert!(bottom.contains("━ -/20 ━┛"), "{bottom}");
 
-    // styled like the title: a pill in the border colour
+    // bold coloured text on the border, no background of its own: primary
+    // in the focused pane
     let theme = Theme::default();
-    let (x, _) = bottom.char_indices().find(|(_, c)| *c == '1').unwrap();
-    let x = bottom[..x].chars().count() as u16;
-    assert_eq!(buffer[(x, 10)].bg, theme.background3);
+    let column = |c| bottom[..bottom.find(c).unwrap()].chars().count() as u16;
+    let (one, dash) = (&buffer[(column("1/16"), 10)], &buffer[(column("-/20"), 10)]);
+    assert_eq!((one.fg, one.bg), (theme.foreground1, theme.background1));
+    assert_eq!((dash.fg, dash.bg), (theme.primary, theme.background1));
+    assert!(one.modifier.contains(Modifier::BOLD) && dash.modifier.contains(Modifier::BOLD));
 }
 
 #[test]
