@@ -4,7 +4,7 @@ expression: "style_dump(&render(&mut app, 60, 8))"
 ---
 ╔═ Works… ═╗╭─ Todos ──────────────────────────────────────╮
 ║          ║│                                              │
-║  Work    ║│  o  Write the report       Today (18:00) !1  │
+║ ▌Work    ║│  o  Write the report       Today (18:00) !1  │
 ║  (3)     ║│  !  Call Bob               Today (08:00) !1  │
 ║  Home    ║│  x  Done already           Today (09:00) !1  │
 ║          ║│                                              │
@@ -17,24 +17,25 @@ c #363D4C on #2E3440
 d #727883 on #363D4C
 e #ECEFF4 on #2E3440
 f #7A7E88 on #2E3440
-g #ECEFF4 on #4F5F73 bold
-h #79705E on #2E3440 bold
-i #5C6B5E on #2E3440 bold
-j #ECEFF4 on #4F5F73 bold dim
-k #684650 on #2E3440 bold
-l #2E3440 on #434C5E
-m #A3BE8C on #434C5E
-n #EBCB8B on #434C5E
-o #BF616A on #434C5E
-p #ECEFF4 on #3B4252
-q #ECEFF4 on #3B4252 dim
-r #2E3440 on #81A1C1
+g #8FBCBB on #4F5F73 bold
+h #ECEFF4 on #4F5F73 bold
+i #79705E on #2E3440 bold
+j #5C6B5E on #2E3440 bold
+k #ECEFF4 on #4F5F73 bold dim
+l #684650 on #2E3440 bold
+m #2E3440 on #434C5E
+n #A3BE8C on #434C5E
+o #EBCB8B on #434C5E
+p #BF616A on #434C5E
+q #ECEFF4 on #3B4252
+r #ECEFF4 on #3B4252 dim
+s #2E3440 on #81A1C1
 
 aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
-aeggggggggeacffhfffffffffffffffffffffffffffffffffffffffiiffc
-aegjjjggggeacffkfffffffffffffffffffffffffffffffffffffffiiffc
-aeeeeeeeeeeacffifffffffffffffffffffffffffffffffffffffffiiffc
+aeghhhhhhheacffifffffffffffffffffffffffffffffffffffffffjjffc
+aehkkkhhhheacfflfffffffffffffffffffffffffffffffffffffffjjffc
+aeeeeeeeeeeacffjfffffffffffffffffffffffffffffffffffffffjjffc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
 aaaaabbbbbaacccccccccccccccccccccccccccccccccccccccccdddddcc
-bbbbbbbblmmmlnnnlooolpppppppppppppqqqqqqprrrrrrrrrrprrrrrrrr
+bbbbbbbbmnnnmooompppmqqqqqqqqqqqqqrrrrrrqssssssssssqssssssss

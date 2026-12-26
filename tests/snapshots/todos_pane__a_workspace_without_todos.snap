@@ -5,7 +5,7 @@ expression: text(&buffer)
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
 ┃  Work (3)        ┃┃                                                                              ┃
-┃  Home            ┃┃                                                                              ┃
+┃ ▌Home            ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                       No todos yet: press a to add one                       ┃

@@ -5,7 +5,7 @@ expression: "style_dump(&render(&mut app, 60, 9))"
 ┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                                                          ┃
 ┃  o  Write the report                   Today (18:00) !1  ┃
-┃  !  Call Bob                           Today (08:00) !1  ┃
+┃ ▌!  Call Bob                           Today (08:00) !1  ┃
 ┃  x  Done already                       Today (09:00) !1  ┃
 ┃  o  Someday                                  -       !1  ┃
 ┃                                                          ┃
@@ -17,24 +17,25 @@ b #2E3440 on #8FBCBB
 c #ECEFF4 on #2E3440
 d #EBCB8B on #2E3440 bold
 e #A3BE8C on #2E3440 bold
-f #ECEFF4 on #4F5F73 bold
+f #8FBCBB on #4F5F73 bold
 g #BF616A on #4F5F73 bold
-h #A3BE8C on #4F5F73 bold
-i #ECEFF4 on #2E3440 dim
-j #2E3440 on #434C5E
-k #A3BE8C on #434C5E
-l #EBCB8B on #434C5E
-m #BF616A on #434C5E
-n #ECEFF4 on #3B4252
-o #ECEFF4 on #3B4252 dim
-p #2E3440 on #81A1C1
+h #ECEFF4 on #4F5F73 bold
+i #A3BE8C on #4F5F73 bold
+j #ECEFF4 on #2E3440 dim
+k #2E3440 on #434C5E
+l #A3BE8C on #434C5E
+m #EBCB8B on #434C5E
+n #BF616A on #434C5E
+o #ECEFF4 on #3B4252
+p #ECEFF4 on #3B4252 dim
+q #2E3440 on #81A1C1
 
 aabbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
 accdccccccccccccccccccccccccccccccccccccccccccccccccccceecca
-acfgfffffffffffffffffffffffffffffffffffffffffffffffffffhhfca
+acfghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhiihca
 acceccccccccccccccccccccccccccccccccccccccccccccccccccceecca
-accdccccccccccccccccccccccccccccccccccccccccccciccccccceecca
+accdcccccccccccccccccccccccccccccccccccccccccccjccccccceecca
 acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-bbbbbbbbjkkkjllljmmmjnnnnnnnnnnnnnoooooonppppppppppnpppppppp
+bbbbbbbbklllkmmmknnnkoooooooooooooppppppoqqqqqqqqqqoqqqqqqqq

@@ -4,7 +4,7 @@ expression: "style_dump(&render(&mut app, 60, 10))"
 ---
 ┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃          ┃┃                                              ┃
-┃  Work    ┃┃  o  Write the report       Today (18:00) !1  ┃
+┃ ▌Work    ┃┃  o  Write the report       Today (18:00) !1  ┃
 ┃  (3)     ┃┃  !  Call Bob               Today (08:00) !1  ┃
 ┃  Home    ┃┃  x  Done already           Today (09:00) !1  ┃
 ┃  (1)     ┃┃  o  Someday                      -       !1  ┃
@@ -19,28 +19,29 @@ c #38404F on #2E3440
 d #838994 on #38404F
 e #ECEFF4 on #2E3440
 f #8D919A on #2E3440
-g #ECEFF4 on #4F5F73 bold
-h #8C7F65 on #2E3440 bold
-i #687966 on #2E3440 bold
-j #ECEFF4 on #4F5F73 bold dim
-k #764A55 on #2E3440 bold
-l #ECEFF4 on #2E3440 dim
-m #8D919A on #2E3440 dim
-n #2E3440 on #434C5E
-o #A3BE8C on #434C5E
-p #EBCB8B on #434C5E
-q #BF616A on #434C5E
-r #ECEFF4 on #3B4252
-s #ECEFF4 on #3B4252 dim
-t #2E3440 on #81A1C1
+g #8FBCBB on #4F5F73 bold
+h #ECEFF4 on #4F5F73 bold
+i #8C7F65 on #2E3440 bold
+j #687966 on #2E3440 bold
+k #ECEFF4 on #4F5F73 bold dim
+l #764A55 on #2E3440 bold
+m #ECEFF4 on #2E3440 dim
+n #8D919A on #2E3440 dim
+o #2E3440 on #434C5E
+p #A3BE8C on #434C5E
+q #EBCB8B on #434C5E
+r #BF616A on #434C5E
+s #ECEFF4 on #3B4252
+t #ECEFF4 on #3B4252 dim
+u #2E3440 on #81A1C1
 
 aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
-aeggggggggeacffhfffffffffffffffffffffffffffffffffffffffiiffc
-aegjjjggggeacffkfffffffffffffffffffffffffffffffffffffffiiffc
-aeeeeeeeeeeacffifffffffffffffffffffffffffffffffffffffffiiffc
-aeellleeeeeacffhfffffffffffffffffffffffffffffffmfffffffiiffc
+aeghhhhhhheacffifffffffffffffffffffffffffffffffffffffffjjffc
+aehkkkhhhheacfflfffffffffffffffffffffffffffffffffffffffjjffc
+aeeeeeeeeeeacffjfffffffffffffffffffffffffffffffffffffffjjffc
+aeemmmeeeeeacffifffffffffffffffffffffffffffffffnfffffffjjffc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
 aeeeeeeeeeeacffffffffffffffffffffffffffffffffffffffffffffffc
 aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc
-bbbbbbbbnooonpppnqqqnrrrrrrrrrrrrrssssssrttttttttttrtttttttt
+bbbbbbbbopppoqqqorrrosssssssssssssttttttsuuuuuuuuuusuuuuuuuu

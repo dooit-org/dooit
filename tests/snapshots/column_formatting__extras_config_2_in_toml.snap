@@ -4,7 +4,7 @@ expression: style_dump(&buffer)
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃  Work (2)        ┃┃     󱠇 3 Plan the trip  travel  1/2                      󱫚 Today (18:00)   ┃
+┃ ▌Work (2)        ┃┃ ▌   󱠇 3 Plan the trip  travel  1/2                      󱫚 Today (18:00)   ┃
 ┃  ├─ Meetings     ┃┃  ├─    󱠇 0 Book flights                                          -          ┃
 ┃  └─ Reports      ┃┃  └─    󱠇 0 Pack  bags                                    󱫚 Jan 02 '27      ┃
 ┃  Home            ┃┃     󱠇 0 Fix [x] in the [b]report[/b]                      󱫦 5 days ago      ┃
@@ -21,12 +21,12 @@ b #A6ADC8 on #45475A
 c #B4BEFE on #1E1E2E
 d #1E1E2E on #B4BEFE
 e #CDD6F4 on #1E1E2E
-f #CDD6F4 on #45475A
-g #B4BEFE on #45475A
-h #CDD6F4 on #485A7F bold
+f #B4BEFE on #45475A
+g #CDD6F4 on #45475A
+h #B4BEFE on #485A7F bold
 i #F9E2AF on #485A7F
-j #FAB387 on #485A7F bold
-k #B4BEFE on #485A7F bold
+j #CDD6F4 on #485A7F bold
+k #FAB387 on #485A7F bold
 l #A6E3A1 on #485A7F bold
 m #F9E2AF on #485A7F bold
 n #A6E3A1 on #1E1E2E
@@ -42,7 +42,7 @@ w #1E1E2E on #89B4FA
 
 aabbbbbbbbbbbbaaaaaaccdddddddccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-aefffffgggggffffffeacehiihhjjhhhhhhhhhhhhhhhhkkkkkkkkllllllhhhhhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhec
+aefggggfffffggggggeacehiijjkkjjjjjjjjjjjjjjjjhhhhhhhhlllllljjjjjjjjjjjjjjjjjjjjjjmmjjjjjjjjjjjjjjjec
 aeeaaaeeeeeeeeeeeeeaceeaaanneeooeeppppppppppppeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeqeeeeeeeeeec
 aeeaaaeeeeeeeeeeeeeaceeaaarreeooeeeeeeecccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeerreeeeeeeeeeeeeeeec
 aeeeeeeeeeeeeeeeeeeaceesseeooeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeesseeeeeeeeeeeeeeeec

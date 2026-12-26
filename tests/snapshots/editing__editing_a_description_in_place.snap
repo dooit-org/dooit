@@ -4,7 +4,7 @@ expression: text(&buffer)
 ---
 ┏━ Workspaces ━━━━━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                  ┃┃                                                                              ┃
-┃  Work (2)        ┃┃  o  Buy [b]oat[/b] milk                               Jan 02 '30 (14:30) !1  ┃
+┃ ▌Work (2)        ┃┃ ▌o  Buy [b]oat[/b] milk                               Jan 02 '30 (14:30) !1  ┃
 ┃                  ┃┃  o  Call mom                                                  -          !1  ┃
 ┃                  ┃┃                                                                              ┃
 ┃                  ┃┃                                                                              ┃

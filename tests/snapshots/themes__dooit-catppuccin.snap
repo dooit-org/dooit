@@ -4,7 +4,7 @@ expression: colour_dump(&buffer)
 ---
 ┏━ Works… ━┓┏━ Todos ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃          ┃┃                                              ┃
-┃  Work    ┃┃  !  Overdue           4 days ago (10:30) !4  ┃
+┃ ▌Work    ┃┃ ▌!  Overdue           4 days ago (10:30) !4  ┃
 ┃  (2)     ┃┃  x  Done              2 days ago (10:30) !2  ┃
 ┃  Home    ┃┃  !  Later             3 days ago (10:30) !3  ┃
 ┃          ┃┃                                              ┃
@@ -16,25 +16,27 @@ b #A6ADC8 on #45475A
 c #CBA6F7 on #1E1E2E
 d #1E1E2E on #CBA6F7
 e #CDD6F4 on #1E1E2E
-f #CDD6F4 on #45475A
-g #CDD6F4 on #485A7F bold
-h #F38BA8 on #485A7F bold
-i #A6E3A1 on #1E1E2E bold
-j #F9E2AF on #1E1E2E bold
-k #F38BA8 on #1E1E2E bold
-l #FAB387 on #1E1E2E bold
-m #1E1E2E on #45475A
-n #A6E3A1 on #45475A
-o #F9E2AF on #45475A
-p #F38BA8 on #45475A
-q #CDD6F4 on #313244
-r #1E1E2E on #89B4FA
+f #CBA6F7 on #45475A
+g #CDD6F4 on #45475A
+h #CBA6F7 on #485A7F bold
+i #F38BA8 on #485A7F bold
+j #CDD6F4 on #485A7F bold
+k #A6E3A1 on #1E1E2E bold
+l #F9E2AF on #1E1E2E bold
+m #F38BA8 on #1E1E2E bold
+n #FAB387 on #1E1E2E bold
+o #1E1E2E on #45475A
+p #A6E3A1 on #45475A
+q #F9E2AF on #45475A
+r #F38BA8 on #45475A
+s #CDD6F4 on #313244
+t #1E1E2E on #89B4FA
 
 aabbbbbbbbaaccdddddddccccccccccccccccccccccccccccccccccccccc
 aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-aeffffffffeaceghggggggggggggggggggggggggggggggggggggggghhgec
-aeffffffffeaceeieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejjeec
-aeeeeeeeeeeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeelleec
+aefgggggggeacehijjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjiijec
+aeggggggggeaceekeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeelleec
+aeeeeeeeeeeaceemeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeenneec
 aeeeeeeeeeeaceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
 aaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccc
-ddddddddmnnnmooompppmqqqqqqqqqqqqqqqqqqqqrrrrrrrrrrqrrrrrrrr
+ddddddddopppoqqqorrrossssssssssssssssssssttttttttttstttttttt
