@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING, Optional
 from textual import on
+from textual.widgets import ContentSwitcher
 from textual.widgets.option_list import Option
 
 from dooit.api import Workspace
@@ -49,6 +50,17 @@ class WorkspacesTree(ModelTree[Workspace, WorkspaceRenderDict]):
 
     def _add_first_item(self) -> Workspace:
         return self.model.add_workspace()
+
+    def _clear_model_cache(self, model: Workspace) -> None:
+        super()._clear_model_cache(model)
+        if switcher := self.screen.query("#todo_switcher"):
+            todo_switcher = switcher.first(ContentSwitcher)
+            tree_id = f"TodosTree_{model.uuid}"
+            if existing := todo_switcher.query(f"#{tree_id}"):
+                cached_tree = existing.first()
+                if todo_switcher.current == cached_tree.id:
+                    todo_switcher.current = "dooit-dashboard"
+                cached_tree.remove()
 
     def _remove_node(self) -> None:
         self.post_message(WorkspaceRemoved(self.current_model))
