@@ -1,9 +1,10 @@
 from pytest import raises
 from textual.widgets import ContentSwitcher
+from dooit.api import Workspace
 from dooit.api.exceptions import NoNodeError
+from dooit.ui.tui import Dooit
 from dooit.ui.widgets.trees.todos_tree import TodosTree
 from tests.test_ui.ui_base import run_pilot
-from dooit.ui.tui import Dooit
 
 
 async def test_workspaces_tree():
@@ -318,3 +319,332 @@ async def test_yank_and_paste_workspace():
         assert isinstance(tree, TodosTree)
 
         assert tree.option_count == 1
+
+
+async def test_add_todo_after_deleting_highest_id_workspace():
+    async with run_pilot() as pilot:
+        app = pilot.app
+        assert isinstance(app, Dooit)
+        wtree = app.workspace_tree
+
+        wtree.add_sibling()
+        await pilot.press(*list("ws1"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        wtree.add_sibling()
+        await pilot.press(*list("ws2"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        ws2 = wtree.current_model
+        deleted_id = ws2.id
+        deleted_uuid = ws2.uuid
+
+        wtree.remove_node()
+        await pilot.pause()
+        await pilot.press("y")
+        await pilot.pause()
+
+        wtree.add_sibling()
+        await pilot.press(*list("ws3"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        ws3 = wtree.current_model
+        assert ws3.id == deleted_id
+        assert ws3.uuid == deleted_uuid
+
+        app.api.switch_focus()
+        await pilot.pause()
+
+        tree = app.api.vars.todos_tree
+        assert isinstance(tree, TodosTree)
+        assert tree.display is True
+        assert tree.model is ws3
+
+        tree.add_sibling()
+        await pilot.press(*list("new todo"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        assert tree.option_count == 1
+        assert tree.current_model.description == "new todo"
+
+        reloaded = Workspace.from_id(ws3.uuid)
+        assert len(reloaded.todos) == 1
+        assert reloaded.todos[0].description == "new todo"
+
+
+async def test_switching_live_workspaces_reuses_cached_todos_tree():
+    async with run_pilot() as pilot:
+        app = pilot.app
+        assert isinstance(app, Dooit)
+        wtree = app.workspace_tree
+
+        wtree.add_sibling()
+        await pilot.press(*list("ws1"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        tree1 = app.api.vars.todos_tree
+        assert isinstance(tree1, TodosTree)
+
+        app.api.switch_focus()
+        await pilot.pause()
+        tree1.add_sibling()
+        await pilot.press(*list("todo in ws1"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        app.api.switch_focus()
+        await pilot.pause()
+
+        wtree.add_sibling()
+        await pilot.press(*list("ws2"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        tree2 = app.api.vars.todos_tree
+        assert isinstance(tree2, TodosTree)
+        assert tree1 is not tree2
+
+        wtree.action_cursor_up()
+        await pilot.pause()
+        tree1_again = app.api.vars.todos_tree
+        assert tree1_again is tree1
+        assert tree1_again.option_count == 1
+
+        wtree.action_cursor_down()
+        await pilot.pause()
+        assert app.api.vars.todos_tree is tree2
+
+
+async def test_delete_only_workspace_and_recreate():
+    async with run_pilot() as pilot:
+        app = pilot.app
+        assert isinstance(app, Dooit)
+        wtree = app.workspace_tree
+        switcher = app.screen.query_one("#todo_switcher", expect_type=ContentSwitcher)
+
+        wtree.add_sibling()
+        await pilot.press(*list("only ws"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        deleted_id = wtree.current_model.id
+
+        app.api.switch_focus()
+        await pilot.pause()
+        old_tree = app.api.vars.todos_tree
+        assert isinstance(old_tree, TodosTree)
+        old_tree.add_sibling()
+        await pilot.press(*list("old todo"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        app.api.switch_focus()
+        await pilot.pause()
+        wtree.remove_node()
+        await pilot.pause()
+        await pilot.press("y")
+        await pilot.pause()
+
+        assert switcher.current == "dooit-dashboard"
+        assert switcher.visible_content is not None
+        assert switcher.visible_content.id == "dooit-dashboard"
+        assert app.api.vars.todos_tree is None
+        assert app.api.vars.current_workspace is None
+        assert app.api.vars.current_todo is None
+
+        wtree.add_sibling()
+        await pilot.press(*list("recreated ws"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        new_ws = wtree.current_model
+        assert new_ws.id == deleted_id
+
+        tree = app.api.vars.todos_tree
+        assert isinstance(tree, TodosTree)
+        assert tree is not old_tree
+        assert tree.display is True
+        assert tree.model is new_ws
+        assert tree.option_count == 0
+
+        app.api.switch_focus()
+        await pilot.pause()
+        tree.add_sibling()
+        await pilot.press(*list("fresh todo"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        assert tree.option_count == 1
+        reloaded = Workspace.from_id(new_ws.uuid)
+        assert len(reloaded.todos) == 1
+        assert reloaded.todos[0].description == "fresh todo"
+
+
+async def test_delete_child_workspace_and_recreate():
+    async with run_pilot() as pilot:
+        app = pilot.app
+        assert isinstance(app, Dooit)
+        wtree = app.workspace_tree
+
+        wtree.add_sibling()
+        await pilot.press(*list("parent"))
+        await pilot.press("escape")
+        await pilot.pause()
+        parent_tree = app.api.vars.todos_tree
+        assert isinstance(parent_tree, TodosTree)
+
+        wtree.add_child_node()
+        await pilot.press(*list("child"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        child_id = wtree.current_model.id
+        child_tree = app.api.vars.todos_tree
+        assert isinstance(child_tree, TodosTree)
+
+        wtree.remove_node()
+        await pilot.pause()
+        await pilot.press("y")
+        await pilot.pause()
+
+        assert app.api.vars.todos_tree is parent_tree
+
+        wtree.add_child_node()
+        await pilot.press(*list("new child"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        new_child = wtree.current_model
+        assert new_child.id == child_id
+
+        new_child_tree = app.api.vars.todos_tree
+        assert isinstance(new_child_tree, TodosTree)
+        assert new_child_tree is not child_tree
+        assert new_child_tree.display is True
+        assert new_child_tree.model is new_child
+
+        app.api.switch_focus()
+        await pilot.pause()
+        new_child_tree.add_sibling()
+        await pilot.press(*list("child todo"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        reloaded = Workspace.from_id(new_child.uuid)
+        assert len(reloaded.todos) == 1
+        assert reloaded.todos[0].description == "child todo"
+
+
+async def test_delete_parent_workspace_cascades_child_cache_and_recreate():
+    async with run_pilot() as pilot:
+        app = pilot.app
+        assert isinstance(app, Dooit)
+        wtree = app.workspace_tree
+        switcher = app.screen.query_one("#todo_switcher", expect_type=ContentSwitcher)
+
+        wtree.add_sibling()
+        await pilot.press(*list("parent"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        wtree.add_child_node()
+        await pilot.press(*list("child"))
+        await pilot.press("escape")
+        await pilot.pause()
+        child_id = wtree.current_model.id
+
+        wtree.action_cursor_up()
+        await pilot.pause()
+
+        wtree.remove_node()
+        await pilot.pause()
+        await pilot.press("y")
+        await pilot.pause()
+
+        assert switcher.current == "dooit-dashboard"
+        assert app.api.vars.todos_tree is None
+
+        wtree.add_sibling()
+        await pilot.press(*list("new1"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        wtree.add_sibling()
+        await pilot.press(*list("new2"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        new2 = wtree.current_model
+        assert new2.id == child_id
+        assert Workspace.from_id(new2.uuid).description == "new2"
+
+        app.api.switch_focus()
+        await pilot.pause()
+        tree = app.api.vars.todos_tree
+        assert isinstance(tree, TodosTree)
+        assert tree.model is new2
+
+        tree.add_sibling()
+        await pilot.press(*list("todo after cascade"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        reloaded = Workspace.from_id(new2.uuid)
+        assert len(reloaded.todos) == 1
+        assert reloaded.todos[0].description == "todo after cascade"
+
+
+async def test_workspace_dropped_directly_replaces_stale_cached_todos_tree():
+    async with run_pilot() as pilot:
+        app = pilot.app
+        assert isinstance(app, Dooit)
+        wtree = app.workspace_tree
+
+        wtree.add_sibling()
+        await pilot.press(*list("ws1"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        wtree.add_sibling()
+        await pilot.press(*list("ws2"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        ws2 = wtree.current_model
+        deleted_id = ws2.id
+        stale_tree = app.api.vars.todos_tree
+        assert isinstance(stale_tree, TodosTree)
+
+        ws2.drop()
+        wtree.force_refresh()
+        await pilot.pause()
+
+        wtree.add_sibling()
+        await pilot.press(*list("ws3"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        ws3 = wtree.current_model
+        assert ws3.id == deleted_id
+
+        fresh_tree = app.api.vars.todos_tree
+        assert isinstance(fresh_tree, TodosTree)
+        assert fresh_tree is not stale_tree
+        assert fresh_tree.display is True
+        assert fresh_tree.model is ws3
+
+        app.api.switch_focus()
+        await pilot.pause()
+        fresh_tree.add_sibling()
+        await pilot.press(*list("todo after drop"))
+        await pilot.press("escape")
+        await pilot.pause()
+
+        reloaded = Workspace.from_id(ws3.uuid)
+        assert len(reloaded.todos) == 1
+        assert reloaded.todos[0].description == "todo after drop"

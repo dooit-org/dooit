@@ -114,10 +114,17 @@ class MainScreen(BaseScreen):
         switcher = self.query_one("#todo_switcher", expect_type=ContentSwitcher)
         tree = TodosTree(event.workspace)
 
-        if not switcher.query(f"#{tree.id}"):
-            await switcher.add_content(tree, set_current=True)
-        else:
-            switcher.current = tree.id
+        if existing := switcher.query(f"#{tree.id}"):
+            cached_tree = existing.first(TodosTree)
+            if cached_tree.model is event.workspace:
+                switcher.current = tree.id
+                return
+
+            if switcher.current == cached_tree.id:
+                switcher.current = "dooit-dashboard"
+            await cached_tree.remove()
+
+        await switcher.add_content(tree, set_current=True)
 
     # SQLAlchemy event listeners
 

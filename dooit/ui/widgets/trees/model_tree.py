@@ -145,6 +145,9 @@ class ModelTree(BaseTree, Generic[ModelType, RenderDictType]):
                 self.__class__.__name__.replace("Tree", "").lower(),
             ):
                 render = self._renderers[child.uuid]
+                if render.model is not child:
+                    self._renderers.pop(child.uuid, None)
+                    render = self._renderers[child.uuid]
                 options.append(Option("", id=render.id))
 
                 if self.is_node_expaned(child.uuid) or self.filter_refresh:
@@ -312,13 +315,20 @@ class ModelTree(BaseTree, Generic[ModelType, RenderDictType]):
         self.highlight_id(node.uuid)
         self.start_edit("description")
 
+    def _clear_model_cache(self, model: ModelType) -> None:
+        child_attr = self.__class__.__name__.replace("Tree", "").lower()
+        for child in getattr(model, child_attr):
+            self._clear_model_cache(child)
+
+        self._renderers.pop(model.uuid, None)
+        self.expanded_nodes.pop(model.uuid, None)
+
     @require_confirmation
     @refresh_tree
     def _remove_node(self):
         model = self.current_model
 
-        self._renderers.pop(model.uuid)
-        self.expanded_nodes.pop(model.uuid)
+        self._clear_model_cache(model)
         model.drop()
 
     @require_highlighted_node
