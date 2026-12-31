@@ -318,3 +318,21 @@ async def test_yank_and_paste_workspace():
         assert isinstance(tree, TodosTree)
 
         assert tree.option_count == 1
+
+
+async def test_always_expand_workspaces_refreshes_tree():
+    async with run_pilot() as pilot:
+        app = pilot.app
+        wtree = app.workspace_tree
+
+        parent = wtree.add_workspace()
+        wtree.highlight_id(parent)
+        wtree.add_child_node()
+        await pilot.press("escape")
+        await pilot.pause()
+
+        wtree._collapse_node(parent)
+        assert len(wtree._options) == 1
+
+        app.api.vars.always_expand_workspaces = True
+        assert len(wtree._options) == 2
