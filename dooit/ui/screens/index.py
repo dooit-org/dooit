@@ -4,7 +4,7 @@ from sqlalchemy.orm.attributes import get_history
 from textual import events, on
 from textual.containers import Container
 from textual.widgets import ContentSwitcher
-from dooit.api import Todo, Workspace
+from dooit.api import Todo, Workspace, manager
 from dooit.api.model import DooitModel
 from dooit.ui.api.events import (
     DooitEvent,
@@ -109,15 +109,24 @@ class MainScreen(BaseScreen):
         self.app.bar_switcher.switch_to_confirm(event.callback)
         self.post_message(ModeChanged("CONFIRM"))
 
+    @staticmethod
+    def _is_stale_tree(tree: TodosTree) -> bool:
+        model = tree.model
+        return manager.session.get(type(model), model.id) is not model
+
     @on(WorkspaceSelected)
     async def workspace_selected(self, event: WorkspaceSelected):
         switcher = self.query_one("#todo_switcher", expect_type=ContentSwitcher)
         tree = TodosTree(event.workspace)
+        existing = list(switcher.query(f"#{tree.id}"))
 
-        if not switcher.query(f"#{tree.id}"):
-            await switcher.add_content(tree, set_current=True)
-        else:
+        if existing and not any(self._is_stale_tree(content) for content in existing):
             switcher.current = tree.id
+            return
+
+        for content in existing:
+            await content.remove()
+        await switcher.add_content(tree, set_current=True)
 
     # SQLAlchemy event listeners
 

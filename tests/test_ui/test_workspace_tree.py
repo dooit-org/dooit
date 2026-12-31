@@ -318,3 +318,40 @@ async def test_yank_and_paste_workspace():
         assert isinstance(tree, TodosTree)
 
         assert tree.option_count == 1
+
+
+async def test_todo_tree_rebuilt_after_workspace_id_reuse():
+    async with run_pilot() as pilot:
+        app = pilot.app
+        wtree = app.workspace_tree
+
+        wtree.add_sibling()
+        await pilot.press("escape")
+        wtree.add_sibling()
+        await pilot.press("escape")
+
+        old = wtree.current_model
+        wtree.remove_node()
+        await pilot.pause()
+        await pilot.press("y")
+        await pilot.pause()
+
+        wtree.add_sibling()
+        await pilot.press("escape")
+        new = wtree.current_model
+        assert new.id == old.id
+        await pilot.pause()
+
+        app.api.switch_focus()
+        await pilot.pause()
+        tree = app.screen.query_one(
+            "#todo_switcher", expect_type=ContentSwitcher
+        ).visible_content
+        assert isinstance(tree, TodosTree)
+        assert tree.model is new
+
+        tree.add_sibling()
+        await pilot.press(*list("todo"))
+        await pilot.press("escape")
+        await pilot.pause()
+        assert [todo.description for todo in new.todos] == ["todo"]
