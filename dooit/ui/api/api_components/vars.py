@@ -28,6 +28,7 @@ class VarManager(ApiComponent):
     @always_expand_workspaces.setter
     def always_expand_workspaces(self, value: bool):
         self._always_expand_workspaces = value
+        self._refresh_trees()
 
     @property
     def always_expand_todos(self) -> bool:
@@ -36,6 +37,18 @@ class VarManager(ApiComponent):
     @always_expand_todos.setter
     def always_expand_todos(self, value: bool):
         self._always_expand_todos = value
+        self._refresh_trees()
+
+    def _refresh_trees(self) -> None:
+        try:
+            screen = self.api.app.screen
+        except Exception:
+            return
+
+        for tree in screen.query(WorkspacesTree):
+            tree.force_refresh()
+        for tree in screen.query(TodosTree):
+            tree.force_refresh()
 
     @property
     def show_confirm(self):
